@@ -2,6 +2,8 @@
 uniform shader img;
 uniform float2 size;
 uniform float p;
+uniform float leftward; // 1 when the screen or the page moves to the left
+uniform float sweep; // where the light is: p, held at the peak while the glass swells in
 
 half4 main(float2 xy) {
     if (xy.x < 0.0 || xy.y < 0.0 || xy.x > size.x || xy.y > size.y) {
@@ -19,9 +21,10 @@ half4 main(float2 xy) {
     half4 r = img.eval(clamp(uv + ca, lo, hi));
     half4 b = img.eval(clamp(uv - ca, lo, hi));
     half4 col = half4(r.r, g.g, b.b, g.a);
-    // a band of light that crosses the screen as the glass clears
-    float t = (xy.x + xy.y) / (size.x + size.y);
-    float s = (t - (1.15 - p * 1.3)) * 7.0;
+    // a band of light that crosses the screen as the glass clears, the way the screen moves
+    float x = mix(xy.x, size.x - xy.x, leftward);
+    float t = (x + xy.y) / (size.x + size.y);
+    float s = (t - (1.15 - sweep * 1.3)) * 7.0;
     float h = exp(-s * s) * 0.10 * p;
     col.rgb += half3(h, h, h) * col.a;
     return col;

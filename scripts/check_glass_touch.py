@@ -42,6 +42,18 @@ need(JAVA / "app/exteraless/player/LyricsView.java", "list.setGlassTouchEnabled(
 LAYOUT = JAVA / "org/telegram/ui/ActionBar/ActionBarLayout.java"
 # the previous screen's own view, as the plugin does; a header that is a separate view gets a second veil
 need(LAYOUT, "glassBack.arm(fragmentView)", "glassBack.release()", "glassBack.settle()", "glassBack.pulse(")
+# both ways: a screen that opens clears through the same glass as the one a back uncovers
+need(LAYOUT, "clearGlassAfterOpen();", "private void clearGlassAfterOpen() {")
+# the light crosses the veil the way the screen or the page moves, not always to the right
+need(JAVA.parent / "res/raw/glass_touch_back_shader.agsl", "uniform float leftward;", "mix(xy.x, size.x - xy.x, leftward)")
+need(GLASS / "GlassBackBlur.java", 'setFloatUniform("leftward", leftward ? 1f : 0f)')
+need(GLASS / "GlassPageBlur.java", "page.getTranslationX() > 0);")
+# a pulse that swells in keeps the light in place until the fall, or it would first run against the content
+need(JAVA.parent / "res/raw/glass_touch_back_shader.agsl", "uniform float sweep;", "(1.15 - sweep * 1.3)")
+need(GLASS / "GlassBackBlur.java", "held = elapsed < riseMs ? peak : 0f;", "Math.max(k, held)",
+     'setFloatUniform("sweep", sweep)')
+need(LAYOUT, "glassBack.pulse(shown.fragmentView, 1f, 380, true)", "glassBack.pulse(shown.fragmentView, 1f, 380, false)")
+need(JAVA / "org/telegram/ui/MainTabsActivity.java", "pulseGlassPages(position > viewPager.getCurrentPosition())")
 layout = LAYOUT.read_text(encoding="utf-8")
 for op in ("arm", "update", "release", "settle", "disarm", "pulse"):
     if layout.count(f"glassBack.{op}(") != layout.count(f"glassBackBar.{op}("):
@@ -62,9 +74,9 @@ dialogs = JAVA / "org/telegram/ui/DialogsActivity.java"
 if dialogs.read_text(encoding="utf-8").count("glassPages.start()") != 2:
     errors.append("DialogsActivity: the folder swipe and the folder tab tap must both start the tracker")
 tabs = (JAVA / "org/telegram/ui/MainTabsActivity.java").read_text(encoding="utf-8")
-if tabs.count("pulseGlassPages();") != 2:
+if tabs.count("pulseGlassPages(") != 3:  # the method and its two callers
     errors.append("MainTabsActivity: the tab tap and the back to chats must both pulse the pages")
-need(JAVA / "org/telegram/ui/MainTabsActivity.java", "glassTabs.pulse(viewPager, 0.7f, 100, 420)")
+need(JAVA / "org/telegram/ui/MainTabsActivity.java", "glassTabs.pulse(viewPager, 0.7f, 100, 420, toLeft)")
 # the softer slide belongs to the switch; without it the pager keeps its own curve
 need(JAVA / "org/telegram/ui/ViewPagerActivity.java", "getManualScrollInterpolator()", "GlassTouchSettings.pages()",
      "super.getManualScrollInterpolator()")
