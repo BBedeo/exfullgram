@@ -479,8 +479,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out) {
         final int p = dp(6);
         if (item.getParent() == menu && glassDrawableMenu != null && !doNotDrawGlassMenu && !glassOnlyBack
-                && searchFactor == 0 && getActionModeFactor() == 0 && !glassDrawableMenu.getBounds().isEmpty()) {
-            out.set(glassDrawableMenu.getBounds());
+                && searchFactor == 0 && getActionModeFactor() == 0 && !glassMenuLastRect.isEmpty()) {
+            // not the drawable's bounds: the finger that opened the menu has swollen them
+            out.set(glassMenuLastRect);
             out.inset(p, p);
             return true;
         }
@@ -3170,6 +3171,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private final Rect glassBackRestRect = new Rect();
     private final Rect glassMenuRestRect = new Rect();
+    private final Rect glassMenuLastRect = new Rect(); // the pill at rest, kept while a menu has it
     private final Rect glassTitleRestRect = new Rect();
 
     @Override
@@ -3801,6 +3803,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         glassMenuRestRect.setEmpty();
         if (hasMenuPill && menuAlphaInt > 0 && normalPillFade > 0.01f) {
             glassMenuRestRect.set(menuLeft, menuTop, menuRight, menuBottom);
+            glassMenuLastRect.set(menuLeft, menuTop, menuRight, menuBottom);
             final float menuPress = (headerGlassLens && motionEnabled) ? animatorMenuGlassPressed.getFloatValue() : 0f;
             final float menuJelly = motionEnabled ? menuPillJellyHolder.getValue() : 0f;
             final int swell = Math.round(dp(2.4f) * menuPress);
