@@ -2170,6 +2170,13 @@ public class ItemOptions {
         }
     }
 
+    /** Closes at once, without the pour-back of a grown menu: for an action that takes the button away. */
+    public void dismissNow() {
+        if (actionBarPopupWindow != null) {
+            actionBarPopupWindow.dismiss(false);
+        }
+    }
+
     private boolean dontDismiss;
     public void dontDismiss() {
         dontDismiss = true;

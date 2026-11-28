@@ -433,7 +433,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             final ItemOptions options = ItemOptions.makeOptions(parentFragment, ChatAvatarContainer.this).growFrom(ChatAvatarContainer.this);
             options.add(R.drawable.msg_info, LocaleController.getString(R.string.OpenProfile), () -> openProfile(false));
             if (canSearch()) {
-                options.add(R.drawable.msg_search, LocaleController.getString(R.string.Search), this::openSearch);
+                // search hides the title: the menu goes at once, or it would pour back over the search field
+                options.add(R.drawable.msg_search, LocaleController.getString(R.string.Search), () -> {
+                    options.dismissNow();
+                    openSearch();
+                });
             }
             if (dialogId != 0 && dialogId != UserConfig.getInstance(currentAccount).getClientUserId()) {
                 options.add(

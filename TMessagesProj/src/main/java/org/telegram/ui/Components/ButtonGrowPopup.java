@@ -10,6 +10,7 @@ import android.view.ViewParent;
 
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
@@ -84,6 +85,7 @@ class ButtonGrowPopup extends ActionBarPopupWindow implements MenuOverlayHost {
     private float buttonAlpha = 1f;
     private boolean closing;
     private final RectF buttonRect = new RectF();
+    private float iconShift; // from the middle of the clipped rect to the middle of the button
     private final int[] location = new int[2];
 
     ButtonGrowPopup(Overlay overlay, View button, GlassSourceBitmap source, View sourceView,
@@ -188,6 +190,12 @@ class ButtonGrowPopup extends ActionBarPopupWindow implements MenuOverlayHost {
             final float cx = location[0] + button.getWidth() / 2f, cy = location[1] + button.getHeight() / 2f;
             final float hw = Math.max(button.getWidth(), dp(40)) / 2f, hh = Math.max(button.getHeight(), dp(40)) / 2f;
             buttonRect.set(cx - hw, cy - hh, cx + hw, cy + hh);
+            // a header title reaches under the status bar: its menu starts below it
+            final int statusBar = AndroidUtilities.statusBarHeight;
+            if (buttonRect.top < statusBar && buttonRect.bottom > statusBar) {
+                buttonRect.top = statusBar;
+            }
+            iconShift = cy - buttonRect.centerY();
         }
         overlay.getLocationOnScreen(location);
         out.set(buttonRect);
@@ -262,7 +270,7 @@ class ButtonGrowPopup extends ActionBarPopupWindow implements MenuOverlayHost {
             return;
         }
         canvas.save();
-        canvas.translate(rect.centerX() - w / 2f, rect.centerY() - h / 2f);
+        canvas.translate(rect.centerX() - w / 2f, rect.centerY() + iconShift - h / 2f);
         canvas.scale(scale, scale, w / 2f, h / 2f);
         canvas.saveLayerAlpha(0, 0, w, h, (int) (0xFF * alpha));
         button.draw(canvas);
