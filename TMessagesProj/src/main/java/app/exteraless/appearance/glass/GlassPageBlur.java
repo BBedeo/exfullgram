@@ -38,7 +38,8 @@ public final class GlassPageBlur implements ViewTreeObserver.OnPreDrawListener, 
         if (page == null || page.getVisibility() != View.VISIBLE) {
             stop();
         } else {
-            veil.set(page, GlassTouchMath.pageStrength(page.getTranslationX(), page.getWidth()));
+            // a page that sits to the right is on its way to the left
+            veil.set(page, GlassTouchMath.pageStrength(page.getTranslationX(), page.getWidth()), page.getTranslationX() > 0);
         }
         return true;
     }

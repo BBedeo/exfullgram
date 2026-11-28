@@ -587,8 +587,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 }
 
                 selectTab(position, true);
+                // a tab further along slides in from the right; read the old position before the pager moves
+                pulseGlassPages(position > viewPager.getCurrentPosition());
                 viewPager.scrollToPosition(position);
-                pulseGlassPages();
             });
 
             tabsView.addView(tabs[index]);
@@ -1150,9 +1151,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private final app.exteraless.appearance.glass.GlassBackBlur glassTabs = new app.exteraless.appearance.glass.GlassBackBlur();
 
     /** Glass Touch: a veil over the tab change, as long as its slide; it swells in, so nothing flashes. */
-    private void pulseGlassPages() {
+    private void pulseGlassPages(boolean toLeft) {
         if (app.exteraless.appearance.glass.GlassTouchSettings.pages()) {
-            glassTabs.pulse(viewPager, 0.7f, 100, 420);
+            glassTabs.pulse(viewPager, 0.7f, 100, 420, toLeft);
         }
     }
 
@@ -1163,8 +1164,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final int startPosition = getStartPosition();
             if (viewPager.getCurrentPosition() != startPosition) {
                 if (invoked) {
+                    pulseGlassPages(startPosition > viewPager.getCurrentPosition());
                     viewPager.scrollToPosition(startPosition);
-                    pulseGlassPages();
                 }
                 return false;
             }

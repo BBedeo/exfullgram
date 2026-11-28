@@ -30,11 +30,14 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
 
     private View view;
     private float applied = -1f; // strength of the effect set on the view, -1 when there is none
+    private boolean leftward; // which way the light crosses the veil: the way the screen or the page moves
+    private float held; // the light's place while the glass swells in, so it never runs back; 0 otherwise
     private ValueAnimator fade;
 
     /** Starts with the previous screen of a back gesture; {@link #disarm()} or a fade must follow before it is shown. */
     public void arm(View behind) {
         disarm();
+        leftward = false; // a back moves the screens to the right
         if (GlassTouchSettings.back()) {
             take(behind);
         }
@@ -48,10 +51,11 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
     }
 
     /** Veils {@code target} at {@code strength}; the caller has checked its own switch. */
-    public void set(View target, float strength) {
-        if (target != view || fade != null) {
+    public void set(View target, float strength, boolean toLeft) {
+        if (target != view || fade != null || toLeft != leftward) {
             disarm();
             take(target);
+            leftward = toLeft;
         }
         apply(strength);
     }
@@ -69,19 +73,21 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
     }
 
     /** Veils {@code target} at once and clears it by time; the caller has checked its own switch. */
-    public void pulse(View target, float strength, long ms) {
+    public void pulse(View target, float strength, long ms, boolean toLeft) {
         disarm();
         take(target);
+        leftward = toLeft;
         if (view != null) {
             apply(strength);
             fade(strength, 0, ms); // a view that is not laid out yet picks the effect up on a later frame
         }
     }
 
-    /** Like {@link #pulse(View, float, long)}, but swells in over {@code riseMs}: the view is sharp when it starts. */
-    public void pulse(View target, float strength, long riseMs, long ms) {
+    /** Like {@link #pulse(View, float, long, boolean)}, but swells in over {@code riseMs}: the view is sharp at the start. */
+    public void pulse(View target, float strength, long riseMs, long ms, boolean toLeft) {
         disarm();
         take(target);
+        leftward = toLeft;
         if (view != null) {
             fade(strength, riseMs, ms);
         }
@@ -101,6 +107,7 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
             running.cancel();
         }
         remove();
+        held = 0f;
         if (view != null) {
             view.removeOnAttachStateChangeListener(this);
             view = null;
@@ -130,6 +137,7 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
         animator.addUpdateListener(a -> {
             if (fade == a) {
                 final float elapsed = (float) a.getAnimatedValue();
+                held = elapsed < riseMs ? peak : 0f;
                 apply(riseMs > 0 ? GlassTouchMath.pulseStrength(peak, elapsed, riseMs, ms)
                         : GlassTouchMath.fadeStrength(peak, elapsed, ms));
             }
@@ -153,7 +161,7 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
         if (k < 0.015f) {
             remove();
         } else if ((applied < 0 || Math.abs(k - applied) > 0.012f) && view.getWidth() > 0 && view.getHeight() > 0) {
-            view.setRenderEffect(effect(view, k));
+            view.setRenderEffect(effect(view, k, Math.max(k, held), leftward));
             applied = k;
         }
     }
@@ -166,10 +174,10 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
     }
 
     @RequiresApi(31)
-    private static RenderEffect effect(View view, float k) {
+    private static RenderEffect effect(View view, float k, float sweep, boolean leftward) {
         if (Build.VERSION.SDK_INT >= 33 && !shaderFailed) {
             try {
-                return liquid(view, k);
+                return liquid(view, k, sweep, leftward);
             } catch (Exception e) {
                 shaderFailed = true;
                 FileLog.e(e);
@@ -180,7 +188,7 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
     }
 
     @RequiresApi(33)
-    private static RenderEffect liquid(View view, float k) {
+    private static RenderEffect liquid(View view, float k, float sweep, boolean leftward) {
         if (shader == null) {
             shader = new RuntimeShader(AndroidUtilities.readRes(R.raw.glass_touch_back_shader));
         }
@@ -188,6 +196,8 @@ public final class GlassBackBlur implements View.OnAttachStateChangeListener {
         final RuntimeShader liquid = (RuntimeShader) shader;
         liquid.setFloatUniform("size", view.getWidth(), view.getHeight());
         liquid.setFloatUniform("p", k);
+        liquid.setFloatUniform("sweep", sweep);
+        liquid.setFloatUniform("leftward", leftward ? 1f : 0f);
         final float radius = AndroidUtilities.dpf2(9) * k;
         // the inner effect runs first: blur, then the shader
         return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(liquid, "img"),

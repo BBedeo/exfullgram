@@ -1806,11 +1806,22 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         for (int i = fragmentsStack.size() - 1; i >= 0; i--) {
             final BaseFragment shown = fragmentsStack.get(i);
             if (shown != closing) {
-                glassBack.pulse(shown.fragmentView, 1f, 380);
-                glassBackBar.pulse(separateHeader(shown), 1f, 380);
+                glassBack.pulse(shown.fragmentView, 1f, 380, false);
+                glassBackBar.pulse(separateHeader(shown), 1f, 380, false);
                 return;
             }
         }
+    }
+
+    /** The same glass the other way: a screen that slides in clears from full glass, as the one a back uncovers does. */
+    private void clearGlassAfterOpen() {
+        final BaseFragment shown = getLastFragment();
+        if (shown == null || !app.exteraless.appearance.glass.GlassTouchSettings.back()
+                || NaConfig.INSTANCE.getBackAnimationStyle().Int() == BACK_ANIMATION_PREDICTIVE) {
+            return;
+        }
+        glassBack.pulse(shown.fragmentView, 1f, 380, true);
+        glassBackBar.pulse(separateHeader(shown), 1f, 380, true);
     }
 
     /**
@@ -2362,6 +2373,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (first) {
             animationProgress = 0.0f;
             lastFrameTime = System.nanoTime() / 1000000;
+            // here and not in presentFragment: a delayed opening must not spend the glass before it moves
+            if (open && !preview) {
+                clearGlassAfterOpen();
+            }
         }
         if (USE_SPRING_ANIMATION) {
             if (USE_ACTIONBAR_CROSSFADE) {
