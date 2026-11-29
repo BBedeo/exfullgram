@@ -327,6 +327,18 @@ object ChatsConfig {
     @JvmField
     val unmuteWithVolumeButtons = addConfig("OEChatsUnmuteWithVolumeButtons", ConfigItem.configTypeBool, false)
 
+    /** Плавно отдалять ленту чата при выделении сообщений, чтобы помещалось больше. */
+    @JvmField
+    val selectionZoom = addConfig("OEChatsSelectionZoom", ConfigItem.configTypeBool, false)
+
+    /** Масштаб ленты чата в режиме выделения (65..90%). */
+    @JvmField
+    val selectionZoomScale = addConfig("OEChatsSelectionZoomScale", ConfigItem.configTypeInt, 78)
+
+    const val SELECTION_ZOOM_MIN = 65
+    const val SELECTION_ZOOM_MAX = 90
+    const val SELECTION_ZOOM_DEFAULT = 78
+
     /** Варианты времени перемотки двойным тапом, секунды. */
     @JvmField
     val SEEK_DURATIONS = intArrayOf(5, 10, 15, 30)
@@ -343,6 +355,21 @@ object ChatsConfig {
     fun unmuteWithVolumeButtons(): Boolean {
         ensureLoaded()
         return unmuteWithVolumeButtons.Bool()
+    }
+
+    /** Включено ли плавное отдаление чата в режиме выделения сообщений. */
+    @JvmStatic
+    fun isSelectionZoomEnabled(): Boolean {
+        ensureLoaded()
+        return selectionZoom.Bool()
+    }
+
+    /** Целевой масштаб ленты в режиме выделения (0.65f..0.90f). */
+    @JvmStatic
+    fun selectionZoomScaleFactor(): Float {
+        ensureLoaded()
+        val pct = selectionZoomScale.Int().coerceIn(SELECTION_ZOOM_MIN, SELECTION_ZOOM_MAX)
+        return pct / 100f
     }
 
     /** Ставить голосовое на паузу при сворачивании приложения. */

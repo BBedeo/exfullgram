@@ -103,6 +103,9 @@
     <string name="OEChatsWideChannelPostsPreviewText">News, photos and videos</string>
     <string name="OEChatsWideChannelPostsPreviewReply">Forwarded channel post</string>
     <string name="OEChatsWideChannelPostsFooter">Channel posts and forwards use the available width.</string>
+    <string name="OEChatsSelectionZoom">Zoom out on selection</string>
+    <string name="OEChatsSelectionZoomInfo">Smoothly zooms out the chat when selecting messages so more fit on screen.</string>
+    <string name="OEChatsSelectionZoomScale">Selection scale</string>
 
     <string name="OEDetailsDate">Date</string>
     <string name="OEDetailsForwardedDate">Forward Date</string>
