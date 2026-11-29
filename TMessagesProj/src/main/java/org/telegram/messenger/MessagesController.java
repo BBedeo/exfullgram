@@ -14036,7 +14036,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (loadType != DIALOGS_LOAD_TYPE_CACHE) {
                             currentDialog.notify_settings = value.notify_settings;
                         }
-                        if (loadType == DIALOGS_LOAD_TYPE_CACHE || !keepsLocalPin(currentDialog, value)) {
+                        if (!keepsLocalPin(currentDialog, value)) {
                             currentDialog.pinned = value.pinned;
                             currentDialog.pinnedNum = value.pinnedNum;
                         } else {
@@ -20697,47 +20697,51 @@ public class MessagesController extends BaseController implements NotificationCe
                         dbUsers.add(toDbUser);
                     } else if (baseUpdate instanceof TL_update.TL_updateDialogPinned) {
                         TL_update.TL_updateDialogPinned update = (TL_update.TL_updateDialogPinned) baseUpdate;
-                        long did;
-                        if (update.peer instanceof TLRPC.TL_dialogPeer) {
-                            TLRPC.TL_dialogPeer dialogPeer = (TLRPC.TL_dialogPeer) update.peer;
-                            did = DialogObject.getPeerDialogId(dialogPeer.peer);
-                        } else {
-                            did = 0;
-                        }
-                        if (!pinDialog(did, update.pinned, null, -1)) {
-                            getUserConfig().setPinnedDialogsLoaded(update.folder_id, false);
-                            getUserConfig().saveConfig(false);
-                            loadPinnedDialogs(update.folder_id, did, null);
+                        if (!(NekoConfig.unlimitedPinnedDialogs.Bool() && update.folder_id == 0)) {
+                            long did;
+                            if (update.peer instanceof TLRPC.TL_dialogPeer) {
+                                TLRPC.TL_dialogPeer dialogPeer = (TLRPC.TL_dialogPeer) update.peer;
+                                did = DialogObject.getPeerDialogId(dialogPeer.peer);
+                            } else {
+                                did = 0;
+                            }
+                            if (!pinDialog(did, update.pinned, null, -1)) {
+                                getUserConfig().setPinnedDialogsLoaded(update.folder_id, false);
+                                getUserConfig().saveConfig(false);
+                                loadPinnedDialogs(update.folder_id, did, null);
+                            }
                         }
                     } else if (baseUpdate instanceof TL_update.TL_updatePinnedDialogs) {
                         TL_update.TL_updatePinnedDialogs update = (TL_update.TL_updatePinnedDialogs) baseUpdate;
-                        getUserConfig().setPinnedDialogsLoaded(update.folder_id, false);
-                        getUserConfig().saveConfig(false);
-                        ArrayList<Long> order;
-                        if ((update.flags & 1) != 0) {
-                            order = new ArrayList<>();
-                            ArrayList<TLRPC.DialogPeer> peers = update.order;
-                            for (int b = 0, size2 = peers.size(); b < size2; b++) {
-                                long did;
-                                TLRPC.DialogPeer dialogPeer = peers.get(b);
-                                if (dialogPeer instanceof TLRPC.TL_dialogPeer) {
-                                    TLRPC.Peer peer = ((TLRPC.TL_dialogPeer) dialogPeer).peer;
-                                    if (peer.user_id != 0) {
-                                        did = peer.user_id;
-                                    } else if (peer.chat_id != 0) {
-                                        did = -peer.chat_id;
+                        if (!(NekoConfig.unlimitedPinnedDialogs.Bool() && update.folder_id == 0)) {
+                            getUserConfig().setPinnedDialogsLoaded(update.folder_id, false);
+                            getUserConfig().saveConfig(false);
+                            ArrayList<Long> order;
+                            if ((update.flags & 1) != 0) {
+                                order = new ArrayList<>();
+                                ArrayList<TLRPC.DialogPeer> peers = update.order;
+                                for (int b = 0, size2 = peers.size(); b < size2; b++) {
+                                    long did;
+                                    TLRPC.DialogPeer dialogPeer = peers.get(b);
+                                    if (dialogPeer instanceof TLRPC.TL_dialogPeer) {
+                                        TLRPC.Peer peer = ((TLRPC.TL_dialogPeer) dialogPeer).peer;
+                                        if (peer.user_id != 0) {
+                                            did = peer.user_id;
+                                        } else if (peer.chat_id != 0) {
+                                            did = -peer.chat_id;
+                                        } else {
+                                            did = -peer.channel_id;
+                                        }
                                     } else {
-                                        did = -peer.channel_id;
+                                        did = 0;
                                     }
-                                } else {
-                                    did = 0;
+                                    order.add(did);
                                 }
-                                order.add(did);
+                            } else {
+                                order = null;
                             }
-                        } else {
-                            order = null;
+                            loadPinnedDialogs(update.folder_id, 0, order);
                         }
-                        loadPinnedDialogs(update.folder_id, 0, order);
                     } else if (baseUpdate instanceof TL_update.TL_updateUserPhoto) {
                         TL_update.TL_updateUserPhoto update = (TL_update.TL_updateUserPhoto) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
