@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.text.TextUtils;
@@ -31,6 +32,7 @@ import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -38,6 +40,7 @@ import java.text.SimpleDateFormat;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -92,6 +95,7 @@ public final class GitHubUpdater {
     private static volatile OkHttpClient client;
     private static volatile boolean checking;
     private static volatile UpdateDownloader.Job download;
+    private static final AtomicBoolean installing = new AtomicBoolean(false);
 
     private GitHubUpdater() {
     }
@@ -952,11 +956,25 @@ public final class GitHubUpdater {
         return true;
     }
 
+    static void clearRelaunchRequest(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_RELAUNCH, false).commit();
+    }
+
+    static void onInstallSessionFinished() {
+        installing.set(false);
+    }
+
+    static void notifyInstallFailed() {
+        bulletin(LocaleController.getString(R.string.OEUpdateInstallFailed), true);
+    }
+
     /**
-     * Отдаём скачанный APK системному установщику. Android не умеет применять новый код
-     * без переустановки пакета: ART не переопределяет загруженные классы, а base.apk
-     * доступен только на чтение. Поэтому «применить на лету» здесь невозможно в принципе —
-     * единственный путь ACTION_VIEW → системный установщик → перезапуск.
+     * Устанавливает скачанный APK поверх текущего пакета. На Android 12+ (API 31+)
+     * использует {@link PackageInstaller} с {@code USER_ACTION_NOT_REQUIRED} (и
+     * {@code setRequestUpdateOwnership(true)} на Android 14+): после первого одобрения
+     * последующие обновления ставятся без окна подтверждения. При ошибке или на старых
+     * версиях Android откатывается на {@code Intent.ACTION_VIEW}.
      */
     public static void install(Activity activity, File file) {
         if (activity == null || file == null || !file.exists() || file.length() == 0) {
@@ -979,6 +997,65 @@ public final class GitHubUpdater {
             }
             return;
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            installViaPackageInstaller(activity, file);
+        } else {
+            installViaActionView(activity, file);
+        }
+    }
+
+    private static void installViaPackageInstaller(Activity activity, File file) {
+        if (!installing.compareAndSet(false, true)) {
+            return;
+        }
+        final Context appContext = ApplicationLoader.applicationContext;
+        new Thread(() -> {
+            PackageInstaller.Session session = null;
+            try {
+                PackageInstaller installer = appContext.getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params =
+                        new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setSize(file.length());
+                params.setAppPackageName(appContext.getPackageName());
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    params.setRequestUpdateOwnership(true);
+                }
+                int sessionId = installer.createSession(params);
+                session = installer.openSession(sessionId);
+                try (InputStream in = new FileInputStream(file);
+                     OutputStream out = session.openWrite("base.apk", 0, file.length())) {
+                    byte[] buffer = new byte[256 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) {
+                        out.write(buffer, 0, read);
+                    }
+                    session.fsync(out);
+                }
+                Intent statusIntent = new Intent(appContext, AppUpdateReceiver.class)
+                        .setAction(AppUpdateReceiver.ACTION_INSTALL_RESULT);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE;
+                PendingIntent pendingIntent = PendingIntent.getBroadcast(appContext, sessionId, statusIntent, flags);
+                session.commit(pendingIntent.getIntentSender());
+                session.close();
+                session = null;
+            } catch (Throwable e) {
+                if (session != null) {
+                    try {
+                        session.abandon();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                installing.set(false);
+                FileLog.e("GitHubUpdater: PackageInstaller failed, falling back to ACTION_VIEW", e);
+                AndroidUtilities.runOnUIThread(() -> installViaActionView(activity, file));
+            }
+        }, "gh-updater-install").start();
+    }
+
+    private static void installViaActionView(Activity activity, File file) {
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
