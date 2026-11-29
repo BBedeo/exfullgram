@@ -824,7 +824,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         savedGlassHoverBackgrounds.put(root, bg);
                         root.setBackground(null);
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                         final Drawable fg = root.getForeground();
                         if (isSelectorRippleDrawable(fg)) {
                             savedGlassHoverForegrounds.put(root, fg);
@@ -835,7 +835,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                     if (savedGlassHoverBackgrounds.containsKey(root)) {
                         root.setBackground(savedGlassHoverBackgrounds.remove(root));
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && savedGlassHoverForegrounds.containsKey(root)) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && savedGlassHoverForegrounds.containsKey(root)) {
                         root.setForeground(savedGlassHoverForegrounds.remove(root));
                     }
                 }
