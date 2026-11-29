@@ -2018,6 +2018,15 @@ public class ChatActivity extends BaseFragment implements
                 && !AndroidUtilities.isTablet() && !inBubbleMode && !inPreviewMode && !isInsideContainer;
     }
 
+    private static void getPopupBackgroundPadding(ActionBarPopupWindow.ActionBarPopupWindowLayout menu, Rect out) {
+        final Drawable bg = menu.getBackgroundDrawable() != null ? menu.getBackgroundDrawable() : menu.getBackground();
+        if (bg != null) {
+            bg.getPadding(out);
+        } else {
+            out.setEmpty();
+        }
+    }
+
     /** Lays the popup out around the lifted message and returns its place in the window. */
     private int[] placeIosMessageMenu(ChatMessageCell cell, ChatScrimPopupContainerLayout container, ReactionsContainerLayout reactions,
                                       View gap, ActionBarPopupWindow.ActionBarPopupWindowLayout menu, boolean out) {
@@ -2040,7 +2049,7 @@ public class ChatActivity extends BaseFragment implements
         final float areaBottom = contentView.getMeasuredHeight() - windowInsetsStateHolder.getCurrentMaxBottomInset() - dp(8);
 
         final Rect padding = new Rect();
-        menu.getBackground().getPadding(padding);
+        getPopupBackgroundPadding(menu, padding);
         final boolean hasReactions = reactions != null && reactions.getParent() == container;
         final int reactionsPart = hasReactions ? reactions.getMeasuredHeight() + ((LinearLayout.LayoutParams) reactions.getLayoutParams()).bottomMargin : 0;
         // whatever else the container holds under the menu counts as part of it
@@ -35715,7 +35724,7 @@ public class ChatActivity extends BaseFragment implements
                         params.topMargin = 0;
                         params.bottomMargin = -dp(pad);
                         final Rect menuPadding = new Rect();
-                        popupLayout.getBackground().getPadding(menuPadding);
+                        getPopupBackgroundPadding(popupLayout, menuPadding);
                         params.leftMargin = iosOut ? 0 : menuPadding.left - reactionsLayout.getPaddingLeft();
                     }
                     scrimPopupContainerLayout.addView(reactionsLayout, params);
