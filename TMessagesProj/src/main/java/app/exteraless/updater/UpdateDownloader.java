@@ -34,11 +34,12 @@ final class UpdateDownloader {
      * The file is cut into many small segments and a few workers take the next free one, so one slow
      * connection delays only its own small piece instead of a quarter of the file.
      */
-    static final int SEGMENTS = 16;
-    static final int WORKERS = 6;
+    static final int SEGMENTS = 32;
+    static final int WORKERS = 12;
     private static final long MIN_PARALLEL_BYTES = 4L * 1024 * 1024;
     private static final int SEGMENT_ATTEMPTS = 4;
-    private static final long STATE_SAVE_INTERVAL_MS = 1500;
+    private static final long STATE_SAVE_INTERVAL_MS = 4000;
+    private static final int IO_BUFFER_BYTES = 256 * 1024;
 
     interface Progress {
         void onProgress(long done, long total);
@@ -138,7 +139,10 @@ final class UpdateDownloader {
             // Over HTTP/2 every segment would share one TCP connection (and one throttle), so the
             // parallel segments would gain nothing. HTTP/1.1 gives each of them its own connection.
             OkHttpClient perSegment = client.newBuilder()
-                    .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1)).build();
+                    .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1))
+                    .connectionPool(new okhttp3.ConnectionPool(WORKERS, 5, java.util.concurrent.TimeUnit.MINUTES))
+                    .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                    .build();
             parallel(perSegment, url, finalUrl, total, target, job, progress);
         } else {
             single(client, url, total > 0 ? total : hintSize, target, job, progress);
@@ -157,7 +161,7 @@ final class UpdateDownloader {
             }
             long size = body.contentLength() > 0 ? body.contentLength() : total;
             try (InputStream input = body.byteStream(); FileOutputStream output = new FileOutputStream(part)) {
-                byte[] buffer = new byte[64 * 1024];
+                byte[] buffer = new byte[IO_BUFFER_BYTES];
                 long done = 0;
                 int read;
                 while ((read = input.read(buffer)) > 0) {
@@ -284,7 +288,7 @@ final class UpdateDownloader {
                     throw new IOException("unexpected Content-Range " + contentRange);
                 }
                 try (InputStream input = body.byteStream()) {
-                    byte[] buffer = new byte[64 * 1024];
+                    byte[] buffer = new byte[IO_BUFFER_BYTES];
                     int read;
                     while ((read = input.read(buffer)) > 0) {
                         if (failed.get() || job.isCanceled()) {
@@ -315,7 +319,7 @@ final class UpdateDownloader {
                 }
                 FileLog.e("UpdateDownloader: segment " + index + " retry " + attempt, e);
                 try {
-                    Thread.sleep(400L * attempt);
+                    Thread.sleep(200L * attempt);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IOException("canceled");
@@ -333,10 +337,6 @@ final class UpdateDownloader {
                 return;
             }
             lastSave[0] = now;
-        }
-        try {
-            channel.force(false);
-        } catch (IOException ignored) {
         }
         saveState(stateFile, total, done);
     }

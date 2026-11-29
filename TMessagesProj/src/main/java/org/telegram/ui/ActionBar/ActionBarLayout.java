@@ -2376,6 +2376,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             // here and not in presentFragment: a delayed opening must not spend the glass before it moves
             if (open && !preview) {
                 clearGlassAfterOpen();
+            } else if (!open && !preview && oldFragment != null) {
+                clearGlassAfterBack(oldFragment);
             }
         }
         if (USE_SPRING_ANIMATION) {

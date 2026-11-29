@@ -8066,6 +8066,7 @@ public class ChatActivity extends BaseFragment implements
                     updateTypingBubblePadding(false);
                 }
             });
+            updateTypingBubbleView();
         }
 
         updateMessageListAccessibilityVisibility();
@@ -33078,6 +33079,7 @@ public class ChatActivity extends BaseFragment implements
             contentView.onResume();
         }
         checkChecksHint();
+        updateTypingBubbleView();
 
         Bulletin.addDelegate(this, bulletinDelegate = new Bulletin.Delegate() {
             @Override

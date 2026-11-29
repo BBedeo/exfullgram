@@ -29,7 +29,7 @@ def main() -> int:
     for needle, why in (
         ('"Range"', "must request byte ranges"),
         ("Protocol.HTTP_1_1", "segments must use separate HTTP/1.1 connections, not one shared HTTP/2 stream"),
-        ("static final int SEGMENTS = 16", "must keep several small segments for parallel workers"),
+        ("static final int SEGMENTS = 32", "must keep several small segments for parallel workers"),
         ("response.code() == 206", "must detect range support"),
         (".state", "must persist progress for resuming"),
         ("single(", "must fall back to one stream without range support"),
@@ -59,6 +59,11 @@ def main() -> int:
         failures.append("segments must verify Content-Range and flush bytes before saving the state")
     if "cleanUpdatesDir(" not in github:
         failures.append("old downloads must be cleaned while keeping the resumable partial file")
+    receiver = read("AppUpdateReceiver.java")
+    if "USER_ACTION_NOT_REQUIRED" not in github or "PackageInstaller" not in github:
+        failures.append("GitHubUpdater must use PackageInstaller with USER_ACTION_NOT_REQUIRED on Android 12+")
+    if "ACTION_INSTALL_RESULT" not in receiver or "STATUS_PENDING_USER_ACTION" not in receiver:
+        failures.append("AppUpdateReceiver must handle PackageInstaller install results and user confirmation fallback")
 
     if failures:
         for failure in failures:
