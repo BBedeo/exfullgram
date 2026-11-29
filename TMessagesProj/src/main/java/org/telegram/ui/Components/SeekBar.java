@@ -200,17 +200,16 @@ public class SeekBar {
         if (alpha < 1) {
             canvas.saveLayerAlpha(0, 0, width, height, (int) (255 * alpha), Canvas.ALL_SAVE_FLAG);
         }
-        rect.set(thumbWidth / 2, height / 2 - lineHeight / 2, width - thumbWidth / 2, height / 2 + lineHeight / 2);
-        paint.setColor(selected ? backgroundSelectedColor : backgroundColor);
-        drawProgressBar(canvas, rect, paint);
-        if (bufferedProgress > 0) {
-            paint.setColor(selected ? backgroundSelectedColor : cacheColor);
-            rect.set(thumbWidth / 2, height / 2 - lineHeight / 2, thumbWidth / 2 + bufferedProgress * (width - thumbWidth), height / 2 + lineHeight / 2);
-            drawProgressBar(canvas, rect, paint);
+        float pop = 0;
+        if (parentView != null && app.exteraless.appearance.glass.IosSliderThumb.replacesDot()) {
+            if (iosThumb == null) {
+                iosThumb = new app.exteraless.appearance.glass.IosSliderThumb(parentView);
+            }
+            pop = iosThumb.drawScrub(canvas, (pressed ? draggingThumbX : thumbX) + thumbWidth / 2f, height / 2f, width,
+                    pressed, this::drawTracks);
+        } else {
+            drawTracks(canvas);
         }
-        rect.set(thumbWidth / 2, height / 2 - lineHeight / 2, thumbWidth / 2 + (pressed ? draggingThumbX : thumbX), height / 2 + lineHeight / 2);
-        paint.setColor(progressColor);
-        drawProgressBar(canvas, rect, paint);
         paint.setColor(circleColor);
 
         int newRad = AndroidUtilities.dp(pressed ? 8 : 6);
@@ -236,13 +235,30 @@ public class SeekBar {
             }
         }
 
-        canvas.drawCircle((pressed ? draggingThumbX : thumbX) + thumbWidth / 2, height / 2, currentRadius, paint);
+        canvas.drawCircle((pressed ? draggingThumbX : thumbX) + thumbWidth / 2, height / 2,
+                currentRadius * (1f - Math.min(1f, pop)), paint);
 
         if (alpha < 1) {
             canvas.restore();
         }
 
         updateTimestampAnimation();
+    }
+
+    private app.exteraless.appearance.glass.IosSliderThumb iosThumb;
+
+    private void drawTracks(Canvas canvas) {
+        rect.set(thumbWidth / 2, height / 2 - lineHeight / 2, width - thumbWidth / 2, height / 2 + lineHeight / 2);
+        paint.setColor(selected ? backgroundSelectedColor : backgroundColor);
+        drawProgressBar(canvas, rect, paint);
+        if (bufferedProgress > 0) {
+            paint.setColor(selected ? backgroundSelectedColor : cacheColor);
+            rect.set(thumbWidth / 2, height / 2 - lineHeight / 2, thumbWidth / 2 + bufferedProgress * (width - thumbWidth), height / 2 + lineHeight / 2);
+            drawProgressBar(canvas, rect, paint);
+        }
+        rect.set(thumbWidth / 2, height / 2 - lineHeight / 2, thumbWidth / 2 + (pressed ? draggingThumbX : thumbX), height / 2 + lineHeight / 2);
+        paint.setColor(progressColor);
+        drawProgressBar(canvas, rect, paint);
     }
 
     protected void onTimestampUpdate(URLSpanNoUnderline link) {

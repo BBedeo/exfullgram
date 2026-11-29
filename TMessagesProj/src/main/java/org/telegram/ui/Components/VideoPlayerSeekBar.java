@@ -369,38 +369,13 @@ public class VideoPlayerSeekBar {
             loopBack = 0;
         }
 
-        // background
-        rect.right = horizontalPadding + AndroidUtilities.lerp(width - thumbWidth / 2f, parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
-        setPaintColor(selected ? backgroundSelectedColor : backgroundColor, 1f - transitionProgress);
-        drawProgressBar(canvas, rect, paint);
-
+        // the frame's animations step once, however many times the tracks are drawn
         if (bufferedAnimationValue != 1f) {
             bufferedAnimationValue += 16 / 100f;
             if (bufferedAnimationValue > 1) {
                 bufferedAnimationValue = 1f;
             } else {
                 parentView.invalidate();
-            }
-        }
-
-        // buffered
-        if (animateResetBuffering) {
-            if (animateFromBufferedProgress > 0) {
-                rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + animateFromBufferedProgress * (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
-                setPaintColor(selected ? backgroundSelectedColor : cacheColor, (1f - transitionProgress) * (1f - bufferedAnimationValue));
-                drawProgressBar(canvas, rect, paint);
-            }
-            if (bufferedProgress > 0) {
-                rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + bufferedProgress * (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
-                setPaintColor(selected ? backgroundSelectedColor : cacheColor, 1f - transitionProgress);
-                drawProgressBar(canvas, rect, paint);
-            }
-        } else {
-            float currentBufferedProgress = animateFromBufferedProgress * (1f - bufferedAnimationValue) + bufferedProgress * bufferedAnimationValue;
-            if (currentBufferedProgress > 0) {
-                rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + currentBufferedProgress * (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
-                setPaintColor(selected ? backgroundSelectedColor : cacheColor, 1f - transitionProgress);
-                drawProgressBar(canvas, rect, paint);
             }
         }
 
@@ -429,6 +404,59 @@ public class VideoPlayerSeekBar {
         }
         final float circleRadius = AndroidUtilities.lerp(currentRadius, 0, transitionProgress);
 
+        final float shownThumbX = currentThumbX;
+        final float shownLoopBack = loopBack;
+        float pop = 0;
+        if (app.exteraless.appearance.glass.IosSliderThumb.replacesDot()) {
+            if (iosThumb == null) {
+                iosThumb = new app.exteraless.appearance.glass.IosSliderThumb(parentView);
+            }
+            pop = iosThumb.drawScrub(canvas, progressRight(shownThumbX), (rect.top + rect.bottom) / 2f, view.getWidth(),
+                    pressed && transitionProgress == 0, c -> drawTracks(c, shownThumbX, shownLoopBack, circleRadius));
+        } else {
+            drawTracks(canvas, shownThumbX, shownLoopBack, circleRadius);
+        }
+
+        // circle
+        setPaintColor(ColorUtils.blendARGB(circleColor, getProgress() == 0 ? Color.TRANSPARENT : smallLineColor, transitionProgress), 1f - transitionProgress);
+        canvas.drawCircle(rect.right, rect.centerY(), circleRadius * (1f - loopBack) * (1f - Math.min(1f, pop)), paint);
+
+        drawTimestampLabel(canvas);
+    }
+
+    private app.exteraless.appearance.glass.IosSliderThumb iosThumb;
+
+    private float progressRight(float currentThumbX) {
+        return horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + (pressed ? draggingThumbX : currentThumbX), (parentView.getWidth() - horizontalPadding * 2f) * getProgress(), transitionProgress);
+    }
+
+    private void drawTracks(Canvas canvas, float currentThumbX, float loopBack, float circleRadius) {
+        // background
+        rect.right = horizontalPadding + AndroidUtilities.lerp(width - thumbWidth / 2f, parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
+        setPaintColor(selected ? backgroundSelectedColor : backgroundColor, 1f - transitionProgress);
+        drawProgressBar(canvas, rect, paint);
+
+        // buffered
+        if (animateResetBuffering) {
+            if (animateFromBufferedProgress > 0) {
+                rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + animateFromBufferedProgress * (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
+                setPaintColor(selected ? backgroundSelectedColor : cacheColor, (1f - transitionProgress) * (1f - bufferedAnimationValue));
+                drawProgressBar(canvas, rect, paint);
+            }
+            if (bufferedProgress > 0) {
+                rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + bufferedProgress * (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
+                setPaintColor(selected ? backgroundSelectedColor : cacheColor, 1f - transitionProgress);
+                drawProgressBar(canvas, rect, paint);
+            }
+        } else {
+            float currentBufferedProgress = animateFromBufferedProgress * (1f - bufferedAnimationValue) + bufferedProgress * bufferedAnimationValue;
+            if (currentBufferedProgress > 0) {
+                rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + currentBufferedProgress * (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
+                setPaintColor(selected ? backgroundSelectedColor : cacheColor, 1f - transitionProgress);
+                drawProgressBar(canvas, rect, paint);
+            }
+        }
+
         if (loopBack > 0) {
             float wasLeft = rect.left;
             rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + (width - thumbWidth), parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
@@ -449,7 +477,7 @@ public class VideoPlayerSeekBar {
         }
 
         // progress
-        rect.right = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + (pressed ? draggingThumbX : currentThumbX), (parentView.getWidth() - horizontalPadding * 2f) * getProgress(), transitionProgress);
+        rect.right = progressRight(currentThumbX);
         if (transitionProgress > 0f && rect.width() > 0) {
             // progress stroke
             strokePaint.setAlpha((int) (transitionProgress * 255 * 0.2f));
@@ -457,12 +485,6 @@ public class VideoPlayerSeekBar {
         }
         setPaintColor(ColorUtils.blendARGB(progressColor, smallLineColor, transitionProgress), 1f);
         drawProgressBar(canvas, rect, paint);
-
-        // circle
-        setPaintColor(ColorUtils.blendARGB(circleColor, getProgress() == 0 ? Color.TRANSPARENT : smallLineColor, transitionProgress), 1f - transitionProgress);
-        canvas.drawCircle(rect.right, rect.centerY(), circleRadius * (1f - loopBack), paint);
-
-        drawTimestampLabel(canvas);
     }
 
     private float timestampsAppearing = 0;

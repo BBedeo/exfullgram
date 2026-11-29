@@ -8,20 +8,26 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
+import android.graphics.RuntimeShader;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.ui.Components.blur3.LiquidGlassEffect;
-import org.telegram.ui.Components.blur3.LiquidGlassOptics;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.R;
+import org.telegram.ui.Components.AnimatedFloat;
+import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.SeekBarView;
 
-import app.exteraless.appearance.LiquidGlassTuning;
+import xyz.nextalone.nagram.NaConfig;
 
 /**
- * The thumb of every iOS-style slider, one instance per view: a white capsule that becomes a drop of glass
- * while held, on springs. Each frame call {@link #clipTrack} around the track drawing (it also moves the springs),
+ * The thumb of every iOS-style slider, one instance per bar: a white capsule that lifts into the glass lens of the
+ * Chats tab pill while held, on springs. Each frame call {@link #clipTrack} around the track drawing (it also moves the springs),
  * then {@link #draw}.
  */
 public final class IosSliderThumb {
@@ -36,7 +42,9 @@ public final class IosSliderThumb {
     private final Path path = new Path();
     private final GlassRim rim = new GlassRim();
     private RenderNode node;
-    private LiquidGlassEffect lens;
+    private RuntimeShader lens;
+    private boolean lensFailed;
+    private AnimatedFloat popped;
 
     private long lastTime;
     private float lastCx;
@@ -45,6 +53,26 @@ public final class IosSliderThumb {
 
     public IosSliderThumb(View host) {
         this.host = host;
+    }
+
+    /** Music and video bars take the thumb together with the iOS sliders; without glass they keep their dot. */
+    public static boolean replacesDot() {
+        return NaConfig.INSTANCE.getSliderStyle().Int() == SeekBarView.SLIDER_STYLE_IOS && GlassTokens.isActive();
+    }
+
+    /**
+     * For a bar with a dot of its own: the glass thumb pops out of the track while the bar is held.
+     *
+     * @return the pop, by which the bar shrinks its dot
+     */
+    public float drawScrub(Canvas canvas, float cx, float cy, int width, boolean held, Track track) {
+        if (popped == null) {
+            popped = new AnimatedFloat(host, 0, 320, CubicBezierInterpolator.EASE_OUT_BACK);
+        }
+        final boolean still = Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled();
+        final float pop = Math.max(0f, popped.set(held ? 1f : 0f, still));
+        drawPopping(canvas, cx, cy, width, pop, track);
+        return pop;
     }
 
     /** Cuts the thumb out of the track where the lens is going to redraw it. The caller saves and restores. */
@@ -76,19 +104,23 @@ public final class IosSliderThumb {
         rect.offset(0, -dpf2(1.4f));
 
         if (refracts) {
-            drawLens(canvas, p, track);
+            drawLens(canvas, cx, cy, p, track);
         }
 
         paint.setColor(0xFFFFFFFF);
         if (glass) {
             // without the lens the thumb has to stay visible over the track
-            paint.setAlpha(Math.round(AndroidUtilities.lerp(255f, refracts ? 0x29 : 0x99, p)));
+            paint.setAlpha(Math.round(AndroidUtilities.lerp(255f, refracts ? 0x16 : 0x99, p)));
         }
         canvas.drawRoundRect(rect, radius, radius, paint);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dpf2(0.75f));
         paint.setColor(0x1E000000);
+        if (refracts) {
+            // like the lifted pill, the lens has no drawn outline: its edge is the light
+            paint.setAlpha(Math.round(0x1E * (1f - p)));
+        }
         canvas.drawRoundRect(rect, radius, radius, paint);
 
         if (glass) {
@@ -123,13 +155,31 @@ public final class IosSliderThumb {
     }
 
     private boolean refracts(Canvas canvas) {
-        return Build.VERSION.SDK_INT >= 33 && press > 0.01f && canvas.isHardwareAccelerated() && GlassTokens.isActive();
+        return Build.VERSION.SDK_INT >= 33 && press > 0.01f && canvas.isHardwareAccelerated() && GlassTokens.isActive()
+                && !LiteMode.isPowerSaverApplied() && loadLens();
+    }
+
+    private boolean loadLens() {
+        if (lens == null && !lensFailed && Build.VERSION.SDK_INT >= 33) {
+            try {
+                lens = new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_tab_lens_shader));
+                node = new RenderNode("IosSliderThumb");
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+                lensFailed = true;
+            }
+        }
+        return lens != null;
     }
 
     private void layout(float cx, float cy, int width) {
-        final float w = dpf2(36f + 6f * press) + 2f * stretch;
-        final float h = dpf2(22f + 4f * press) - 0.35f * stretch;
-        rect.set(Math.max(0, cx - w / 2f), cy - h / 2f, Math.min(width, cx + w / 2f), cy + h / 2f);
+        final float w = Math.min(width, dpf2(36f + 18f * press) + 2f * stretch);
+        // lifted, but never out of its own view
+        final float tall = dpf2(22f + 12f * press) - 0.35f * stretch;
+        final float h = host.getHeight() > 0 ? Math.min(host.getHeight(), tall) : tall;
+        // at the ends the capsule keeps its shape and stops at the edge
+        final float left = Math.max(0, Math.min(width - w, cx - w / 2f));
+        rect.set(left, cy - h / 2f, left + w, cy + h / 2f);
         radius = Math.min(rect.width(), rect.height()) / 2f;
     }
 
@@ -178,31 +228,27 @@ public final class IosSliderThumb {
         }
     }
 
-    private void drawLens(Canvas canvas, float p, Track track) {
+    private void drawLens(Canvas canvas, float cx, float cy, float p, Track track) {
         if (Build.VERSION.SDK_INT < 33) {
             return;
         }
         final float w = rect.width();
         final float h = rect.height();
-        if (node == null) {
-            node = new RenderNode("IosSliderThumb");
-            lens = new LiquidGlassEffect(node, false);
-        }
         node.setPosition(0, 0, (int) Math.ceil(w), (int) Math.ceil(h));
         final Canvas c = node.beginRecording();
         c.translate(-rect.left, -rect.top);
+        // the lens shows the track a little larger, as the pill shows its tabs
+        final float magnify = 1f + .1f * p;
+        c.scale(magnify, magnify, cx, cy);
         track.draw(c);
         node.endRecording();
 
-        // the plain lens bends only its bevel and leaves empty pixels empty
-        final boolean engine = LiquidGlassEffect.engineActive();
-        lens.update(w, h, 0, 0, radius, radius, radius, radius,
-                engine ? LiquidGlassOptics.sliderBevel(h, AndroidUtilities.density, LiquidGlassTuning.thicknessDp())
-                        : Math.min(dp(LiquidGlassTuning.thicknessDp()), h / 3f),
-                engine ? LiquidGlassOptics.sliderBend(LiquidGlassTuning.refractionScale(), p)
-                        : Math.min(0.09f * LiquidGlassTuning.refractionScale(), 0.1f) * p, 1.5f, 0,
-                0, 0, 0, 0, 0,
-                0, 0, 1);
+        lens.setFloatUniform("center", w / 2f, h / 2f);
+        lens.setFloatUniform("size", w / 2f, h / 2f);
+        // the pill's rim: how deep it reaches and how far inwards its very edge samples
+        lens.setFloatUniform("rim", dpf2(10) * p, dpf2(14) * p);
+        // the effect keeps the uniforms it was made with
+        node.setRenderEffect(RenderEffect.createRuntimeShaderEffect(lens, "img"));
 
         canvas.save();
         path.rewind();
