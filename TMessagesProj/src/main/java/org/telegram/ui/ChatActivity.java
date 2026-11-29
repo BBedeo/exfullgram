@@ -12395,7 +12395,9 @@ public class ChatActivity extends BaseFragment implements
             if (this.scrimView instanceof ChatActionCell) {
                 ((ChatActionCell) this.scrimView).setInvalidateWithParent(null);
             } else if (this.scrimView instanceof ChatMessageCell) {
-                ((ChatMessageCell) this.scrimView).getPhotoImage().setLayerNum(0);
+                final ChatMessageCell oldScrimCell = (ChatMessageCell) this.scrimView;
+                oldScrimCell.setInvalidatesParent(false);
+                oldScrimCell.getPhotoImage().setLayerNum(0);
             }
         }
         this.scrimView = scrimView;
@@ -12405,11 +12407,17 @@ public class ChatActivity extends BaseFragment implements
         if (this.scrimView instanceof ChatActionCell) {
             ((ChatActionCell) this.scrimView).setInvalidateWithParent(fragmentView);
         } else if (this.scrimView instanceof ChatMessageCell) {
-            final ImageReceiver photoImage = ((ChatMessageCell) this.scrimView).getPhotoImage();
+            final ChatMessageCell scrimCell = (ChatMessageCell) this.scrimView;
+            scrimCell.setInvalidatesParent(true);
+            final ImageReceiver photoImage = scrimCell.getPhotoImage();
             photoImage.setLayerNum(512);
             final AnimatedFileDrawable animation = photoImage.getAnimation();
             if (animation != null && !animation.isRunning() && photoImage.getAllowStartAnimation() && NotificationCenter.getGlobalInstance().getCurrentHeavyOperationFlags() != 0) {
                 animation.checkRepeat();
+            }
+            final RLottieDrawable lottie = photoImage.getLottieAnimation();
+            if (lottie != null && !lottie.isRunning() && photoImage.getAllowStartAnimation()) {
+                lottie.start();
             }
         }
     }
@@ -20355,7 +20363,7 @@ public class ChatActivity extends BaseFragment implements
                             groupedBackgroundWasDraw = true;
                         }
 
-                        if (cell != null && cell.getPhotoImage().isAnimationRunning()) {
+                        if (cell != null && (cell.getPhotoImage().isAnimationRunning() || cell.getPhotoImage().isLottieRunning())) {
                             Choreographer60FpsContent.getInstance().postInvalidateView(this);
                         }
 
@@ -20446,7 +20454,9 @@ public class ChatActivity extends BaseFragment implements
                             canvas.restore();
 
                             if (cell != null) {
-                                cell.setInvalidatesParent(false);
+                                if (cell != scrimView) {
+                                    cell.setInvalidatesParent(false);
+                                }
                                 cell.setScrimReaction(null);
                             } else if (actionCell != null) {
                                 actionCell.setInvalidatesParent(false);
