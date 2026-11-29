@@ -44,13 +44,4 @@ public final class LiquidGlassOptics {
     public static float flow(int role) {
         return role == PILL ? 1f : 0f;
     }
-
-    public static float sliderBevel(float heightPx, float density, int thicknessSettingDp) {
-        return Math.max(Math.min(thicknessSettingDp * density, heightPx / 3f), 1f);
-    }
-
-    /** Weak enough that the edge of the low thumb never reaches the track and mirrors it. */
-    public static float sliderBend(float strengthScale, float press) {
-        return Math.min(0.8f * strengthScale, 0.9f) * press;
-    }
 }

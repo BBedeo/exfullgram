@@ -45,9 +45,7 @@ for path, needles in (
           "LiquidGlassEffect.engineActive() || (headerGlassLens && !elasticPillLens)")),
         (MAIN / "java/org/telegram/ui/MainTabsLayout.java",
          ("LiquidGlassEffect.engineActive()", "R.raw.liquid_glass_tab_lens_shader", "R.raw.liquid_glass_pill_content_shader",
-          'AndroidUtilities.dpf2(14) * lift')),
-        (MAIN / "java/app/exteraless/appearance/glass/IosSliderThumb.java",
-         ("LiquidGlassEffect.engineActive()", "LiquidGlassOptics.sliderBevel(", "LiquidGlassOptics.sliderBend("))):
+          'AndroidUtilities.dpf2(14) * lift'))):
     text = read(path)
     errors.extend(f"{path.name}: missing {needle}" for needle in needles if needle not in text)
 
@@ -56,8 +54,6 @@ CASES = (
     ("bevel(150, 3, 22)", 60), ("bevel(1, 3, 11)", 1),
     ("bend(1)", 4), ("bend(2.2f)", 6), ("bend(0)", 0),
     ("pillBend(1)", 0.48), ("pillBend(2.2f)", 0.72), ("pillBend(0)", 0),
-    ("sliderBevel(60, 3, 11)", 20), ("sliderBend(1, 1)", 0.8), ("sliderBend(2, 0.5f)", 0.45),
-    ("sliderBend(0, 1)", 0),
     ("role(true, true)", 2), ("role(false, true)", 1), ("role(false, false)", 0),
 )
 probe = "package org.telegram.ui.Components.blur3;\npublic class OpticsProbe {\n" \
