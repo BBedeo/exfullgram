@@ -494,17 +494,17 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final float f = animFrom;
         if (opened) {
             wobble = 0;
-            menuW = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t, 0.78, 0.30);        // ≈2% overshoot
-            menuH = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t - 0.02, 0.80, 0.34); // ≈1.5%
-            if (t > 0.7f) {
+            menuW = t > 0.9f ? 1f : f + (1f - f) * (float) springStep(t, 0.84, 0.44);
+            menuH = t > 0.9f ? 1f : f + (1f - f) * (float) springStep(t - 0.035, 0.86, 0.48);
+            if (t > 0.9f) {
                 setAnimating(false);
             }
         } else {
-            final float u = Utilities.clamp01(t / 0.2f), uw = Utilities.clamp01(t / 0.17f);
+            final float u = Utilities.clamp01(t / 0.26f), uw = Utilities.clamp01(t / 0.22f);
             menuW = f * (1f - uw * uw * (3f - 2f * uw));
             menuH = f * (1f - u * u * (3f - 2f * u));
             // the button settles after the menu pours back: a small squash, ~0.35 s
-            final float tw = t - 0.2f;
+            final float tw = t - 0.26f;
             wobble = tw > 0 && startFromPill ? 0.07f * f * (float) Math.exp(-tw / 0.11f) * (float) Math.sin(2 * Math.PI * tw / 0.17f) : 0f;
             if (startFromPill ? tw > 0.45f : tw >= 0) { // an action mode button has no own glass to settle
                 wobble = 0;
@@ -694,8 +694,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         // the items grow with the shape from its corner at the button and fade in once it has grown a bit;
         // closing fades them out first
         final float ca = pillBelow
-            ? (opened ? smooth(0.15f, 0.6f, m) : smooth(0.6f, 1f, m))
-            : (opened ? smooth(0.25f, 0.75f, m) : smooth(0.5f, 0.95f, m));
+            ? (opened ? smooth(0.18f, 0.70f, m) : smooth(0.6f, 1f, m))
+            : (opened ? smooth(0.28f, 0.85f, m) : smooth(0.5f, 0.95f, m));
         if (ca > 0.004f && pillBelow) {
             // the rows are rigid: they ride the shape's top centre (whole pixels once it settles), the clip reveals them
             float tx = shapeRect.centerX() - endRect.centerX(), ty = shapeRect.top - endRect.top;
