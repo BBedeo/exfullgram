@@ -881,6 +881,28 @@ object AppearanceConfig {
         return glassTouchPages.Bool()
     }
 
+    /** Меню сообщений как в iOS: размытый чат, поднятое сообщение, меню под ним. */
+    @JvmField
+    val iosMessageMenu =
+        addConfig("OEAppearanceIosMessageMenu", ConfigItem.configTypeBool, false)
+
+    /** Чем открывается это меню: 0 тапом, 1 удержанием, 2 обоими способами. */
+    @JvmField
+    val iosMessageMenuOpen =
+        addConfig("OEAppearanceIosMessageMenuOpen", ConfigItem.configTypeInt, 2)
+
+    @JvmStatic
+    fun isIosMessageMenu(): Boolean {
+        ensureLoaded()
+        return iosMessageMenu.Bool()
+    }
+
+    @JvmStatic
+    fun iosMessageMenuOpenMode(): Int {
+        ensureLoaded()
+        return iosMessageMenuOpen.Int()
+    }
+
     /** Показывать заголовки групп («Закреплённые» / «Чаты») над кластерами карточек в списке чатов. */
     @JvmField
     val segmentedGroupHeaders =

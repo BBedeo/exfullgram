@@ -229,4 +229,10 @@
     <string name="OEAppearanceGlassTouchPages">Tabs and folders</string>
     <string name="OEAppearanceGlassTouchPagesSub">Folder pages and bottom tabs arrive through glass. Needs Android 12.</string>
     <string name="OEAppearanceGlassTouchInfo">Effects of the Glass Touch plugin by @vibecodersnotes and Claude. They pause in the Material 3 style, in power saver and while system animations are off.</string>
+    <string name="OEAppearanceIosMessageMenu">iOS-Style Message Menu</string>
+    <string name="OEAppearanceIosMessageMenuSub">The chat blurs, the message lifts, the menu opens under it.</string>
+    <string name="OEAppearanceIosMessageMenuOpen">Open the Menu</string>
+    <string name="OEAppearanceIosMessageMenuOpenTap">Tap</string>
+    <string name="OEAppearanceIosMessageMenuOpenHold">Hold</string>
+    <string name="OEAppearanceIosMessageMenuOpenBoth">Tap and hold</string>
 </resources>

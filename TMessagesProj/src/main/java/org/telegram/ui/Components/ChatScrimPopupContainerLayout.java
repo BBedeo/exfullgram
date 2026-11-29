@@ -32,6 +32,13 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
         return popupWindowLayout;
     }
 
+    private boolean sideAligned;
+
+    /** The iOS message menu lines the menu and the reactions up with the bubble: no sideways offset between them. */
+    public void setSideAligned() {
+        sideAligned = true;
+    }
+
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
@@ -88,7 +95,7 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
                 reactionsLayout.getLayoutParams().width = LayoutHelper.WRAP_CONTENT;
             }
             int widthDiff = 0;
-            if (reactionsLayout.getMeasuredWidth() != maxWidth || !reactionsLayout.showCustomEmojiReaction()) {
+            if (sideAligned || reactionsLayout.getMeasuredWidth() != maxWidth || !reactionsLayout.showCustomEmojiReaction()) {
                 if (popupWindowLayout.getSwipeBack() != null) {
                     widthDiff = popupWindowLayout.getSwipeBack().getMeasuredWidth() - popupWindowLayout.getSwipeBack().getChildAt(0).getMeasuredWidth();
                 }

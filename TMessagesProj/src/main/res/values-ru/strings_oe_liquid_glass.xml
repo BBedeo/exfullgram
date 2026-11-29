@@ -45,4 +45,10 @@
     <string name="OEAppearanceGlassTouchPages">Вкладки и папки</string>
     <string name="OEAppearanceGlassTouchPagesSub">Папки и нижние вкладки появляются сквозь стекло. Нужен Android 12.</string>
     <string name="OEAppearanceGlassTouchInfo">Эффекты плагина Glass Touch, авторы @vibecodersnotes и Claude. Не работают в стиле Material 3, при энергосбережении и выключенных системных анимациях.</string>
+    <string name="OEAppearanceIosMessageMenu">Меню сообщений как в iOS</string>
+    <string name="OEAppearanceIosMessageMenuSub">Чат размывается, сообщение поднимается, меню открывается под ним.</string>
+    <string name="OEAppearanceIosMessageMenuOpen">Открывать меню</string>
+    <string name="OEAppearanceIosMessageMenuOpenTap">Тапом</string>
+    <string name="OEAppearanceIosMessageMenuOpenHold">Удержанием</string>
+    <string name="OEAppearanceIosMessageMenuOpenBoth">Тапом и удержанием</string>
 </resources>
