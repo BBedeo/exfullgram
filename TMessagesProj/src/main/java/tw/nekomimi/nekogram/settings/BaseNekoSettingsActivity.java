@@ -300,6 +300,9 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     }
 
     public void scrollToRow(String key, Runnable unknown) {
+        if (listView == null) {
+            return; // the open was refused (a transition was running): the page has no views
+        }
         if (!rowMap.containsKey(key) && expandGroupFor(key) && listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }

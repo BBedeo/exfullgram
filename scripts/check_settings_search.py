@@ -162,6 +162,13 @@ def main() -> int:
     if alias_map.get("OpenExtera:messageHistory") != "OEGeneralAyuMoments":
         failures.append("OpenExtera:messageHistory must resolve to its localized title")
 
+    # A closed page stays finished and its back arrow goes dead: every opened result needs a new page.
+    search = helper_text.split("onCreateSearchArray(Callback callback)", 1)[-1]
+    for opened in re.finditer(r"callback\.presentFragment\((\w+)\)", search):
+        before = search[max(0, opened.start() - 200):opened.start()]
+        if not re.search(rf"\b{opened[1]} = (?:new \w+|\w+\.get\(\))", before):
+            failures.append(f"SettingsHelper presents `{opened[1]}` again instead of a new page")
+
     total = len(all_rows)
     if failures:
         for failure in failures:

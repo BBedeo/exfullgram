@@ -52,7 +52,7 @@ checks = {
     "New Account settings section linked from ExFullGram":
         'presentFragment(new AccountSettingsActivity())' in home,
     "New Account settings section included in global search":
-        'exteralessFragments.add(new AccountSettingsActivity())' in helper
+        'AccountSettingsActivity::new,' in helper
         and 'case "accounts":' in helper,
     "Compare UI has two selectors and selective two-way merge":
         'leftSelector' in compare and 'rightSelector' in compare

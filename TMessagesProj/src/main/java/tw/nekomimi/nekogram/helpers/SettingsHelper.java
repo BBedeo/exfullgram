@@ -18,8 +18,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import app.exteraless.ai.ui.AiSettingsActivity;
 import app.exteraless.icons.IconPacksActivity;
@@ -581,27 +583,28 @@ public class SettingsHelper {
 
     public static ArrayList<SettingsSearchResult> onCreateSearchArray(Callback callback) {
         ArrayList<SettingsSearchResult> items = new ArrayList<>();
-        ArrayList<BaseNekoXSettingsActivity> fragments = new ArrayList<>();
-        fragments.add(new NekoTranslatorSettingsActivity());
+        // Suppliers: a closed page stays finished (its back arrow goes dead), so each opened result makes a new one.
+        List<Supplier<BaseNekoXSettingsActivity>> xPages = Arrays.asList(NekoTranslatorSettingsActivity::new);
 
-        ArrayList<BaseNekoSettingsActivity> exteralessFragments = new ArrayList<>();
-        exteralessFragments.add(new OpenExteraSettingsActivity());
-        exteralessFragments.add(new AccountSettingsActivity());
-        exteralessFragments.add(new OpenExteraGeneralActivity());
-        exteralessFragments.add(new OpenExteraAppearanceActivity());
-        exteralessFragments.add(new OpenExteraChatsActivity());
-        exteralessFragments.add(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS));
-        exteralessFragments.add(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MEDIA));
-        exteralessFragments.add(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_HIDING));
-        exteralessFragments.add(new OpenExteraOtherActivity());
-        exteralessFragments.add(new OpenExteraAyuMomentsActivity());
-        exteralessFragments.add(new PillStackSettingsActivity());
-        exteralessFragments.add(new OpenExteraUpdatesActivity());
-        exteralessFragments.add(new OpenExteraAboutActivity());
-        exteralessFragments.add(new AiSettingsActivity());
+        List<Supplier<BaseNekoSettingsActivity>> exteralessPages = Arrays.asList(
+                OpenExteraSettingsActivity::new,
+                AccountSettingsActivity::new,
+                OpenExteraGeneralActivity::new,
+                OpenExteraAppearanceActivity::new,
+                OpenExteraChatsActivity::new,
+                () -> new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS),
+                () -> new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MEDIA),
+                () -> new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_HIDING),
+                OpenExteraOtherActivity::new,
+                OpenExteraAyuMomentsActivity::new,
+                PillStackSettingsActivity::new,
+                OpenExteraUpdatesActivity::new,
+                OpenExteraAboutActivity::new,
+                AiSettingsActivity::new);
 
         String e_title = getString(R.string.OpenExtera);
-        for (BaseNekoSettingsActivity fragment : exteralessFragments) {
+        for (Supplier<BaseNekoSettingsActivity> page : exteralessPages) {
+            BaseNekoSettingsActivity fragment = page.get();
             try {
                 fragment.buildRowsForSearch();
             } catch (Exception e) {
@@ -620,8 +623,9 @@ public class SettingsHelper {
                     continue;
                 }
                 Runnable open = () -> {
-                    callback.presentFragment(fragment);
-                    AndroidUtilities.runOnUIThread(() -> fragment.scrollToRow(key, null));
+                    BaseNekoSettingsActivity target = page.get();
+                    callback.presentFragment(target);
+                    AndroidUtilities.runOnUIThread(() -> target.scrollToRow(key, null));
                 };
                 items.add(new SettingsSearchResult(
                         uid + entry.getKey(), title, e_title, parentPath(fragment, e_title, f_title), drawable, open)
@@ -637,7 +641,8 @@ public class SettingsHelper {
                 }));
 
         String n_title = getString(R.string.Language);
-        for (BaseNekoXSettingsActivity fragment: fragments) {
+        for (Supplier<BaseNekoXSettingsActivity> page : xPages) {
+            BaseNekoXSettingsActivity fragment = page.get();
             int uid = fragment.getBaseGuid();
             int drawable = fragment.getDrawable();
             String f_title = fragment.getTitle();
@@ -653,8 +658,9 @@ public class SettingsHelper {
                     continue;
                 }
                 Runnable open = () -> {
-                    callback.presentFragment(fragment);
-                    AndroidUtilities.runOnUIThread(() -> fragment.scrollToRow(key, null));
+                    BaseNekoXSettingsActivity target = page.get();
+                    callback.presentFragment(target);
+                    AndroidUtilities.runOnUIThread(() -> target.scrollToRow(key, null));
                 };
                 SettingsSearchResult result = new SettingsSearchResult(
                         guid, title, n_title, f_title, drawable, open
