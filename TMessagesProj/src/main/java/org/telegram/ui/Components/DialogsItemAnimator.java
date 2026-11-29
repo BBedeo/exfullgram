@@ -569,11 +569,7 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
             dispatchRemoveFinished(item);
         }
         if (mPendingAdditions.remove(item)) {
-            if (view instanceof DialogCell) {
-                ((DialogCell) view).setClipProgress(0.0f);
-            } else {
-                view.setAlpha(1);
-            }
+            resetAddedView(view, 0.0f);
             dispatchAddFinished(item);
         }
 
@@ -603,11 +599,7 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
         for (int i = mAdditionsList.size() - 1; i >= 0; i--) {
             ArrayList<ViewHolder> additions = mAdditionsList.get(i);
             if (additions.remove(item)) {
-                if (view instanceof DialogCell) {
-                    ((DialogCell) view).setClipProgress(1.0f);
-                } else {
-                    view.setAlpha(1);
-                }
+                resetAddedView(view, 1.0f);
                 dispatchAddFinished(item);
                 if (additions.isEmpty()) {
                     mAdditionsList.remove(i);
@@ -691,11 +683,7 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
         count = mPendingAdditions.size();
         for (int i = count - 1; i >= 0; i--) {
             ViewHolder item = mPendingAdditions.get(i);
-            if (item.itemView instanceof DialogCell) {
-                ((DialogCell) item.itemView).setClipProgress(0.0f);
-            } else {
-                item.itemView.setAlpha(1);
-            }
+            resetAddedView(item.itemView, 0.0f);
             dispatchAddFinished(item);
             mPendingAdditions.remove(i);
         }
@@ -734,11 +722,7 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
             for (int j = count - 1; j >= 0; j--) {
                 ViewHolder item = additions.get(j);
                 View view = item.itemView;
-                if (view instanceof DialogCell) {
-                    ((DialogCell) view).setClipProgress(0.0f);
-                } else {
-                    view.setAlpha(1);
-                }
+                resetAddedView(view, 0.0f);
                 dispatchAddFinished(item);
                 additions.remove(j);
                 if (additions.isEmpty()) {
@@ -764,6 +748,15 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
         cancelAll(mChangeAnimations);
 
         dispatchAnimationsFinished();
+    }
+
+    private static void resetAddedView(View view, float clipProgress) {
+        view.setAlpha(1f);
+        if (view instanceof DialogCell) {
+            DialogCell cell = (DialogCell) view;
+            cell.setClipProgress(clipProgress);
+            cell.setMoving(false);
+        }
     }
 
     void cancelAll(List<ViewHolder> viewHolders) {

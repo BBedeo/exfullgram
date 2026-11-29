@@ -11235,6 +11235,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 final View child = page.listView.getChildAt(a);
                 if (child instanceof DialogCell) {
                     final DialogCell cell = (DialogCell) child;
+                    if (!page.dialogsItemAnimator.isRunning()) {
+                        cell.setAlpha(1f);
+                        cell.setMoving(false);
+                    }
                     cell.invalidateLastDrawnState();
                     if (cell.update(0, false)) {
                         cell.requestLayout();
