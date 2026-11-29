@@ -1054,6 +1054,9 @@ public class ChatActivity extends BaseFragment implements
     private int lastLoadIndex = 1;
     public SparseArray<MessageObject>[] selectedMessagesIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     private final SelectionGlassFrame glassSelection = new SelectionGlassFrame();
+    private float selectionZoomScale = 1f;
+    private float selectionZoomLayoutScale = 1f;
+    private ValueAnimator selectionZoomAnimator;
     public SparseArray<MessageObject>[] selectedMessagesCanCopyIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     public SparseArray<MessageObject>[] selectedMessagesCanStarIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     private boolean hasUnfavedSelected;
@@ -4003,6 +4006,7 @@ public class ChatActivity extends BaseFragment implements
             selectedMessagesIds[a].clear();
         }
         hideActionMode();
+        updateSelectionZoom(false);
         updatePinnedMessageView(true);
         updateVisibleRows();
         return fmessages;
@@ -14199,6 +14203,7 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         hideActionMode();
+        updateSelectionZoom(false);
         updatePinnedMessageView(true);
         updateVisibleRows();
         updateSelectedMessageReactions();
@@ -20863,12 +20868,17 @@ public class ChatActivity extends BaseFragment implements
                     int contentHeightSpec = View.MeasureSpec.makeMeasureSpec(allHeight, View.MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
                 } else if (child == chatListView || child == chatListThanosEffect || child instanceof TextSelectionHelper.TextSelectionOverlay) {
-                    int contentWidthSpec = MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY);
                     int h = allHeight
                         + blurredViewTopOffset
                         + blurredViewBottomOffset;
-                    int contentHeightSpec = MeasureSpec.makeMeasureSpec(
-                        Math.max(dp(10), h), View.MeasureSpec.EXACTLY);
+                    int measureW = widthSize;
+                    int measureH = Math.max(dp(10), h);
+                    if (child == chatListView && selectionZoomLayoutScale < 1f) {
+                        measureW = Math.round(measureW / selectionZoomLayoutScale);
+                        measureH = Math.round(measureH / selectionZoomLayoutScale);
+                    }
+                    int contentWidthSpec = MeasureSpec.makeMeasureSpec(measureW, MeasureSpec.EXACTLY);
+                    int contentHeightSpec = MeasureSpec.makeMeasureSpec(measureH, MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
                 } else if (child == progressView) {
                     int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY);
@@ -21063,6 +21073,11 @@ public class ChatActivity extends BaseFragment implements
                     childTop -= windowInsetsStateHolder.getCurrentMaxBottomInset() + dp(9);
                 } else if (child == chatListView || child == chatListThanosEffect || child == floatingDateView || child == floatingTopicSeparator || child == infoTopView) {
                     childTop = -blurredViewTopOffset;
+                    if (child == chatListView && selectionZoomLayoutScale < 1f) {
+                        int baseH = getMeasuredHeight() + blurredViewTopOffset + blurredViewBottomOffset;
+                        childLeft += (selfWidthWithoutInsets - width) / 2;
+                        childTop = -blurredViewTopOffset + (baseH - height) / 2;
+                    }
                 } else if (child == progressView) {
                     if (chatActivityEnterView.isTopViewVisible()) {
                         childTop -= AndroidUtilities.dp(48);
@@ -21082,6 +21097,9 @@ public class ChatActivity extends BaseFragment implements
                     childTop = 0;
                 }
                 child.layout(childLeft, childTop, childLeft + width, childTop + height);
+                if (child == chatListView) {
+                    applySelectionZoomTransform();
+                }
             }
 
             if (floatingTopicSeparator != null) {
@@ -28187,6 +28205,7 @@ public class ChatActivity extends BaseFragment implements
             selectedMessagesCanStarIds[a].clear();
         }
         hideActionMode();
+        updateSelectionZoom(false);
         updatePinnedMessageView(true);
 
         if (botButtons != null) {
@@ -33971,11 +33990,13 @@ public class ChatActivity extends BaseFragment implements
     public void hideActionMode() {
         if (actionBar != null) {
             if (!actionBar.isActionModeShowed()) {
+                updateSelectionZoom(false);
                 return;
             }
             bottomViewsVisibilityController.setViewVisible(MESSAGE_ACTION_CONTAINER, false, true);
             actionBar.hideActionMode();
         }
+        updateSelectionZoom(false);
         cantDeleteMessagesCount = 0;
         canEditMessagesCount = 0;
         cantForwardMessagesCount = 0;
@@ -36120,6 +36141,7 @@ public class ChatActivity extends BaseFragment implements
             actionBar.showActionMode(true, null, null, null, null, null, 0);
         }
         updateBottomOverlay();
+        updateSelectionZoom(true);
         closeMenu();
         chatLayoutManager.setCanScrollVertically(true);
         updatePinnedMessageView(true);
@@ -38714,9 +38736,74 @@ public class ChatActivity extends BaseFragment implements
             selectedMessagesCanStarIds[a].clear();
         }
         hideActionMode();
+        updateSelectionZoom(false);
         updatePinnedMessageView(true);
         updateVisibleRows(suppressUpdateMessageObject);
         updateSelectedMessageReactions();
+    }
+
+    private void updateSelectionZoom(boolean active) {
+        if (chatListView == null || contentView == null) {
+            return;
+        }
+        final float target = (active && !inPreviewMode && !isInsideContainer
+                && app.exteraless.chats.ChatsConfig.isSelectionZoomEnabled())
+                ? app.exteraless.chats.ChatsConfig.selectionZoomScaleFactor()
+                : 1f;
+        if (Math.abs(selectionZoomScale - target) < 0.001f && Math.abs(selectionZoomLayoutScale - target) < 0.001f) {
+            return;
+        }
+        if (selectionZoomAnimator != null) {
+            selectionZoomAnimator.removeAllListeners();
+            selectionZoomAnimator.cancel();
+            selectionZoomAnimator = null;
+        }
+        if (target < 1f && Math.abs(selectionZoomLayoutScale - target) >= 0.001f) {
+            selectionZoomLayoutScale = target;
+            contentView.requestLayout();
+        }
+        final long duration = SharedConfig.animationsEnabled() ? (target < 1f ? 320L : 280L) : 0L;
+        if (duration <= 0L) {
+            selectionZoomScale = target;
+            if (target >= 1f && selectionZoomLayoutScale != 1f) {
+                selectionZoomLayoutScale = 1f;
+                contentView.requestLayout();
+            }
+            applySelectionZoomTransform();
+            return;
+        }
+        selectionZoomAnimator = ValueAnimator.ofFloat(selectionZoomScale, target);
+        selectionZoomAnimator.setDuration(duration);
+        selectionZoomAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        selectionZoomAnimator.addUpdateListener(a -> {
+            selectionZoomScale = (float) a.getAnimatedValue();
+            applySelectionZoomTransform();
+        });
+        selectionZoomAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                selectionZoomAnimator = null;
+                selectionZoomScale = target;
+                if (target >= 1f && selectionZoomLayoutScale != 1f) {
+                    selectionZoomLayoutScale = 1f;
+                    if (contentView != null) {
+                        contentView.requestLayout();
+                    }
+                }
+                applySelectionZoomTransform();
+            }
+        });
+        selectionZoomAnimator.start();
+    }
+
+    private void applySelectionZoomTransform() {
+        if (chatListView == null) {
+            return;
+        }
+        chatListView.setPivotX(chatListView.getMeasuredWidth() / 2f);
+        chatListView.setPivotY(chatListView.getMeasuredHeight() / 2f);
+        chatListView.setScaleX(selectionZoomScale);
+        chatListView.setScaleY(selectionZoomScale);
     }
 
     public void onListItemAnimatorTick() {

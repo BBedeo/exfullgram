@@ -54,6 +54,7 @@ import app.exteraless.OpenExteraConfig;
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.chats.ChatsConfig;
 import app.exteraless.chats.DoubleTapCell;
+import app.exteraless.chats.SelectionZoomPreviewCell;
 import app.exteraless.chats.StickerShapeCell;
 import app.exteraless.chats.TextStyleDialog;
 import app.exteraless.chats.WideChannelPostsPreviewCell;
@@ -98,6 +99,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     /** Круглая галочка внутри группы. */
     private static final int TYPE_ROUND_CHECK = 105;
     private static final int TYPE_WIDE_CHANNEL_PREVIEW = 106;
+    private static final int TYPE_SELECTION_ZOOM_PREVIEW = 107;
 
     /** Размер стикеров по умолчанию: к нему возвращает кнопка сброса в шапке. */
     private static final float STICKER_SIZE_DEFAULT = 14.0f;
@@ -106,6 +108,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private StickerShapeCell stickerShapeCell;
     private DoubleTapCell doubleTapCell;
     private WideChannelPostsPreviewCell wideChannelPostsPreviewCell;
+    private SelectionZoomPreviewCell selectionZoomPreviewCell;
     private ActionBarMenuItem resetItem;
 
     private boolean repliesExpanded;
@@ -203,6 +206,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int messagesHeaderRow = -1;
     private int removeMessageTailRow = -1;
     private int unreadCapsuleRow = -1;
+    private int selectionZoomRow = -1;
+    private int selectionZoomPreviewRow = -1;
     private int replaceEditedRow = -1;
     private int showOnlineStatusRow = -1;
     private int hideShareButtonRow = -1;
@@ -510,6 +515,12 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         messagesHeaderRow = addRow("messagesHeader");
         removeMessageTailRow = addRow("removeMessageTail");
         unreadCapsuleRow = addRow("unreadCapsule");
+        selectionZoomRow = addRow("selectionZoom");
+        if (ChatsConfig.selectionZoom.Bool()) {
+            selectionZoomPreviewRow = addRow("selectionZoomPreview");
+        } else {
+            selectionZoomPreviewRow = -1;
+        }
         replaceEditedRow = addRow("replaceEdited");
         showOnlineStatusRow = addRow("showOnlineStatus");
         showResultsBeforeVotingRow = addRow("showResultsBeforeVoting");
@@ -1940,6 +1951,18 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             rebuildChats();
         } else if (position == showResultsBeforeVotingRow) {
             rebuildChats();
+        } else if (position == selectionZoomRow) {
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setDivider(value);
+            }
+            updateRows();
+            if (listAdapter != null) {
+                if (value) {
+                    listAdapter.notifyItemInserted(selectionZoomPreviewRow);
+                } else {
+                    listAdapter.notifyItemRemoved(position + 1);
+                }
+            }
         } else if (position == wideChannelPostsRow) {
             if (wideChannelPostsPreviewCell != null) {
                 wideChannelPostsPreviewCell.setWide(value, true);
@@ -2117,6 +2140,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == keepAttachButtonRow) return ChatsConfig.keepAttachButton;
         if (position == removeMessageTailRow) return ChatsConfig.removeMessageTail;
         if (position == unreadCapsuleRow) return ChatsConfig.unreadCapsule;
+        if (position == selectionZoomRow) return ChatsConfig.selectionZoom;
         if (position == replaceEditedRow) return NaConfig.INSTANCE.getUseEditedIcon();
         if (position == showOnlineStatusRow) return NaConfig.INSTANCE.getShowOnlineStatus();
         if (position == hideShareButtonRow) return NaConfig.INSTANCE.getHideShareButtonInChannel();
@@ -2384,6 +2408,11 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                     });
                     view = wideChannelPostsPreviewCell;
                     break;
+                case TYPE_SELECTION_ZOOM_PREVIEW:
+                    selectionZoomPreviewCell = new SelectionZoomPreviewCell(mContext,
+                            OpenExteraChatsActivity.this);
+                    view = selectionZoomPreviewCell;
+                    break;
                 case TYPE_SET_REACTION:
                     view = new DoubleTapCell.SetReactionCell(mContext);
                     break;
@@ -2412,7 +2441,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int type = holder.getItemViewType();
             if (type == TYPE_STICKER_SIZE || type == TYPE_STICKER_SHAPE || type == TYPE_DOUBLE_TAP
-                    || type == TYPE_WIDE_CHANNEL_PREVIEW) {
+                    || type == TYPE_WIDE_CHANNEL_PREVIEW || type == TYPE_SELECTION_ZOOM_PREVIEW) {
                 return false;
             }
             if (type == TYPE_SET_REACTION || type == TYPE_EXPANDABLE_SWITCH || type == TYPE_ROUND_CHECK) {
@@ -2428,7 +2457,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         @Override
         protected boolean isSectionContent(int viewType) {
             if (viewType == TYPE_EXPANDABLE_SWITCH || viewType == TYPE_ROUND_CHECK
-                    || viewType == TYPE_WIDE_CHANNEL_PREVIEW) {
+                    || viewType == TYPE_WIDE_CHANNEL_PREVIEW || viewType == TYPE_SELECTION_ZOOM_PREVIEW) {
                 return true;
             }
             return super.isSectionContent(viewType);
@@ -2443,6 +2472,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 case TYPE_WIDE_CHANNEL_PREVIEW:
                     ((WideChannelPostsPreviewCell) holder.itemView)
                             .setWide(ChatsConfig.wideChannelPosts.Bool(), false);
+                    break;
+                case TYPE_SELECTION_ZOOM_PREVIEW:
+                    ((SelectionZoomPreviewCell) holder.itemView).updateFromConfig();
                     break;
                 case TYPE_HEADER:
                     bindHeader((HeaderCell) holder.itemView, position);
@@ -2881,6 +2913,11 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndValueAndCheck(getString(R.string.OEChatsShowResultsBeforeVoting),
                         getString(R.string.OEChatsShowResultsBeforeVotingInfo),
                         ChatsConfig.showResultsBeforeVoting.Bool(), true, true);
+            } else if (position == selectionZoomRow) {
+                cell.setTextAndValueAndCheck(
+                        getString(R.string.OEChatsSelectionZoom),
+                        getString(R.string.OEChatsSelectionZoomInfo),
+                        ChatsConfig.selectionZoom.Bool(), true, true);
             } else if (position == wideChannelPostsRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsWideChannelPosts),
                         ChatsConfig.wideChannelPosts.Bool(), true, true);
@@ -3092,6 +3129,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             if (position == stickerShapeRow) return TYPE_STICKER_SHAPE;
             if (position == doubleTapRow) return TYPE_DOUBLE_TAP;
             if (position == wideChannelPostsPreviewRow) return TYPE_WIDE_CHANNEL_PREVIEW;
+            if (position == selectionZoomPreviewRow) return TYPE_SELECTION_ZOOM_PREVIEW;
             if (position == doubleTapReactionRow) return TYPE_SET_REACTION;
             if (isHeader(position)) return TYPE_HEADER;
             if (isDivider(position)) return TYPE_INFO_PRIVACY;

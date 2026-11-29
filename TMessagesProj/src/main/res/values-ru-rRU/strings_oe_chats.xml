@@ -99,6 +99,9 @@
     <string name="OEChatsWideChannelPostsPreviewText">Новости, фото и видео</string>
     <string name="OEChatsWideChannelPostsPreviewReply">Пересланный пост канала</string>
     <string name="OEChatsWideChannelPostsFooter">Посты и пересылки в каналах займут доступную ширину.</string>
+    <string name="OEChatsSelectionZoom">Отдалять чат при выделении</string>
+    <string name="OEChatsSelectionZoomInfo">Плавно уменьшает ленту в режиме выделения, чтобы на экране помещалось больше сообщений.</string>
+    <string name="OEChatsSelectionZoomScale">Масштаб при выделении</string>
     <string name="OEChatsUnmuteWithVolumeButtonsInfo">Кнопки громкости включат звук у беззвучного видео вместо изменения громкости.</string>
     <string name="OEChatsShowResultsBeforeVotingInfo">Результаты публичных опросов видны, не отдавая голос.</string>
     <string name="OEChatsRememberLastUsedCameraInfo">Следующее видеосообщение начнётся с той камеры, которой вы снимали в прошлый раз.</string>
