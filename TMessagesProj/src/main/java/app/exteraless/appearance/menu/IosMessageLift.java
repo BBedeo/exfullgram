@@ -17,7 +17,7 @@ import org.telegram.ui.Cells.ChatMessageCell;
  * around each of their drawing passes. The cells themselves never move.
  */
 public final class IosMessageLift {
-    private static final int DURATION = 320;
+    private static final int DURATION = 400;
 
     public interface Listener {
         void onProgress(float progress);

@@ -14945,10 +14945,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_mainTabsVisible() {
-        final boolean mainTabsVisible = !searching && !mainTabsHiddenByScroll && MainTabsLayout.isBottomNavigationVisible()
+        final boolean notObscured = !searching
                 && (blurredView == null || blurredView.getBackground() == null || blurredView.getAlpha() < 0.01f || blurredView.getVisibility() == View.GONE);
+        final boolean mainTabsVisible = notObscured && !mainTabsHiddenByScroll && MainTabsLayout.isBottomNavigationVisible();
         if (mainTabsActivityController != null) {
             mainTabsActivityController.setTabsVisible(mainTabsVisible);
+            mainTabsActivityController.setMiniPlayerVisible(notObscured);
         }
         updateUndoPillLift();
     }

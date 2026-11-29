@@ -49,6 +49,8 @@ def main() -> int:
         "updateSelectionZoom(true);",
         "updateSelectionZoom(false);",
         "applySelectionZoomTransform()",
+        "chatListView.setClipBounds(null)",
+        "canvas.scale(selectionZoomScale, selectionZoomScale,",
     ):
         if needle not in chat:
             failures.append(f"ChatActivity.java missing `{needle}`")

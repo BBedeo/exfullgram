@@ -106,6 +106,13 @@
     <string name="OEChatsSelectionZoom">Zoom out on selection</string>
     <string name="OEChatsSelectionZoomInfo">Smoothly zooms out the chat when selecting messages so more fit on screen.</string>
     <string name="OEChatsSelectionZoomScale">Selection scale</string>
+    <string name="OEChatsRoundVideoFlipTransition">Camera flip transition</string>
+    <string name="OEChatsRoundVideoFlipOff">Off</string>
+    <string name="OEChatsRoundVideoFlipBlur">Blur (iOS)</string>
+    <string name="OEChatsRoundVideoFlipMix">Mix</string>
+    <string name="OEChatsRoundVideoFlipZoom">Zoom</string>
+    <string name="OEChatsRoundVideoFlipDuration">Transition duration</string>
+    <string name="OEChatsRoundVideoFlipInfo">Blends front and rear cameras directly in GPU shaders during video message recording without delaying send.</string>
 
     <string name="OEDetailsDate">Date</string>
     <string name="OEDetailsForwardedDate">Forward Date</string>

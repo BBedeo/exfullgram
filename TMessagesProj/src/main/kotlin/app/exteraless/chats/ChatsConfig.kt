@@ -339,6 +339,23 @@ object ChatsConfig {
     const val SELECTION_ZOOM_MAX = 90
     const val SELECTION_ZOOM_DEFAULT = 78
 
+    /** Плавный GPU-переход при смене камеры в видеокружках (0 выкл, 1 Blur, 2 Mix, 3 Zoom). */
+    @JvmField
+    val roundVideoFlipTransition = addConfig("OEChatsRoundVideoFlipTransition", ConfigItem.configTypeInt, 0)
+
+    /** Длительность GPU-перехода между камерами в кружках (250..700 мс). */
+    @JvmField
+    val roundVideoFlipDuration = addConfig("OEChatsRoundVideoFlipDuration", ConfigItem.configTypeInt, 380)
+
+    const val ROUND_FLIP_OFF = 0
+    const val ROUND_FLIP_BLUR = 1
+    const val ROUND_FLIP_MIX = 2
+    const val ROUND_FLIP_ZOOM = 3
+
+    const val ROUND_FLIP_DURATION_MIN = 250
+    const val ROUND_FLIP_DURATION_MAX = 700
+    const val ROUND_FLIP_DURATION_DEFAULT = 380
+
     /** Варианты времени перемотки двойным тапом, секунды. */
     @JvmField
     val SEEK_DURATIONS = intArrayOf(5, 10, 15, 30)
@@ -370,6 +387,20 @@ object ChatsConfig {
         ensureLoaded()
         val pct = selectionZoomScale.Int().coerceIn(SELECTION_ZOOM_MIN, SELECTION_ZOOM_MAX)
         return pct / 100f
+    }
+
+    /** Стиль GPU-перехода при смене камеры в кружках (0 выкл, 1 Blur, 2 Mix, 3 Zoom). */
+    @JvmStatic
+    fun roundVideoFlipTransitionMode(): Int {
+        ensureLoaded()
+        return roundVideoFlipTransition.Int().coerceIn(ROUND_FLIP_OFF, ROUND_FLIP_ZOOM)
+    }
+
+    /** Длительность GPU-перехода при смене камеры в кружках, мс (250..700). */
+    @JvmStatic
+    fun roundVideoFlipDurationMs(): Int {
+        ensureLoaded()
+        return roundVideoFlipDuration.Int().coerceIn(ROUND_FLIP_DURATION_MIN, ROUND_FLIP_DURATION_MAX)
     }
 
     /** Ставить голосовое на паузу при сворачивании приложения. */

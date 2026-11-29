@@ -109,30 +109,32 @@ public final class MenuDeleteCard {
         if (checks != null && anyShown(checks)) {
             panel.addView(checks, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
-        if (panel.getChildCount() > 0) {
-            panel.addView(divider(context, resourcesProvider), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        }
 
         final LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(dp(12), dp(8), dp(12), dp(12));
+        buttons.setClipToPadding(false);
+        buttons.setClipChildren(false);
         final TextView cancel = button(context, LocaleController.getString(R.string.Cancel),
-                Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));
+                Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), false);
         cancel.setOnClickListener(v -> {
             if (!moving && !answered) {
                 move(false);
             }
         });
-        final TextView delete = button(context, action, Theme.getColor(Theme.key_text_RedRegular, resourcesProvider));
-        delete.setTypeface(AndroidUtilities.bold());
+        final TextView delete = button(context, action, Theme.getColor(Theme.key_text_RedRegular, resourcesProvider), true);
         delete.setOnClickListener(v -> {
             if (!moving && !answered) {
                 answered = true;
                 onDelete.run();
             }
         });
-        buttons.addView(cancel, new LinearLayout.LayoutParams(0, dp(48), 1));
-        buttons.addView(divider(context, resourcesProvider), new LinearLayout.LayoutParams(1, ViewGroup.LayoutParams.MATCH_PARENT));
-        buttons.addView(delete, new LinearLayout.LayoutParams(0, dp(48), 1));
+        final LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        cancelLp.setMarginEnd(dp(4));
+        final LinearLayout.LayoutParams deleteLp = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        deleteLp.setMarginStart(dp(4));
+        buttons.addView(cancel, cancelLp);
+        buttons.addView(delete, deleteLp);
         panel.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
@@ -178,22 +180,23 @@ public final class MenuDeleteCard {
         return view;
     }
 
-    private static TextView button(Context context, CharSequence text, int color) {
+    private static TextView button(Context context, CharSequence text, int color, boolean destructive) {
         final TextView view = new TextView(context);
         view.setText(text);
         view.setTextColor(color);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        if (destructive) {
+            view.setTypeface(AndroidUtilities.bold());
+        }
         view.setGravity(Gravity.CENTER);
         view.setSingleLine(true);
-        view.setPadding(dp(8), 0, dp(8), 0);
-        view.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(color, .12f), 10, 10));
+        view.setPadding(dp(10), 0, dp(10), 0);
+        view.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                dp(21),
+                Theme.multAlpha(color, destructive ? 0.18f : 0.11f),
+                Theme.multAlpha(color, destructive ? 0.30f : 0.20f)
+        ));
         ScaleStateListAnimator.apply(view);
-        return view;
-    }
-
-    private static View divider(Context context, Theme.ResourcesProvider resourcesProvider) {
-        final View view = new View(context);
-        view.setBackgroundColor(Theme.getColor(Theme.key_divider, resourcesProvider));
         return view;
     }
 

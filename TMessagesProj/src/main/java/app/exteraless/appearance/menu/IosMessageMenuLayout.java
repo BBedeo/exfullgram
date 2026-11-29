@@ -45,7 +45,8 @@ public final class IosMessageMenuLayout {
         final float room = area - extra - gap;
         float menu = menuHeight, scale = 1, visible = messageHeight;
         if (messageHeight + menuHeight > room) {
-            menu = Math.max(0, Math.min(room, Math.min(menuHeight, Math.max(area / 2, room - messageHeight))));
+            final float minMessage = Math.min(messageHeight * MIN_SCALE, Math.max(0, room * 0.28f));
+            menu = Math.max(0, Math.min(room, Math.min(menuHeight, Math.max(area / 2, room - minMessage))));
             final float space = room - menu;
             if (messageHeight > 0) {
                 scale = Math.max(MIN_SCALE, Math.min(1, space / messageHeight));
@@ -61,13 +62,13 @@ public final class IosMessageMenuLayout {
         return clipped ? areaTop + (visibleTop - areaTop) * Math.min(1, progress) : areaTop;
     }
 
-    /** Opening curve over linear time 0..1: overshoots by a few percent and settles. */
+    /** Opening curve over linear time 0..1: gentle launch with ~3% overshoot and smooth settle. */
     public static float spring(float t) {
         if (t >= 1) {
             return 1;
         }
         t = Math.max(0, t);
-        return (float) (1 - Math.exp(-6 * t) * Math.cos(7 * t));
+        return (float) (1 - Math.exp(-5.2 * t) * (Math.cos(4.6 * t) + 0.55 * Math.sin(4.6 * t)));
     }
 
     /** Closing curve: from the reached progress back to zero, easing out. */
