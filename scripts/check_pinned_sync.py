@@ -72,6 +72,13 @@ def main() -> int:
     if "localPinsInResponse" not in storage or "localPins.get(key)" not in text:
         failures.append("a local pin on a chat the server returned unpinned must be put back after a reset")
 
+    for upd_cls in ("TL_updateDialogPinned", "TL_updatePinnedDialogs"):
+        idx = text.find(f"baseUpdate instanceof TL_update.{upd_cls}")
+        if idx < 0:
+            failures.append(f"{upd_cls} handler not found")
+        elif "NekoConfig.unlimitedPinnedDialogs.Bool()" not in text[idx:idx + 350]:
+            failures.append(f"{upd_cls} must not overwrite local pins when unlimitedPinnedDialogs is ON")
+
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
