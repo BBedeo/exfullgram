@@ -803,10 +803,42 @@ public class ActionBarPopupWindow extends PopupWindow {
             applyCustomGlassHoverToTree(this, enabled);
         }
 
+        private static final java.util.WeakHashMap<View, Drawable> savedGlassHoverBackgrounds = new java.util.WeakHashMap<>();
+        private static final java.util.WeakHashMap<View, Drawable> savedGlassHoverForegrounds = new java.util.WeakHashMap<>();
+
+        private static boolean isSelectorRippleDrawable(@Nullable Drawable d) {
+            return d instanceof android.graphics.drawable.RippleDrawable
+                    || d instanceof android.graphics.drawable.StateListDrawable;
+        }
+
         private static void applyCustomGlassHoverToTree(@Nullable View root, boolean enabled) {
             if (root instanceof ActionBarMenuSubItem) {
                 ((ActionBarMenuSubItem) root).setUseCustomGlassHover(enabled);
                 return;
+            }
+            if (root != null && !(root instanceof ActionBarPopupWindowLayout) && !(root instanceof GapView)
+                    && (root.hasOnClickListeners() || root.isClickable())) {
+                if (enabled) {
+                    final Drawable bg = root.getBackground();
+                    if (isSelectorRippleDrawable(bg)) {
+                        savedGlassHoverBackgrounds.put(root, bg);
+                        root.setBackground(null);
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        final Drawable fg = root.getForeground();
+                        if (isSelectorRippleDrawable(fg)) {
+                            savedGlassHoverForegrounds.put(root, fg);
+                            root.setForeground(null);
+                        }
+                    }
+                } else {
+                    if (savedGlassHoverBackgrounds.containsKey(root)) {
+                        root.setBackground(savedGlassHoverBackgrounds.remove(root));
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && savedGlassHoverForegrounds.containsKey(root)) {
+                        root.setForeground(savedGlassHoverForegrounds.remove(root));
+                    }
+                }
             }
             if (root instanceof ViewGroup) {
                 final ViewGroup vg = (ViewGroup) root;

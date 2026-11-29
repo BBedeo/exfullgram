@@ -163,6 +163,8 @@ public final class MenuDeleteCard {
                 label.setSingleLine(false);
                 label.setMaxLines(2);
                 label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                child.setBackground(null);
+                ScaleStateListAnimator.apply(child);
             }
         }
     }
