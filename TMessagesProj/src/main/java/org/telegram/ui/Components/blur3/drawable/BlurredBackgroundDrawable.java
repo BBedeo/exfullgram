@@ -223,6 +223,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public BlurredBackgroundDrawable setRadius(float radius) {
+        boolean changed = false;
+        for (int i = 0; i < boundProps.radii.length; i++) {
+            if (boundProps.radii[i] != radius || boundProps.shaderRadii[i] != radius) {
+                changed = true;
+                break;
+            }
+        }
+        if (!changed) {
+            return this;
+        }
         Arrays.fill(boundProps.radii, radius);
         Arrays.fill(boundProps.shaderRadii, radius);
         boundProps.build();

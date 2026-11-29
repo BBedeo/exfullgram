@@ -931,7 +931,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     }
 
     private void drawBubbles(Canvas canvas, float br, float cPr, float sr, int alpha) {
-        if (type == TYPE_STORY) {
+        if (type == TYPE_STORY || glassBackground != null) {
             return;
         }
         canvas.save();
