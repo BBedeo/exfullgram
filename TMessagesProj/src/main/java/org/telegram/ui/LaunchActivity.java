@@ -9000,6 +9000,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         // remembers the tapped button: a glass confirmation dialog grows out of it
         app.exteraless.appearance.glass.DialogMorphOrigin.onActivityTouch(this, ev);
         app.exteraless.appearance.glass.GlassTouchController.onActivityTouch(ev);
+        if (app.exteraless.appearance.menu.IosHeldDrag.onActivityTouch(ev)) {
+            return true; // the finger of a held message menu is choosing in it
+        }
         return super.dispatchTouchEvent(ev);
     }
 

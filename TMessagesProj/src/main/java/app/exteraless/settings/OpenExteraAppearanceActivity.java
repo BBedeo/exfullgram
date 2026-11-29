@@ -45,6 +45,7 @@ import app.exteraless.appearance.AvatarCornersSeekBar;
 import app.exteraless.appearance.ChatListPreviewCell;
 import app.exteraless.appearance.FabShapeCell;
 import app.exteraless.appearance.FoldersPreviewCell;
+import app.exteraless.appearance.SheetSurfaceMode;
 import app.exteraless.icons.IconPacksActivity;
 import app.exteraless.pillstack.PillStackSettingsActivity;
 import tw.nekomimi.nekogram.NekoConfig;
@@ -127,6 +128,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int glassAdaptiveRow;
     private int glassOutlineRow;
     private int glassMessageMenuRow;
+    private int iosMessageMenuRow;
+    private int iosMessageMenuOpenRow;
     private int forceBlurRow;
     private int disableAvatarBlurRow;
     private int blurDividerRow;
@@ -344,6 +347,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         }
         glassOutlineRow = addRow("glassOutline");
         glassMessageMenuRow = detailed ? addRow("glassMessageMenu") : -1;
+        final boolean m3 = SheetSurfaceMode.isM3(null);
+        iosMessageMenuRow = m3 ? -1 : addRow("iosMessageMenu");
+        iosMessageMenuOpenRow = !m3 && AppearanceConfig.isIosMessageMenu() ? addRow("iosMessageMenuOpen") : -1;
         forceBlurRow = addRow("forceBlur");
         disableAvatarBlurRow = detailed ? addRow("disableAvatarBlur") : -1;
         blurDividerRow = addRow();
@@ -685,6 +691,14 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         });
         builder.setNegativeButton(getString(R.string.Cancel), null);
         showDialog(builder.create());
+    }
+
+    private CharSequence[] iosMessageMenuOpenOptions() {
+        return new CharSequence[]{
+                getString(R.string.OEAppearanceIosMessageMenuOpenTap),
+                getString(R.string.OEAppearanceIosMessageMenuOpenHold),
+                getString(R.string.OEAppearanceIosMessageMenuOpenBoth)
+        };
     }
 
     private CharSequence[] titleTextOptions() {
@@ -1198,6 +1212,10 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     getString(R.string.OEAppearanceGlassOutlineHidden)
             }, AppearanceConfig.glassOutlineStyle, this::notifyPresetRows);
             return;
+        } else if (position == iosMessageMenuOpenRow) {
+            showSelector(position, getString(R.string.OEAppearanceIosMessageMenuOpen), iosMessageMenuOpenOptions(),
+                    AppearanceConfig.iosMessageMenuOpen, null);
+            return;
         } else if (position == customFontRow) {
             showCustomFontDialog();
             return;
@@ -1361,6 +1379,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             item = AppearanceConfig.glassTouchBack;
         } else if (position == glassTouchPagesRow) {
             item = AppearanceConfig.glassTouchPages;
+        } else if (position == iosMessageMenuRow) {
+            item = AppearanceConfig.iosMessageMenu;
         } else if (position == detailedSettingsRow) {
             item = AppearanceConfig.detailedSettings;
         } else if (position == disableAvatarBlurRow) {
@@ -1384,7 +1404,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (view instanceof TextCheckCell) {
             ((TextCheckCell) view).setChecked(value);
         }
-        if (position == detailedSettingsRow || position == segmentedDialogsRow) {
+        if (position == iosMessageMenuRow || position == detailedSettingsRow || position == segmentedDialogsRow) {
             rebuildRowsAndNotify();
         }
         if (rebuild) {
@@ -1631,6 +1651,10 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                                 AppearanceConfig.universalLiquidGlass.Bool(), true, true);
                     } else if (position == glassMessageMenuRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceGlassMessageMenu), getString(R.string.OEAppearanceGlassMessageMenuInfo), AppearanceConfig.glassMessageMenu.Bool(), true, true);
+                    } else if (position == iosMessageMenuRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceIosMessageMenu),
+                                getString(R.string.OEAppearanceIosMessageMenuSub),
+                                AppearanceConfig.iosMessageMenu.Bool(), true, true);
                     } else if (position == forceBlurRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceForceBlur), LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR), true);
                     } else if (position == disableAvatarBlurRow) {
@@ -1761,6 +1785,10 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         String font = CustomFonts.active();
                         cell.setTextAndValue(getString(R.string.OEAppearanceCustomFont),
                                 font.isEmpty() ? getString(R.string.OEAppearanceCustomFontDefault) : font, true);
+                    } else if (position == iosMessageMenuOpenRow) {
+                        CharSequence[] v = iosMessageMenuOpenOptions();
+                        cell.setTextAndValue(getString(R.string.OEAppearanceIosMessageMenuOpen),
+                                v[clamp(AppearanceConfig.iosMessageMenuOpenMode(), v.length)], true);
                     } else if (position == startupFolderRow) {
                         cell.setTextAndValue(getString(R.string.OEStartupFolder), startupFolderValue(), true);
                     } else if (position == tabTitleStyleRow) {
@@ -1906,6 +1934,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || (position == segmentGapRow && segmentGapRow >= 0)
                     || position == liquidGlassMaterialRow || position == tabTitleStyleRow
                     || position == startupFolderRow || position == customFontRow
+                    || position == iosMessageMenuOpenRow
                     || position == tabCounterRow || position == titleTextRow) {
                 return TYPE_SETTINGS;
             }
