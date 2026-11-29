@@ -176,7 +176,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private static final int ANIMATOR_ID_TABS_VISIBLE = 0;
+    private static final int ANIMATOR_ID_MINI_PLAYER_VISIBLE = 1;
     private final BoolAnimator animatorTabsVisible = new BoolAnimator(ANIMATOR_ID_TABS_VISIBLE,
+        this, CubicBezierInterpolator.EASE_OUT_QUINT, 380, true);
+    private final BoolAnimator animatorMiniPlayerVisible = new BoolAnimator(ANIMATOR_ID_MINI_PLAYER_VISIBLE,
         this, CubicBezierInterpolator.EASE_OUT_QUINT, 380, true);
 
 
@@ -1522,6 +1525,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (id == ANIMATOR_ID_TABS_VISIBLE) {
             checkUi_tabsPosition();
             checkUi_fadeView();
+        } else if (id == ANIMATOR_ID_MINI_PLAYER_VISIBLE) {
+            checkUi_miniPlayer();
         }
     }
 
@@ -1552,8 +1557,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int updateLayoutHeight = updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int tabsHeight = hidden ? 0 : dp(MainTabsUiHelper.getTabsViewHeightDp());
         final int gap = hidden || MainTabsUiHelper.isMaterial3NavigationBar() ? dp(12) : dp(4);
-        final float factor = hidden ? 1f : animatorTabsVisible.getFloatValue();
-        miniPlayer.setHostPosition(-(navigationBarHeight + updateLayoutHeight + tabsHeight + gap - dp(12)), factor);
+        final float tabsFactor = hidden ? 0f : animatorTabsVisible.getFloatValue();
+        final float baseBottom = -(navigationBarHeight + updateLayoutHeight);
+        final float withTabsBottom = -(navigationBarHeight + updateLayoutHeight + tabsHeight + gap - dp(12));
+        final float playerFactor = animatorMiniPlayerVisible.getFloatValue();
+        miniPlayer.setHostPosition(lerp(baseBottom, withTabsBottom, tabsFactor), playerFactor);
         updateMiniPlayerTopAnchor();
         onMiniPlayerOffsetChanged();
     }
@@ -1697,6 +1705,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         @Override
         public void setTabsVisible(boolean visible) {
             animatorTabsVisible.setValue(visible, true);
+        }
+
+        @Override
+        public void setMiniPlayerVisible(boolean visible) {
+            animatorMiniPlayerVisible.setValue(visible, true);
         }
     }
 

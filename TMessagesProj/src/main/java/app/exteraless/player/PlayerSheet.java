@@ -464,9 +464,9 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             @Override
             public void onSeekStart() {
                 seeking = true;
-                bubble.animate().cancel();
-                bubble.setVisibility(View.VISIBLE);
-                bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
+                bubble.setTranslationY(0f);
+                showBarBubble();
+                layoutBubble();
             }
 
             @Override
@@ -485,8 +485,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                     mo.audioProgress = progress;
                     mo.audioProgressSec = (int) (mo.getDuration() * progress);
                 }
-                bubble.animate().cancel();
-                bubble.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).withEndAction(() -> bubble.setVisibility(View.GONE)).start();
+                hideBarBubble();
                 updateProgress();
             }
         });
@@ -1668,8 +1667,16 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         return a;
     }
 
-    /** The time pill pops up above the collapsed capsule with a springy overshoot and trails the thumb. */
+    /** The time pill pops up above the collapsed capsule or seekbar with a springy overshoot and trails the thumb. */
     private void showBarBubble() {
+        if (bubbleSpringX != null) {
+            bubbleSpringX.cancel();
+            bubbleSpringX = null;
+        }
+        if (bubbleSpringSx != null) {
+            bubbleSpringSx.cancel();
+            bubbleSpringSy.cancel();
+        }
         bubble.animate().cancel();
         bubble.setPivotX(bubble.getWidth() / 2f);
         bubble.setPivotY(bubble.getHeight());
@@ -1682,7 +1689,6 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         bubbleSpringSy = spring(bubble, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, 380f, 0.5f, 1f);
         bubbleSpringSx.start();
         bubbleSpringSy.start();
-        bubbleSpringX = null;
     }
 
     private void moveBarBubble(float progress) {
@@ -1690,20 +1696,8 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             bubble.post(() -> moveBarBubble(progress));
             return;
         }
-        bubble.setPivotX(bubble.getWidth() / 2f);
-        bubble.setPivotY(bubble.getHeight());
         bubble.setTranslationY(collapsedBar.getTop() + collapsedBar.getTranslationY() - bubble.getTop() - bubble.getHeight() - dp(10));
-        float x = collapsedBar.getLeft() + collapsedBar.trackX(progress);
-        float tx = x - bubble.getLeft() - bubble.getWidth() / 2f;
-        float min = -bubble.getLeft() + dp(8);
-        float max = layout.getWidth() - bubble.getLeft() - bubble.getWidth() - dp(8);
-        tx = Math.max(min, Math.min(max, tx));
-        if (bubbleSpringX == null) {
-            bubble.setTranslationX(tx);
-            bubbleSpringX = spring(bubble, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_X, 700f, 0.72f, tx);
-        } else {
-            bubbleSpringX.animateToFinalPosition(tx);
-        }
+        animateBubbleToX(collapsedBar.getLeft() + collapsedBar.trackX(progress));
     }
 
     private void hideBarBubble() {
@@ -1729,11 +1723,22 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         }
         float left = dp(3);
         float right = seekBar.getWidth() - dp(3);
-        float x = seekBar.getLeft() + left + displayProgress() * (right - left);
+        animateBubbleToX(seekBar.getLeft() + left + displayProgress() * (right - left));
+    }
+
+    private void animateBubbleToX(float x) {
+        bubble.setPivotX(bubble.getWidth() / 2f);
+        bubble.setPivotY(bubble.getHeight());
         float tx = x - bubble.getLeft() - bubble.getWidth() / 2f;
         float min = -bubble.getLeft() + dp(8);
         float max = layout.getWidth() - bubble.getLeft() - bubble.getWidth() - dp(8);
-        bubble.setTranslationX(Math.max(min, Math.min(max, tx)));
+        tx = Math.max(min, Math.min(max, tx));
+        if (bubbleSpringX == null) {
+            bubble.setTranslationX(tx);
+            bubbleSpringX = spring(bubble, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_X, 700f, 0.72f, tx);
+        } else {
+            bubbleSpringX.animateToFinalPosition(tx);
+        }
     }
 
     private void setLyricsMode(boolean value, boolean animated) {

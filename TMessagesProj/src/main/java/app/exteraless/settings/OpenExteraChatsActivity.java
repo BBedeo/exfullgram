@@ -54,6 +54,7 @@ import app.exteraless.OpenExteraConfig;
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.chats.ChatsConfig;
 import app.exteraless.chats.DoubleTapCell;
+import app.exteraless.chats.RoundVideoFlipPreviewCell;
 import app.exteraless.chats.SelectionZoomPreviewCell;
 import app.exteraless.chats.StickerShapeCell;
 import app.exteraless.chats.TextStyleDialog;
@@ -100,6 +101,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private static final int TYPE_ROUND_CHECK = 105;
     private static final int TYPE_WIDE_CHANNEL_PREVIEW = 106;
     private static final int TYPE_SELECTION_ZOOM_PREVIEW = 107;
+    private static final int TYPE_ROUND_VIDEO_FLIP_PREVIEW = 108;
 
     /** Размер стикеров по умолчанию: к нему возвращает кнопка сброса в шапке. */
     private static final float STICKER_SIZE_DEFAULT = 14.0f;
@@ -109,6 +111,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private DoubleTapCell doubleTapCell;
     private WideChannelPostsPreviewCell wideChannelPostsPreviewCell;
     private SelectionZoomPreviewCell selectionZoomPreviewCell;
+    private RoundVideoFlipPreviewCell roundVideoFlipPreviewCell;
     private ActionBarMenuItem resetItem;
 
     private boolean repliesExpanded;
@@ -330,6 +333,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int staticZoomRow = -1;
     private int showFpsRow = -1;
     private int roundVideoQualityRow = -1;
+    private int roundVideoFlipTransitionRow = -1;
+    private int roundVideoFlipPreviewRow = -1;
     private int cameraDividerRow = -1;
 
     // Photos
@@ -700,6 +705,12 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         staticZoomRow = addRow("staticZoom");
         showFpsRow = addRow("roundVideoShowFps");
         roundVideoQualityRow = addRow("roundVideoQuality");
+        roundVideoFlipTransitionRow = addRow("roundVideoFlipTransition");
+        if (ChatsConfig.roundVideoFlipTransitionMode() != ChatsConfig.ROUND_FLIP_OFF) {
+            roundVideoFlipPreviewRow = addRow("roundVideoFlipPreview");
+        } else {
+            roundVideoFlipPreviewRow = -1;
+        }
         cameraDividerRow = addRow();
 
         photoHeaderRow = addRow("photoHeader");
@@ -1513,6 +1524,15 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         };
     }
 
+    private CharSequence[] roundVideoFlipTransitionOptions() {
+        return new CharSequence[]{
+                getString(R.string.OEChatsRoundVideoFlipOff),
+                getString(R.string.OEChatsRoundVideoFlipBlur),
+                getString(R.string.OEChatsRoundVideoFlipMix),
+                getString(R.string.OEChatsRoundVideoFlipZoom)
+        };
+    }
+
     private CharSequence[] seekDurationOptions() {
         int[] durations = ChatsConfig.SEEK_DURATIONS;
         CharSequence[] result = new CharSequence[durations.length];
@@ -1837,6 +1857,24 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == roundVideoQualityRow) {
             presentFragment(new org.telegram.ui.RoundVideoSettingsActivity());
+            return;
+        } else if (position == roundVideoFlipTransitionRow) {
+            showOptions(view, roundVideoFlipTransitionOptions(), index -> {
+                boolean wasVisible = roundVideoFlipPreviewRow != -1;
+                ChatsConfig.roundVideoFlipTransition.setConfigInt(index);
+                boolean nowVisible = ChatsConfig.roundVideoFlipTransitionMode() != ChatsConfig.ROUND_FLIP_OFF;
+                updateRows();
+                if (listAdapter != null) {
+                    listAdapter.notifyItemChanged(position);
+                    if (!wasVisible && nowVisible) {
+                        listAdapter.notifyItemInserted(roundVideoFlipPreviewRow);
+                    } else if (wasVisible && !nowVisible) {
+                        listAdapter.notifyItemRemoved(position + 1);
+                    } else if (nowVisible && roundVideoFlipPreviewCell != null) {
+                        roundVideoFlipPreviewCell.updateFromConfig();
+                    }
+                }
+            });
             return;
         } else if (position == showFpsRow) {
             boolean showFps = !org.telegram.utils.settings.SharedSettings.roundVideoShowFps.get();
@@ -2413,6 +2451,11 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                             OpenExteraChatsActivity.this);
                     view = selectionZoomPreviewCell;
                     break;
+                case TYPE_ROUND_VIDEO_FLIP_PREVIEW:
+                    roundVideoFlipPreviewCell = new RoundVideoFlipPreviewCell(mContext,
+                            OpenExteraChatsActivity.this);
+                    view = roundVideoFlipPreviewCell;
+                    break;
                 case TYPE_SET_REACTION:
                     view = new DoubleTapCell.SetReactionCell(mContext);
                     break;
@@ -2441,7 +2484,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int type = holder.getItemViewType();
             if (type == TYPE_STICKER_SIZE || type == TYPE_STICKER_SHAPE || type == TYPE_DOUBLE_TAP
-                    || type == TYPE_WIDE_CHANNEL_PREVIEW || type == TYPE_SELECTION_ZOOM_PREVIEW) {
+                    || type == TYPE_WIDE_CHANNEL_PREVIEW || type == TYPE_SELECTION_ZOOM_PREVIEW
+                    || type == TYPE_ROUND_VIDEO_FLIP_PREVIEW) {
                 return false;
             }
             if (type == TYPE_SET_REACTION || type == TYPE_EXPANDABLE_SWITCH || type == TYPE_ROUND_CHECK) {
@@ -2457,7 +2501,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         @Override
         protected boolean isSectionContent(int viewType) {
             if (viewType == TYPE_EXPANDABLE_SWITCH || viewType == TYPE_ROUND_CHECK
-                    || viewType == TYPE_WIDE_CHANNEL_PREVIEW || viewType == TYPE_SELECTION_ZOOM_PREVIEW) {
+                    || viewType == TYPE_WIDE_CHANNEL_PREVIEW || viewType == TYPE_SELECTION_ZOOM_PREVIEW
+                    || viewType == TYPE_ROUND_VIDEO_FLIP_PREVIEW) {
                 return true;
             }
             return super.isSectionContent(viewType);
@@ -2475,6 +2520,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                     break;
                 case TYPE_SELECTION_ZOOM_PREVIEW:
                     ((SelectionZoomPreviewCell) holder.itemView).updateFromConfig();
+                    break;
+                case TYPE_ROUND_VIDEO_FLIP_PREVIEW:
+                    ((RoundVideoFlipPreviewCell) holder.itemView).updateFromConfig();
                     break;
                 case TYPE_HEADER:
                     bindHeader((HeaderCell) holder.itemView, position);
@@ -3057,7 +3105,12 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndValue(getString(R.string.CameraInVideoMessages),
                         options[clampIndex(NaConfig.INSTANCE.getCameraInVideoMessages().Int(), options.length)], true);
             } else if (position == roundVideoQualityRow) {
-                cell.setText(getString(R.string.RoundVideoSettings), false);
+                cell.setText(getString(R.string.RoundVideoSettings), true);
+            } else if (position == roundVideoFlipTransitionRow) {
+                CharSequence[] options = roundVideoFlipTransitionOptions();
+                cell.setTextAndValue(getString(R.string.OEChatsRoundVideoFlipTransition),
+                        options[clampIndex(ChatsConfig.roundVideoFlipTransitionMode(), options.length)],
+                        roundVideoFlipPreviewRow != -1);
             } else if (position == doubleTapSeekDurationRow) {
                 CharSequence[] options = seekDurationOptions();
                 cell.setTextAndValue(getString(R.string.OEChatsDoubleTapSeekDuration),
@@ -3130,6 +3183,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             if (position == doubleTapRow) return TYPE_DOUBLE_TAP;
             if (position == wideChannelPostsPreviewRow) return TYPE_WIDE_CHANNEL_PREVIEW;
             if (position == selectionZoomPreviewRow) return TYPE_SELECTION_ZOOM_PREVIEW;
+            if (position == roundVideoFlipPreviewRow) return TYPE_ROUND_VIDEO_FLIP_PREVIEW;
             if (position == doubleTapReactionRow) return TYPE_SET_REACTION;
             if (isHeader(position)) return TYPE_HEADER;
             if (isDivider(position)) return TYPE_INFO_PRIVACY;
@@ -3191,7 +3245,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         private boolean isSettings(int position) {
             return position == doubleTapIncomingRow || position == doubleTapOutgoingRow
                     || position == bottomButtonRow || position == cameraTypeRow || position == stickerTimeRow
-                    || position == videoMessagesCameraRow || position == roundVideoQualityRow || position == doubleTapSeekDurationRow
+                    || position == videoMessagesCameraRow || position == roundVideoQualityRow
+                    || position == roundVideoFlipTransitionRow || position == doubleTapSeekDurationRow
                     || position == videoPlayerDecoderRow
                     || position == searchHashtagChatRow || position == searchHashtagChannelRow
                     || position == openLinkConfirmationRow || position == transcribeProviderRow

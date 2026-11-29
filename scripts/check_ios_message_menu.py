@@ -53,10 +53,11 @@ public class Probe {
         block("at the top", of(60, 50, 100, 300), 300, 1, 100, 168, 100, 116);
         block("no reactions", of(0, 400, 100, 300), 300, 1, 100, 400, 400, 108);
         block("scaled", of(60, 400, 500, 300), 300, 0.848f, 424, 168, 100, 440);
-        block("menu compressed", of(60, 400, 200, 700), 524, 1, 200, 168, 100, 216);
+        block("tall menu fits by scaling message", of(60, 400, 300, 500), 500, 224f / 300f, 224, 168, 100, 240);
+        block("menu compressed", of(60, 400, 200, 700), 604, 0.6f, 120, 168, 100, 136);
         IosMessageMenuLayout longest = of(60, 400, 2000, 700);
-        block("very long", longest, 400, 0.6f, 324, 168, 100, 340);
-        eq("very long drawn top", longest.drawnTop, -708);
+        block("very long", longest, 521.28f, 0.6f, 202.72f, 168, 100, 218.72f);
+        eq("very long drawn top", longest.drawnTop, -829.28f);
         eq("clip at rest", longest.clipTop(100, 0), 100);
         eq("clip lifted", longest.clipTop(100, 1), 168);
         eq("whole message is not clipped", of(60, 400, 100, 300).clipTop(100, 1), 100);

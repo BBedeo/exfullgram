@@ -2048,7 +2048,7 @@ public class ChatActivity extends BaseFragment implements
             left = Math.min(left, x + part.getBackgroundDrawableLeft());
             right = Math.max(right, x + part.getBackgroundDrawableRight());
         }
-        final float areaTop = chatListView.getY() + chatListViewPaddingTop - chatListViewPaddingVisibleOffset - dp(4);
+        final float areaTop = Math.max(AndroidUtilities.statusBarHeight + dp(12), dp(12));
         final float areaBottom = contentView.getMeasuredHeight() - windowInsetsStateHolder.getCurrentMaxBottomInset() - dp(8);
 
         final Rect padding = new Rect();
@@ -20102,11 +20102,19 @@ public class ChatActivity extends BaseFragment implements
             float canvasOffsetX = chatListView.getLeft() + cell.getX();
             float canvasOffsetY = chatListView.getY() + cell.getY() + cell.getPaddingTop();
             float alpha = cell.shouldDrawAlphaLayer() ? cell.getAlpha() : 1f;
-            final float elementsBottom = chatListView.getY() + chatListView.getMeasuredHeight() - blurredViewBottomOffset - windowInsetsStateHolder.getCurrentMaxBottomInset() - inputIslandHeightCurrent - dp(9);
+            final boolean zoomed = selectionZoomScale < 1f || selectionZoomLayoutScale < 1f;
+            final float clipLeft = zoomed ? 0f : chatListView.getLeft();
+            final float clipRight = zoomed ? getMeasuredWidth() : chatListView.getRight();
+            final float elementsBottom = zoomed
+                ? getMeasuredHeight() - windowInsetsStateHolder.getCurrentMaxBottomInset() - inputIslandHeightCurrent - dp(9)
+                : chatListView.getY() + chatListView.getMeasuredHeight() - blurredViewBottomOffset - windowInsetsStateHolder.getCurrentMaxBottomInset() - inputIslandHeightCurrent - dp(9);
             if (iosLift != null && iosLift.covers(cell)) {
-                iosLift.apply(canvas, chatListView.getLeft(), chatListView.getRight(), elementsBottom);
+                iosLift.apply(canvas, clipLeft, clipRight, elementsBottom);
             } else {
-                canvas.clipRect(chatListView.getLeft(), listTop, chatListView.getRight(), elementsBottom);
+                canvas.clipRect(clipLeft, listTop, clipRight, elementsBottom);
+            }
+            if (selectionZoomScale < 1f) {
+                canvas.scale(selectionZoomScale, selectionZoomScale, chatListView.getLeft() + chatListView.getPivotX(), chatListView.getTop() + chatListView.getPivotY());
             }
             canvas.translate(canvasOffsetX, canvasOffsetY);
             cell.setInvalidatesParent(true);
@@ -20874,7 +20882,6 @@ public class ChatActivity extends BaseFragment implements
                     int measureW = widthSize;
                     int measureH = Math.max(dp(10), h);
                     if (child == chatListView && selectionZoomLayoutScale < 1f) {
-                        measureW = Math.round(measureW / selectionZoomLayoutScale);
                         measureH = Math.round(measureH / selectionZoomLayoutScale);
                     }
                     int contentWidthSpec = MeasureSpec.makeMeasureSpec(measureW, MeasureSpec.EXACTLY);
@@ -21075,8 +21082,7 @@ public class ChatActivity extends BaseFragment implements
                     childTop = -blurredViewTopOffset;
                     if (child == chatListView && selectionZoomLayoutScale < 1f) {
                         int baseH = getMeasuredHeight() + blurredViewTopOffset + blurredViewBottomOffset;
-                        childLeft += (selfWidthWithoutInsets - width) / 2;
-                        childTop = -blurredViewTopOffset + (baseH - height) / 2;
+                        childTop = -blurredViewTopOffset + (baseH - height);
                     }
                 } else if (child == progressView) {
                     if (chatActivityEnterView.isTopViewVisible()) {
@@ -38778,6 +38784,9 @@ public class ChatActivity extends BaseFragment implements
         selectionZoomAnimator.addUpdateListener(a -> {
             selectionZoomScale = (float) a.getAnimatedValue();
             applySelectionZoomTransform();
+            if (contentView != null) {
+                contentView.invalidate();
+            }
         });
         selectionZoomAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -38801,9 +38810,10 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         chatListView.setPivotX(chatListView.getMeasuredWidth() / 2f);
-        chatListView.setPivotY(chatListView.getMeasuredHeight() / 2f);
+        chatListView.setPivotY(Math.max(0f, chatListView.getMeasuredHeight() - blurredViewBottomOffset));
         chatListView.setScaleX(selectionZoomScale);
         chatListView.setScaleY(selectionZoomScale);
+        invalidateClipRectForBackgroundAndChatList();
     }
 
     public void onListItemAnimatorTick() {
@@ -53223,9 +53233,13 @@ public class ChatActivity extends BaseFragment implements
             contentView.backgroundView.setClipBounds(clipBoundsTmp);
         }
         if (chatListView != null) {
-            clipBoundsTmp.set(0, topClip, contentView.getMeasuredWidth(), contentView.getMeasuredHeight() - bottomClip);
-            clipBoundsTmp.offset(0, -chatListView.getTop());
-            chatListView.setClipBounds(chatListView.hasActiveEdgeEffects() ? null : clipBoundsTmp);
+            if (selectionZoomLayoutScale < 1f || selectionZoomScale < 1f) {
+                chatListView.setClipBounds(null);
+            } else {
+                clipBoundsTmp.set(0, topClip, contentView.getMeasuredWidth(), contentView.getMeasuredHeight() - bottomClip);
+                clipBoundsTmp.offset(0, -chatListView.getTop());
+                chatListView.setClipBounds(chatListView.hasActiveEdgeEffects() ? null : clipBoundsTmp);
+            }
         }
         if (chatActivityFadeView != null) {
             final int bottomClip2 = (int) Math.max(0,

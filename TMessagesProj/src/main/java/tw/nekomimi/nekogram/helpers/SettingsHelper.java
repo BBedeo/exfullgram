@@ -125,6 +125,7 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:inlineMathSettings", "OEChatsInlineMath");
         SEARCH_TITLE_ALIASES.put("OEChats:forwardMultiSelect", "ExFullGramForwardMultiSelect");
         SEARCH_TITLE_ALIASES.put("OEChats:selectionZoomPreview", "OEChatsSelectionZoomScale");
+        SEARCH_TITLE_ALIASES.put("OEChats:roundVideoFlipPreview", "OEChatsRoundVideoFlipDuration");
         SEARCH_TITLE_ALIASES.put("OECloud:cloudStatus", "OECloudStatus");
         SEARCH_TITLE_ALIASES.put("OECloud:cloudActions", "OECloudActions");
         SEARCH_TITLE_ALIASES.put("OECloud:cloudUpload", "OECloudUpload");

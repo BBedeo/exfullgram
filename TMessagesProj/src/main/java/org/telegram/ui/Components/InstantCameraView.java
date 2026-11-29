@@ -267,6 +267,14 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
     private Size oldTexturePreviewSize;
 
+    private volatile boolean flipTransitionActive;
+    private volatile int flipTransitionMode;
+    private volatile long flipTransitionElapsedNs;
+    private volatile long flipTransitionDurationNs;
+    private volatile int flipFromSurfaceIndex = -1;
+    private final float[] flipFromSTMatrix = new float[16];
+    private volatile FloatBuffer flipFromTextureBuffer;
+
     private boolean flipAnimationInProgress;
 
     private View parentView;
@@ -2336,8 +2344,22 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         oldCameraTexture[0] = cameraTexture[0];
                         cameraTextureAlpha = 0.0f;
                         cameraTexture[0] = 0;
-                        oldTextureTextureBuffer = textureBuffer.duplicate();
+                        oldTextureTextureBuffer = textureBuffer != null ? textureBuffer.duplicate() : null;
+                        if (oldTextureTextureBuffer != null) {
+                            oldTextureTextureBuffer.position(0);
+                        }
                         oldTexturePreviewSize = previewSize[0];
+                        if (recording && !bothCameras) {
+                            final int mode = app.exteraless.chats.ChatsConfig.roundVideoFlipTransitionMode();
+                            flipTransitionActive = false;
+                            if (mode != app.exteraless.chats.ChatsConfig.ROUND_FLIP_OFF) {
+                                flipFromSurfaceIndex = -1;
+                                flipTransitionMode = mode;
+                                flipTransitionDurationNs = app.exteraless.chats.ChatsConfig.roundVideoFlipDurationMs() * 1_000_000L;
+                                flipTransitionElapsedNs = 0L;
+                                flipTransitionActive = true;
+                            }
+                        }
                     }
                     cameraId++;
                     cameraReady = false;
@@ -2396,6 +2418,25 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     break;
                 }
                 case DO_FLIP: {
+                    if (recording) {
+                        final int mode = app.exteraless.chats.ChatsConfig.roundVideoFlipTransitionMode();
+                        flipTransitionActive = false;
+                        if (mode != app.exteraless.chats.ChatsConfig.ROUND_FLIP_OFF
+                                && cameraTexture != null
+                                && cameraTexture[surfaceIndex] != Integer.MIN_VALUE
+                                && cameraSurface[surfaceIndex] != null) {
+                            flipFromSurfaceIndex = surfaceIndex;
+                            cameraSurface[surfaceIndex].getTransformMatrix(flipFromSTMatrix);
+                            flipFromTextureBuffer = textureBuffer != null ? textureBuffer.duplicate() : null;
+                            if (flipFromTextureBuffer != null) {
+                                flipFromTextureBuffer.position(0);
+                            }
+                            flipTransitionMode = mode;
+                            flipTransitionDurationNs = app.exteraless.chats.ChatsConfig.roundVideoFlipDurationMs() * 1_000_000L;
+                            flipTransitionElapsedNs = 0L;
+                            flipTransitionActive = true;
+                        }
+                    }
                     surfaceIndex = 1 - surfaceIndex;
                     if (legacyCameraSwitchAwaitingFrame) {
                         logLegacyCameraSwitchStage("GL surface flip applied: surface="
@@ -3950,6 +3991,83 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
     public class EncoderRenderer {
 
+        private static final String FLIP_VERTEX_SHADER =
+                "uniform mat4 uMVPMatrix;\n" +
+                        "attribute vec4 aPosition;\n" +
+                        "attribute vec2 aNewTexCoord;\n" +
+                        "attribute vec2 aOldTexCoord;\n" +
+                        "varying vec2 vNewCropCoord;\n" +
+                        "varying vec2 vOldCropCoord;\n" +
+                        "void main() {\n" +
+                        "   gl_Position = uMVPMatrix * aPosition;\n" +
+                        "   vNewCropCoord = aNewTexCoord;\n" +
+                        "   vOldCropCoord = aOldTexCoord;\n" +
+                        "}\n";
+
+        private static final String FLIP_FRAGMENT_SHADER =
+                "#extension GL_OES_EGL_image_external : require\n" +
+                        "precision highp float;\n" +
+                        "uniform samplerExternalOES sNewTexture;\n" +
+                        "uniform samplerExternalOES sOldTexture;\n" +
+                        "uniform mat4 uNewSTMatrix;\n" +
+                        "uniform mat4 uOldSTMatrix;\n" +
+                        "uniform float uProgress;\n" +
+                        "uniform int uMode;\n" +
+                        "uniform vec2 uTexelSize;\n" +
+                        "varying vec2 vNewCropCoord;\n" +
+                        "varying vec2 vOldCropCoord;\n" +
+                        "vec4 sampleOES(samplerExternalOES tex, mat4 stMat, vec2 cropUv) {\n" +
+                        "   vec2 safeUv = clamp(cropUv, vec2(0.002), vec2(0.998));\n" +
+                        "   vec2 stUv = (stMat * vec4(safeUv, 0.0, 1.0)).xy;\n" +
+                        "   return texture2D(tex, stUv);\n" +
+                        "}\n" +
+                        "vec4 sampleBlur(samplerExternalOES tex, mat4 stMat, vec2 cropUv, float blurAmount) {\n" +
+                        "   if (blurAmount <= 0.002) {\n" +
+                        "       return sampleOES(tex, stMat, cropUv);\n" +
+                        "   }\n" +
+                        "   vec2 r = vec2(blurAmount * 0.016) + uTexelSize * (2.5 * blurAmount);\n" +
+                        "   vec2 d = r * 0.7071;\n" +
+                        "   vec4 sum = sampleOES(tex, stMat, cropUv) * 0.28;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv + vec2(r.x, 0.0)) * 0.12;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv - vec2(r.x, 0.0)) * 0.12;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv + vec2(0.0, r.y)) * 0.12;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv - vec2(0.0, r.y)) * 0.12;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv + vec2(d.x, d.y)) * 0.06;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv + vec2(-d.x, d.y)) * 0.06;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv + vec2(d.x, -d.y)) * 0.06;\n" +
+                        "   sum += sampleOES(tex, stMat, cropUv + vec2(-d.x, -d.y)) * 0.06;\n" +
+                        "   return sum;\n" +
+                        "}\n" +
+                        "void main() {\n" +
+                        "   float p = clamp(uProgress, 0.0, 1.0);\n" +
+                        "   float peak = 4.0 * p * (1.0 - p);\n" +
+                        "   if (uMode == 3) {\n" +
+                        "       float outScale = 1.0 + 0.35 * p * p;\n" +
+                        "       float u = 1.0 - p;\n" +
+                        "       float inScale = 0.65 + 0.35 * (1.0 - u * u);\n" +
+                        "       vec2 oldUv = vec2(0.5) + (vOldCropCoord - vec2(0.5)) / outScale;\n" +
+                        "       vec2 newUv = vec2(0.5) + (vNewCropCoord - vec2(0.5)) / inScale;\n" +
+                        "       vec4 oldCol = sampleBlur(sOldTexture, uOldSTMatrix, oldUv, peak * 0.72);\n" +
+                        "       vec4 newCol = sampleBlur(sNewTexture, uNewSTMatrix, newUv, peak * 0.72);\n" +
+                        "       vec3 mixed = mix(oldCol.rgb, newCol.rgb, smoothstep(0.0, 1.0, p));\n" +
+                        "       mixed *= (1.0 - 0.14 * peak);\n" +
+                        "       gl_FragColor = vec4(mixed, 1.0);\n" +
+                        "   } else if (uMode == 1) {\n" +
+                        "       float sc = 1.0 + 0.04 * peak;\n" +
+                        "       vec2 oldUv = vec2(0.5) + (vOldCropCoord - vec2(0.5)) / sc;\n" +
+                        "       vec2 newUv = vec2(0.5) + (vNewCropCoord - vec2(0.5)) / sc;\n" +
+                        "       vec4 oldCol = sampleBlur(sOldTexture, uOldSTMatrix, oldUv, peak);\n" +
+                        "       vec4 newCol = sampleBlur(sNewTexture, uNewSTMatrix, newUv, peak);\n" +
+                        "       vec3 mixed = mix(oldCol.rgb, newCol.rgb, smoothstep(0.0, 1.0, p));\n" +
+                        "       mixed *= (1.0 - 0.18 * peak);\n" +
+                        "       gl_FragColor = vec4(mixed, 1.0);\n" +
+                        "   } else {\n" +
+                        "       vec4 oldCol = sampleOES(sOldTexture, uOldSTMatrix, vOldCropCoord);\n" +
+                        "       vec4 newCol = sampleOES(sNewTexture, uNewSTMatrix, vNewCropCoord);\n" +
+                        "       gl_FragColor = vec4(mix(oldCol.rgb, newCol.rgb, p), 1.0);\n" +
+                        "   }\n" +
+                        "}\n";
+
         private int drawProgram;
         private int vertexMatrixHandle;
         private int textureMatrixHandle;
@@ -3959,15 +4077,56 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         private int previewSizeHandle;
         private int texelSizeHandle;
         private int alphaHandle;
+
+        private int flipTransitionProgram;
+        private int flipPositionHandle;
+        private int flipNewTexCoordHandle;
+        private int flipOldTexCoordHandle;
+        private int flipMvpHandle;
+        private int flipNewStHandle;
+        private int flipOldStHandle;
+        private int flipNewSamplerHandle;
+        private int flipOldSamplerHandle;
+        private int flipProgressHandle;
+        private int flipModeHandle;
+        private int flipTexelSizeHandle;
+
         private int videoWidth;
         private int videoHeight;
         private boolean blendEnabled;
         private InstantCameraVideoEncoderOverlayHelper overlayHelper;
 
+        private float easeIosCubicBezier(float x) {
+            if (x <= 0f) {
+                return 0f;
+            }
+            if (x >= 1f) {
+                return 1f;
+            }
+            final float x1 = 0.25f, y1 = 0.1f, x2 = 0.25f, y2 = 1.0f;
+            float t = x;
+            for (int i = 0; i < 8; i++) {
+                float cx = 3f * x1;
+                float bx = 3f * (x2 - x1) - cx;
+                float ax = 1f - cx - bx;
+                float xt = ((ax * t + bx) * t + cx) * t;
+                float dxt = (3f * ax * t + 2f * bx) * t + cx;
+                if (Math.abs(dxt) < 1e-5f) {
+                    break;
+                }
+                t = Math.max(0f, Math.min(1f, t - (xt - x) / dxt));
+            }
+            float cy = 3f * y1;
+            float by = 3f * (y2 - y1) - cy;
+            float ay = 1f - cy - by;
+            return ((ay * t + by) * t + cy) * t;
+        }
+
         public void onEncoderSurfaceCreated(int width, int height) {
             videoWidth = width;
             videoHeight = height;
             blendEnabled = false;
+            flipTransitionActive = false;
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
 
             if (overlayHelper != null) {
@@ -4010,6 +4169,37 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     texelSizeHandle = GLES20.glGetUniformLocation(drawProgram, "texelSize");
                 }
             }
+
+            if (flipTransitionProgram != 0) {
+                GLES20.glDeleteProgram(flipTransitionProgram);
+                flipTransitionProgram = 0;
+            }
+            int flipVs = loadShader(GLES20.GL_VERTEX_SHADER, FLIP_VERTEX_SHADER);
+            int flipFs = loadShader(GLES20.GL_FRAGMENT_SHADER, FLIP_FRAGMENT_SHADER);
+            if (flipVs != 0 && flipFs != 0) {
+                flipTransitionProgram = GLES20.glCreateProgram();
+                GLES20.glAttachShader(flipTransitionProgram, flipVs);
+                GLES20.glAttachShader(flipTransitionProgram, flipFs);
+                GLES20.glLinkProgram(flipTransitionProgram);
+                int[] flipStatus = new int[1];
+                GLES20.glGetProgramiv(flipTransitionProgram, GLES20.GL_LINK_STATUS, flipStatus, 0);
+                if (flipStatus[0] == 0) {
+                    GLES20.glDeleteProgram(flipTransitionProgram);
+                    flipTransitionProgram = 0;
+                } else {
+                    flipPositionHandle = GLES20.glGetAttribLocation(flipTransitionProgram, "aPosition");
+                    flipNewTexCoordHandle = GLES20.glGetAttribLocation(flipTransitionProgram, "aNewTexCoord");
+                    flipOldTexCoordHandle = GLES20.glGetAttribLocation(flipTransitionProgram, "aOldTexCoord");
+                    flipMvpHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "uMVPMatrix");
+                    flipNewStHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "uNewSTMatrix");
+                    flipOldStHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "uOldSTMatrix");
+                    flipNewSamplerHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "sNewTexture");
+                    flipOldSamplerHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "sOldTexture");
+                    flipProgressHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "uProgress");
+                    flipModeHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "uMode");
+                    flipTexelSizeHandle = GLES20.glGetUniformLocation(flipTransitionProgram, "uTexelSize");
+                }
+            }
         }
 
         public boolean onDrawEncoderFrame(long frameDurationNs, FrameSnapshot frame) {
@@ -4025,46 +4215,118 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 overlayHelper.bind();
             }
 
-            GLES20.glUseProgram(drawProgram);
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-            GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 12, vertexBuffer);
-            GLES20.glEnableVertexAttribArray(positionHandle);
-            GLES20.glVertexAttribPointer(textureHandle, 2, GLES20.GL_FLOAT, false, 8, textureBuffer);
-            GLES20.glEnableVertexAttribArray(textureHandle);
-            GLES20.glUniformMatrix4fv(vertexMatrixHandle, 1, false, mMVPMatrix, 0);
+            boolean renderedFlipTransition = false;
+            if (flipTransitionActive && flipTransitionProgram != 0 && frame.textureId != Integer.MIN_VALUE) {
+                final int fromSurf = flipFromSurfaceIndex;
+                final int oldTexId = fromSurf >= 0
+                        ? (cameraTexture != null && fromSurf < cameraTexture.length ? cameraTexture[fromSurf] : Integer.MIN_VALUE)
+                        : (oldCameraTexture[0] != 0 ? oldCameraTexture[0] : Integer.MIN_VALUE);
+                final float[] oldSt = fromSurf >= 0 ? flipFromSTMatrix : moldSTMatrix;
+                final FloatBuffer oldTexBuf = fromSurf >= 0 ? flipFromTextureBuffer : oldTextureBuffer;
+                if (oldTexId != Integer.MIN_VALUE && oldTexBuf != null) {
+                    long durNs = Math.max(1L, flipTransitionDurationNs);
+                    float rawProgress = Math.max(0f, Math.min(1f, flipTransitionElapsedNs / (float) durNs));
+                    float easedProgress = easeIosCubicBezier(rawProgress);
 
-            GLES20.glUniform2f(resolutionHandle, videoWidth, videoHeight);
+                    if (blendEnabled) {
+                        GLES20.glDisable(GLES20.GL_BLEND);
+                        blendEnabled = false;
+                    }
+                    GLES20.glUseProgram(flipTransitionProgram);
 
-            if (oldCameraTexture[0] != 0 && oldTextureBuffer != null && !bothCameras) {
-                GLES20.glEnable(GLES20.GL_BLEND);
-                blendEnabled = true;
-                if (oldTexturePreviewSize != null) {
-                    GLES20.glUniform2f(previewSizeHandle, oldTexturePreviewSize.getWidth(), oldTexturePreviewSize.getHeight());
+                    GLES20.glVertexAttribPointer(flipPositionHandle, 3, GLES20.GL_FLOAT, false, 12, vertexBuffer);
+                    GLES20.glEnableVertexAttribArray(flipPositionHandle);
+                    GLES20.glVertexAttribPointer(flipNewTexCoordHandle, 2, GLES20.GL_FLOAT, false, 8, textureBuffer);
+                    GLES20.glEnableVertexAttribArray(flipNewTexCoordHandle);
+                    GLES20.glVertexAttribPointer(flipOldTexCoordHandle, 2, GLES20.GL_FLOAT, false, 8, oldTexBuf);
+                    GLES20.glEnableVertexAttribArray(flipOldTexCoordHandle);
+
+                    GLES20.glUniformMatrix4fv(flipMvpHandle, 1, false, mMVPMatrix, 0);
+                    GLES20.glUniformMatrix4fv(flipNewStHandle, 1, false, mSTMatrix, 0);
+                    GLES20.glUniformMatrix4fv(flipOldStHandle, 1, false, oldSt, 0);
+                    GLES20.glUniform1f(flipProgressHandle, easedProgress);
+                    GLES20.glUniform1i(flipModeHandle, flipTransitionMode);
+                    GLES20.glUniform2f(flipTexelSizeHandle,
+                            videoWidth > 0 ? 1f / videoWidth : 1f / 384f,
+                            videoHeight > 0 ? 1f / videoHeight : 1f / 384f);
+
+                    GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, frame.textureId);
+                    GLES20.glUniform1i(flipNewSamplerHandle, 0);
+
+                    GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+                    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oldTexId);
+                    GLES20.glUniform1i(flipOldSamplerHandle, 1);
+
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+
+                    GLES20.glDisableVertexAttribArray(flipPositionHandle);
+                    GLES20.glDisableVertexAttribArray(flipNewTexCoordHandle);
+                    GLES20.glDisableVertexAttribArray(flipOldTexCoordHandle);
+                    GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+                    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
+                    GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
+                    GLES20.glUseProgram(0);
+
+                    long stepNs = Math.max(0L, Math.min(frameDurationNs, 100_000_000L));
+                    flipTransitionElapsedNs += stepNs;
+                    if (flipTransitionElapsedNs >= durNs) {
+                        flipTransitionActive = false;
+                        if (fromSurf < 0 && oldCameraTexture[0] != 0 && !bothCameras) {
+                            GLES20.glDeleteTextures(1, oldCameraTexture, 0);
+                            oldCameraTexture[0] = 0;
+                            cameraTextureAlpha = 1f;
+                        }
+                    }
+                    renderedFlipTransition = true;
+                } else {
+                    flipTransitionActive = false;
                 }
-                GLES20.glVertexAttribPointer(textureHandle, 2, GLES20.GL_FLOAT, false, 8, oldTextureBuffer);
-
-                GLES20.glUniformMatrix4fv(textureMatrixHandle, 1, false, moldSTMatrix, 0);
-                GLES20.glUniform1f(alphaHandle, 1.0f);
-                GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oldCameraTexture[0]);
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
             }
 
-            if (previewSize != null) {
-                GLES20.glUniform2f(previewSizeHandle, previewSize[frame.surfaceIndex].getWidth(), previewSize[frame.surfaceIndex].getHeight());
-                GLES20.glUniform2f(texelSizeHandle, (float) 1f / previewSize[frame.surfaceIndex].getWidth() / 2f, (float) 1f / previewSize[frame.surfaceIndex].getHeight() / 2f);
-            }
+            if (!renderedFlipTransition) {
+                GLES20.glUseProgram(drawProgram);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 12, vertexBuffer);
+                GLES20.glEnableVertexAttribArray(positionHandle);
+                GLES20.glVertexAttribPointer(textureHandle, 2, GLES20.GL_FLOAT, false, 8, textureBuffer);
+                GLES20.glEnableVertexAttribArray(textureHandle);
+                GLES20.glUniformMatrix4fv(vertexMatrixHandle, 1, false, mMVPMatrix, 0);
 
-            if (frame.textureId != Integer.MIN_VALUE) {
-                GLES20.glUniformMatrix4fv(textureMatrixHandle, 1, false, mSTMatrix, 0);
-                GLES20.glUniform1f(alphaHandle, cameraTextureAlpha);
-                GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, frame.textureId);
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-            }
+                GLES20.glUniform2f(resolutionHandle, videoWidth, videoHeight);
 
-            GLES20.glDisableVertexAttribArray(positionHandle);
-            GLES20.glDisableVertexAttribArray(textureHandle);
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
-            GLES20.glUseProgram(0);
+                if (oldCameraTexture[0] != 0 && oldTextureBuffer != null && !bothCameras) {
+                    GLES20.glEnable(GLES20.GL_BLEND);
+                    blendEnabled = true;
+                    if (oldTexturePreviewSize != null) {
+                        GLES20.glUniform2f(previewSizeHandle, oldTexturePreviewSize.getWidth(), oldTexturePreviewSize.getHeight());
+                    }
+                    GLES20.glVertexAttribPointer(textureHandle, 2, GLES20.GL_FLOAT, false, 8, oldTextureBuffer);
+
+                    GLES20.glUniformMatrix4fv(textureMatrixHandle, 1, false, moldSTMatrix, 0);
+                    GLES20.glUniform1f(alphaHandle, 1.0f);
+                    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oldCameraTexture[0]);
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+                }
+
+                if (previewSize != null) {
+                    GLES20.glUniform2f(previewSizeHandle, previewSize[frame.surfaceIndex].getWidth(), previewSize[frame.surfaceIndex].getHeight());
+                    GLES20.glUniform2f(texelSizeHandle, (float) 1f / previewSize[frame.surfaceIndex].getWidth() / 2f, (float) 1f / previewSize[frame.surfaceIndex].getHeight() / 2f);
+                }
+
+                if (frame.textureId != Integer.MIN_VALUE) {
+                    GLES20.glUniformMatrix4fv(textureMatrixHandle, 1, false, mSTMatrix, 0);
+                    GLES20.glUniform1f(alphaHandle, cameraTextureAlpha);
+                    GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, frame.textureId);
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+                }
+
+                GLES20.glDisableVertexAttribArray(positionHandle);
+                GLES20.glDisableVertexAttribArray(textureHandle);
+                GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
+                GLES20.glUseProgram(0);
+            }
 
             if (overlayHelper != null) {
                 overlayHelper.render();
@@ -4073,7 +4335,12 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 }
             }
 
-            if (oldCameraTexture[0] != 0 && cameraTextureAlpha < 1.0f && !bothCameras) {
+            if (renderedFlipTransition) {
+                if (!cameraReady) {
+                    cameraReady = true;
+                    AndroidUtilities.runOnUIThread(() -> textureOverlayView.animate().setDuration(120).alpha(0.0f).setInterpolator(new DecelerateInterpolator()).start());
+                }
+            } else if (oldCameraTexture[0] != 0 && cameraTextureAlpha < 1.0f && !bothCameras) {
                 cameraTextureAlpha += frameDurationNs / 200000000.0f;
                 if (cameraTextureAlpha > 1) {
                     GLES20.glDisable(GLES20.GL_BLEND);
@@ -4094,6 +4361,11 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         }
 
         public void onEncoderSurfaceDestroyed() {
+            flipTransitionActive = false;
+            if (flipTransitionProgram != 0) {
+                GLES20.glDeleteProgram(flipTransitionProgram);
+                flipTransitionProgram = 0;
+            }
             if (overlayHelper != null) {
                 overlayHelper.destroy();
                 overlayHelper = null;
