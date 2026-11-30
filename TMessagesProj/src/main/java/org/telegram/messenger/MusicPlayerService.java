@@ -99,6 +99,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             NotificationCenter.getInstance(a).addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
             NotificationCenter.getInstance(a).addObserver(this, NotificationCenter.httpFileDidLoad);
             NotificationCenter.getInstance(a).addObserver(this, NotificationCenter.fileLoaded);
+            NotificationCenter.getInstance(a).addObserver(this, NotificationCenter.audioInfoLoaded);
         }
         imageReceiver = new ImageReceiver(null);
         imageReceiver.setDelegate((imageReceiver, set, thumb, memCache) -> {
@@ -309,6 +310,41 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         return null;
     }
 
+    private Bitmap loadDocumentThumbBitmap(MessageObject messageObject, boolean tryLoad) {
+        final TLRPC.Document document = messageObject != null ? messageObject.getDocument() : null;
+        if (document == null || document.thumbs == null || document.thumbs.isEmpty()) {
+            return null;
+        }
+        try {
+            TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 600);
+            if (thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive) {
+                File path = FileLoader.getInstance(messageObject.currentAccount).getPathToAttach(thumb, true);
+                if (path != null && path.exists()) {
+                    Bitmap bitmap = ImageLoader.loadBitmap(path.getAbsolutePath(), null, 600, 600, false);
+                    if (bitmap != null && !bitmap.isRecycled()) {
+                        return bitmap;
+                    }
+                }
+                if (tryLoad) {
+                    loadingFilePath = FileLoader.getAttachFileName(thumb);
+                    imageReceiver.setImage(ImageLocation.getForDocument(thumb, document), null, null, null, messageObject, 0);
+                }
+            }
+            for (int i = 0; i < document.thumbs.size(); i++) {
+                TLRPC.PhotoSize size = document.thumbs.get(i);
+                if (size instanceof TLRPC.TL_photoStrippedSize && size.bytes != null && size.bytes.length >= 3) {
+                    Bitmap stripped = ImageLoader.getStrippedPhotoBitmap(size.bytes, "b");
+                    if (stripped != null && !stripped.isRecycled()) {
+                        return stripped;
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
 
     private Bitmap getAvatarBitmap(TLObject userOrChat, boolean big, boolean tryLoad) {
         int size = big ? 600 : 100;
@@ -413,15 +449,28 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
 
             loadingFilePath = null;
             imageReceiver.setImageBitmap((BitmapDrawable) null);
-            if (albumArt == null && !TextUtils.isEmpty(artworkUrl)) {
+            if (albumArt == null && fullAlbumArt == null && !TextUtils.isEmpty(artworkUrl)) {
                 fullAlbumArt = loadArtworkFromUrl(artworkUrlBig, true, !forBitmap);
                 if (fullAlbumArt == null) {
                     fullAlbumArt = albumArt = loadArtworkFromUrl(artworkUrl, false, !forBitmap);
                 } else {
                     albumArt = loadArtworkFromUrl(artworkUrlBig, false, !forBitmap);
                 }
-            } else {
-                loadingFilePath = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(messageObject.getDocument()).getAbsolutePath();
+            }
+            if (albumArt == null && fullAlbumArt == null) {
+                Bitmap docThumb = loadDocumentThumbBitmap(messageObject, !forBitmap);
+                if (docThumb != null) {
+                    fullAlbumArt = docThumb;
+                    albumArt = docThumb;
+                } else if (loadingFilePath == null && messageObject.getDocument() != null) {
+                    loadingFilePath = FileLoader.getInstance(messageObject.currentAccount).getPathToAttach(messageObject.getDocument()).getAbsolutePath();
+                }
+            }
+            if (fullAlbumArt == null && albumArt != null) {
+                fullAlbumArt = albumArt;
+            }
+            if (albumArt == null && fullAlbumArt != null) {
+                albumArt = fullAlbumArt;
             }
         } else if (messageObject.isVoice() || messageObject.isRoundVideo()) {
             long senderId = messageObject.getSenderId();
@@ -485,7 +534,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 NotificationsController.checkOtherNotificationsChannel();
                 bldr.setChannelId(NotificationsController.OTHER_NOTIFICATIONS_CHANNEL);
             }
-            if (albumArt != null) {
+            if (albumArt != null && !albumArt.isRecycled()) {
                 bldr.setLargeIcon(albumArt);
             } else {
                 bldr.setLargeIcon(albumArtPlaceholder);
@@ -560,6 +609,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, audioInfo != null && messageObject.isMusic() ? audioInfo.getAlbum() : null);
             if (fullAlbumArt != null && !fullAlbumArt.isRecycled()) {
                 meta.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, fullAlbumArt);
+                meta.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, fullAlbumArt);
             }
 
             mediaSession.setMetadata(meta.build());
@@ -859,6 +909,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             NotificationCenter.getInstance(a).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
             NotificationCenter.getInstance(a).removeObserver(this, NotificationCenter.httpFileDidLoad);
             NotificationCenter.getInstance(a).removeObserver(this, NotificationCenter.fileLoaded);
+            NotificationCenter.getInstance(a).removeObserver(this, NotificationCenter.audioInfoLoaded);
         }
     }
 
@@ -893,6 +944,11 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             final String path = (String) args[0];
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
             if (messageObject != null && loadingFilePath != null && loadingFilePath.equals(path)) {
+                createNotification(messageObject, false);
+            }
+        } else if (id == NotificationCenter.audioInfoLoaded) {
+            MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
+            if (messageObject != null) {
                 createNotification(messageObject, false);
             }
         }

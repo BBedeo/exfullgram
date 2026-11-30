@@ -522,7 +522,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private float archiveBackgroundProgress;
 
     private boolean openBot;
+    private final ButtonBounce rowPressBounce = new ButtonBounce(this, 1.4f, 4.5f);
     private final ButtonBounce openButtonBounce = new ButtonBounce(this);
+
+    @Override
+    public void setPressed(boolean pressed) {
+        super.setPressed(pressed);
+        rowPressBounce.setPressed(pressed && app.exteraless.appearance.LiquidGlassTuning.motionEnabled() && !inPreviewMode);
+    }
     private final Paint openButtonBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF openButtonRect = new RectF();
     private Text openButtonText;
@@ -4056,6 +4063,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             return;
         }
 
+        final float rowScale = app.exteraless.appearance.LiquidGlassTuning.motionEnabled() && !inPreviewMode
+                ? rowPressBounce.getScale(0.018f)
+                : 1f;
+        final boolean rowScaled = rowScale != 1f;
+        if (rowScaled) {
+            canvas.save();
+            canvas.scale(rowScale, rowScale, getMeasuredWidth() * 0.5f, getMeasuredHeight() * 0.5f);
+        }
+
         float gtx = 0, gty = 0;
         boolean emojiStatusVisible = false;
         boolean botVerificationVisible = false;
@@ -5235,6 +5251,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         if (needInvalidate) {
             invalidate();
+        }
+        if (rowScaled) {
+            canvas.restore();
         }
     }
 

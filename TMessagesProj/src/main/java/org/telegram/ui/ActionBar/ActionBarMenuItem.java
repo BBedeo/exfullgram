@@ -308,7 +308,7 @@ public class ActionBarMenuItem extends FrameLayout {
             }
         }
         if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled()) {
-            org.telegram.ui.Components.ScaleStateListAnimator.apply(this, 0.08f, 1.4f);
+            org.telegram.ui.Components.ScaleStateListAnimator.apply(this, 0.14f, 1.5f);
         }
     }
 
@@ -1525,17 +1525,32 @@ public class ActionBarMenuItem extends FrameLayout {
                 searchContainerAnimator.removeAllListeners();
                 searchContainerAnimator.cancel();
             }
+            final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
             searchContainerAnimator = new AnimatorSet();
             searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(searchContainer, View.ALPHA, searchContainer.getAlpha(), 0f));
+            if (iosMotion) {
+                searchContainer.setPivotX(LocaleController.isRTL ? 0f : (searchContainer.getWidth() > 0 ? searchContainer.getWidth() : searchContainer.getMeasuredWidth()));
+                searchContainer.setPivotY((searchContainer.getHeight() > 0 ? searchContainer.getHeight() : AndroidUtilities.dp(48)) * 0.5f);
+                searchContainerAnimator.playTogether(
+                        ObjectAnimator.ofFloat(searchContainer, View.SCALE_X, 0.86f),
+                        ObjectAnimator.ofFloat(searchContainer, View.SCALE_Y, 0.92f),
+                        ObjectAnimator.ofFloat(searchContainer, View.TRANSLATION_X, AndroidUtilities.dp(LocaleController.isRTL ? -10 : 10)));
+            }
             for (int i = 0; i < menuIcons.size(); i++) {
                 menuIcons.get(i).setAlpha(0f);
                 searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(menuIcons.get(i), View.ALPHA, menuIcons.get(i).getAlpha(), 1f));
             }
-            searchContainerAnimator.setDuration(150);
+            searchContainerAnimator.setDuration(iosMotion ? 200 : 150);
+            if (iosMotion) {
+                searchContainerAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
+            }
             searchContainerAnimator.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
                     searchContainer.setAlpha(0);
+                    searchContainer.setScaleX(1f);
+                    searchContainer.setScaleY(1f);
+                    searchContainer.setTranslationX(0f);
                     for (int i = 0; i < menuIcons.size(); i++) {
                         menuIcons.get(i).setAlpha(1f);
                     }
@@ -1566,22 +1581,48 @@ public class ActionBarMenuItem extends FrameLayout {
             requestLayout();
             return false;
         } else {
+            final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
             searchContainer.setVisibility(VISIBLE);
             searchContainer.setAlpha(0);
+            if (iosMotion) {
+                float pivotX = LocaleController.isRTL ? 0f : (searchContainer.getWidth() > 0 ? searchContainer.getWidth() : (searchContainer.getMeasuredWidth() > 0 ? searchContainer.getMeasuredWidth() : AndroidUtilities.displaySize.x));
+                float pivotY = (searchContainer.getHeight() > 0 ? searchContainer.getHeight() : AndroidUtilities.dp(48)) * 0.5f;
+                searchContainer.setPivotX(pivotX);
+                searchContainer.setPivotY(pivotY);
+                searchContainer.setScaleX(0.82f);
+                searchContainer.setScaleY(0.90f);
+                searchContainer.setTranslationX(AndroidUtilities.dp(LocaleController.isRTL ? -14 : 14));
+            } else {
+                searchContainer.setScaleX(1f);
+                searchContainer.setScaleY(1f);
+                searchContainer.setTranslationX(0f);
+            }
             if (searchContainerAnimator != null) {
                 searchContainerAnimator.removeAllListeners();
                 searchContainerAnimator.cancel();
             }
             searchContainerAnimator = new AnimatorSet();
             searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(searchContainer, View.ALPHA, searchContainer.getAlpha(), 1f));
+            if (iosMotion) {
+                searchContainerAnimator.playTogether(
+                        ObjectAnimator.ofFloat(searchContainer, View.SCALE_X, 1f),
+                        ObjectAnimator.ofFloat(searchContainer, View.SCALE_Y, 1f),
+                        ObjectAnimator.ofFloat(searchContainer, View.TRANSLATION_X, 0f));
+            }
             for (int i = 0; i < menuIcons.size(); i++) {
                 searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(menuIcons.get(i), View.ALPHA, menuIcons.get(i).getAlpha(), 0f));
             }
-            searchContainerAnimator.setDuration(150);
+            searchContainerAnimator.setDuration(iosMotion ? 280 : 150);
+            if (iosMotion) {
+                searchContainerAnimator.setInterpolator(new CubicBezierInterpolator(0.22, 1.04, 0.36, 1.0));
+            }
             searchContainerAnimator.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
                     searchContainer.setAlpha(1f);
+                    searchContainer.setScaleX(1f);
+                    searchContainer.setScaleY(1f);
+                    searchContainer.setTranslationX(0f);
                     for (int i = 0; i < menuIcons.size(); i++) {
                         menuIcons.get(i).setAlpha(0f);
                     }
@@ -2549,6 +2590,23 @@ public class ActionBarMenuItem extends FrameLayout {
         updateOrShowPopup(true, true);
     }
 
+    private View resolveSubWindowFallbackToken(View anchorView) {
+        if (anchorView == null) {
+            return null;
+        }
+        View root = anchorView.getRootView();
+        if (root != null && root.getLayoutParams() instanceof android.view.WindowManager.LayoutParams) {
+            int type = ((android.view.WindowManager.LayoutParams) root.getLayoutParams()).type;
+            if (type >= android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW) {
+                android.app.Activity act = AndroidUtilities.findActivity(anchorView.getContext());
+                if (act != null && act.getWindow() != null) {
+                    return act.getWindow().getDecorView();
+                }
+            }
+        }
+        return null;
+    }
+
     private void updateOrShowPopup(boolean show, boolean update) {
         int offsetY;
 
@@ -2564,6 +2622,19 @@ public class ActionBarMenuItem extends FrameLayout {
                         ? (-anchor.getMeasuredHeight() - popH + dp(4) + yOffset)
                         : (-dp(4) + additionalYOffset + yOffset);
                 popupLayout.setShownFromBottom(showAbove);
+                View fallbackToken = resolveSubWindowFallbackToken(anchor);
+                if (fallbackToken != null) {
+                    int screenX = Math.max(AndroidUtilities.dp(8), Math.min(location[0], AndroidUtilities.displayMetrics.widthPixels - popupLayout.getMeasuredWidth() - AndroidUtilities.dp(8)));
+                    int screenY = Math.max(AndroidUtilities.dp(24), Math.min(anchorBottom + offsetY, screenH - popH - AndroidUtilities.dp(24)));
+                    if (show) {
+                        popupLayout.scrollToTop();
+                        popupWindow.showAtLocation(fallbackToken, Gravity.TOP | Gravity.LEFT, screenX, screenY);
+                    }
+                    if (update) {
+                        popupWindow.update(screenX, screenY, -1, -1);
+                    }
+                    return;
+                }
                 if (show) {
                     popupLayout.scrollToTop();
                     popupWindow.showAsDropDown(anchor, 0, offsetY);
@@ -2603,7 +2674,29 @@ public class ActionBarMenuItem extends FrameLayout {
         }
 
         if (anchor != null) {
-            if (subMenuOpenSide == 0) {
+            View fallbackToken = resolveSubWindowFallbackToken(anchor);
+            if (fallbackToken != null) {
+                int[] loc = new int[2];
+                anchor.getLocationOnScreen(loc);
+                int xOff;
+                if (subMenuOpenSide == 0) {
+                    xOff = anchor.getLeft() + anchor.getMeasuredWidth() - popupLayout.getMeasuredWidth() + additionalXOffset;
+                } else if (subMenuOpenSide == 1) {
+                    xOff = -AndroidUtilities.dp(8) + additionalXOffset;
+                } else {
+                    xOff = anchor.getMeasuredWidth() - popupLayout.getMeasuredWidth() + additionalXOffset;
+                }
+                int popW = popupLayout.getMeasuredWidth();
+                int popH = popupLayout.getMeasuredHeight();
+                int screenX = Math.max(AndroidUtilities.dp(8), Math.min(loc[0] + xOff, AndroidUtilities.displayMetrics.widthPixels - popW - AndroidUtilities.dp(8)));
+                int screenY = Math.max(AndroidUtilities.dp(24), Math.min(loc[1] + anchor.getMeasuredHeight() + offsetY, AndroidUtilities.displayMetrics.heightPixels - popH - AndroidUtilities.dp(24)));
+                if (show) {
+                    popupWindow.showAtLocation(fallbackToken, Gravity.TOP | Gravity.LEFT, screenX, screenY);
+                }
+                if (update) {
+                    popupWindow.update(screenX, screenY, -1, -1);
+                }
+            } else if (subMenuOpenSide == 0) {
                 //if (anchor.getParent() != null) {
                 //View parent = (View) anchor.getParent();
                 if (show) {

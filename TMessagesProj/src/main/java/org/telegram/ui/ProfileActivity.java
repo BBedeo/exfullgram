@@ -2524,7 +2524,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             public int getBottomOffset(int tag) {
                 final int offset;
                 if (bottomButtonsContainer == null) {
-                    offset = navigationBarHeight + additionFloatingButtonOffset;
+                    offset = navigationBarHeight + additionFloatingButtonOffset + Math.round(miniPlayerInset);
                 } else {
                     final float stories = sharedMediaLayout.getTabVisibility(SharedMediaLayout.TAB_STORIES, true);
                     final float archivedStories = sharedMediaLayout.getTabVisibility(SharedMediaLayout.TAB_ARCHIVED_STORIES, false);
@@ -6878,7 +6878,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         animatorBottomButtonVisibility.setValue(buttonsTranslationY <= 0, bottomButtonsContainer.isLaidOut());
 
         final float factor = animatorBottomButtonVisibility.getFloatValue();
-        bottomButtonsContainer.setTranslationY(lerp(dp(60), 0, factor));
+        bottomButtonsContainer.setTranslationY(lerp(dp(60), 0, factor) - miniPlayerInset);
         bottomButtonsContainer.setAlpha(factor);
         bottomButtonsContainer.setVisibility(factor > 0 ? View.VISIBLE : View.INVISIBLE);
         final Bulletin bulletin = Bulletin.getVisibleBulletin();
@@ -18533,14 +18533,26 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int additionFloatingButtonOffset;
     private int navigationBarHeight;
     private int miniPlayerPadding;
+    private float miniPlayerInset;
 
     @Override
     public void setMiniPlayerInset(float inset, int padding) {
-        if (miniPlayerPadding == padding) {
+        final boolean insetChanged = Math.abs(miniPlayerInset - inset) >= 0.5f;
+        final boolean paddingChanged = miniPlayerPadding != padding;
+        if (!insetChanged && !paddingChanged) {
             return;
         }
+        miniPlayerInset = inset;
         miniPlayerPadding = padding;
-        applyPagesInsets();
+        if (paddingChanged) {
+            applyPagesInsets();
+        }
+        if (insetChanged) {
+            updateBottomButtonY();
+            if (sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null) {
+                sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset + Math.round(miniPlayerInset));
+            }
+        }
     }
 
     @NonNull
@@ -18563,7 +18575,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             applyPagesInsets();
 
             if (sharedMediaLayout.giftsContainer != null) {
-                sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset);
+                sharedMediaLayout.giftsContainer.setButtonOffset(navigationBarHeight + additionFloatingButtonOffset + Math.round(miniPlayerInset));
             }
         }
 

@@ -550,18 +550,36 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             }
         }
         if (animated != 0) {
+            animate().cancel();
+            if (leftImageView != null) {
+                leftImageView.animate().cancel();
+                leftImageView.setScaleX(1f);
+                leftImageView.setScaleY(1f);
+            }
+            final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
             AnimatorSet animatorSet = new AnimatorSet();
             if (animated == 1) {
-                animatorSet.playTogether(ObjectAnimator.ofFloat(this, "enterOffset", (fromTop ? -1.0f : 1.0f) * (enterOffsetMargin + undoViewHeight)));
-                animatorSet.setDuration(250);
+                if (iosMotion) {
+                    animatorSet.playTogether(
+                            ObjectAnimator.ofFloat(this, "enterOffset", (fromTop ? -1.0f : 1.0f) * (enterOffsetMargin + undoViewHeight)),
+                            ObjectAnimator.ofFloat(this, View.SCALE_X, 0.95f),
+                            ObjectAnimator.ofFloat(this, View.SCALE_Y, 0.95f),
+                            ObjectAnimator.ofFloat(this, View.ALPHA, 0.0f));
+                    animatorSet.setDuration(210);
+                    animatorSet.setInterpolator(CubicBezierInterpolator.EASE_IN);
+                } else {
+                    animatorSet.playTogether(ObjectAnimator.ofFloat(this, "enterOffset", (fromTop ? -1.0f : 1.0f) * (enterOffsetMargin + undoViewHeight)));
+                    animatorSet.setDuration(250);
+                    animatorSet.setInterpolator(new DecelerateInterpolator());
+                }
             } else {
                 animatorSet.playTogether(
                         ObjectAnimator.ofFloat(this, View.SCALE_X, 0.8f),
                         ObjectAnimator.ofFloat(this, View.SCALE_Y, 0.8f),
                         ObjectAnimator.ofFloat(this, View.ALPHA, 0.0f));
                 animatorSet.setDuration(180);
+                animatorSet.setInterpolator(new DecelerateInterpolator());
             }
-            animatorSet.setInterpolator(new DecelerateInterpolator());
             animatorSet.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
@@ -1750,8 +1768,39 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             setEnterOffset((fromTop ? -1.0f : 1.0f) * (enterOffsetMargin + undoViewHeight));
             AnimatorSet animatorSet = new AnimatorSet();
             animatorSet.playTogether(ObjectAnimator.ofFloat(this, "enterOffset", (fromTop ? -1.0f : 1.0f) * (enterOffsetMargin + undoViewHeight), (fromTop ? 1.0f : -1.0f)));
-            animatorSet.setInterpolator(new DecelerateInterpolator());
-            animatorSet.setDuration(180);
+            if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled()) {
+                animatorSet.setInterpolator(new android.view.animation.OvershootInterpolator(1.05f));
+                animatorSet.setDuration(340);
+                animate().cancel();
+                setScaleX(0.94f);
+                setScaleY(0.94f);
+                setAlpha(0f);
+                animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(220)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                        .start();
+                if (leftImageView != null) {
+                    leftImageView.animate().cancel();
+                    leftImageView.setScaleX(0.68f);
+                    leftImageView.setScaleY(0.68f);
+                    leftImageView.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setStartDelay(65)
+                            .setDuration(260)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(2.0f))
+                            .start();
+                }
+            } else {
+                setScaleX(1f);
+                setScaleY(1f);
+                setAlpha(1f);
+                animatorSet.setInterpolator(new DecelerateInterpolator());
+                animatorSet.setDuration(180);
+            }
             animatorSet.start();
         }
     }

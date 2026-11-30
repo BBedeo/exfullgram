@@ -1986,6 +1986,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             currentSheetAnimation.cancel();
             currentSheetAnimation = null;
         }
+        if (Build.VERSION.SDK_INT >= 31 && containerView != null) {
+            containerView.setRenderEffect(null);
+        }
         currentSheetAnimationType = 0;
     }
 
@@ -2030,30 +2033,64 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 }
             });
             currentSheetAnimation = new AnimatorSet();
+            final boolean iosMotion = LiquidGlassTuning.motionEnabled();
             ArrayList<Animator> animators = new ArrayList<>();
-            animators.add(ObjectAnimator.ofFloat(containerView, View.TRANSLATION_X, 0));
-            animators.add(ObjectAnimator.ofFloat(containerView, View.ALPHA, 1f));
+            final Animator txAnim = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_X, 0);
+            final Animator alphaAnim = ObjectAnimator.ofFloat(containerView, View.ALPHA, 1f);
             final ObjectAnimator anim = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, 0);
             anim.addUpdateListener(a -> onContainerViewTranslation());
+            final Animator backAnim = ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, dimBehind ? dimBehindAlpha : 0);
+            if (iosMotion && !transitionFromRight) {
+                txAnim.setInterpolator(openInterpolator);
+                alphaAnim.setInterpolator(openInterpolator);
+                backAnim.setInterpolator(openInterpolator);
+                navigationBarAnimation.setInterpolator(openInterpolator);
+                anim.setInterpolator(new CubicBezierInterpolator(0.22, 1.05, 0.36, 1.0));
+                if (Build.VERSION.SDK_INT >= 31) {
+                    ValueAnimator blurIn = ValueAnimator.ofFloat(0f, 1f);
+                    blurIn.setDuration(190);
+                    blurIn.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+                    blurIn.addUpdateListener(a -> {
+                        if (containerView == null) {
+                            return;
+                        }
+                        float v = (float) a.getAnimatedValue();
+                        float r = dp(6) * (1f - v) * (1f - v);
+                        containerView.setRenderEffect(r > 0.5f
+                                ? android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP)
+                                : null);
+                    });
+                    animators.add(blurIn);
+                }
+            }
+            animators.add(txAnim);
+            animators.add(alphaAnim);
             animators.add(anim);
-            animators.add(ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, dimBehind ? dimBehindAlpha : 0));
+            animators.add(backAnim);
             animators.add(navigationBarAnimation);
             appendOpenAnimator(true, animators);
             currentSheetAnimation.playTogether(animators);
             if (transitionFromRight) {
                 currentSheetAnimation.setDuration(250);
                 currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
+            } else if (iosMotion) {
+                currentSheetAnimation.setDuration(Math.max(openDuration, 380));
             } else {
                 currentSheetAnimation.setDuration(openDuration);
                 currentSheetAnimation.setInterpolator(openInterpolator);
             }
             currentSheetAnimation.setStartDelay(waitingKeyboard ? 0 : 20);
-            currentSheetAnimation.setInterpolator(openInterpolator);
+            if (!iosMotion || transitionFromRight) {
+                currentSheetAnimation.setInterpolator(openInterpolator);
+            }
             int finalAccount = currentAccount;
             notificationsLocker.lock();
             currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
+                    if (Build.VERSION.SDK_INT >= 31 && containerView != null) {
+                        containerView.setRenderEffect(null);
+                    }
                     if (currentSheetAnimation != null && currentSheetAnimation.equals(animation)) {
                         currentSheetAnimation = null;
                         currentSheetAnimationType = 0;
@@ -2079,6 +2116,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
                 @Override
                 public void onAnimationCancel(Animator animation) {
+                    if (Build.VERSION.SDK_INT >= 31 && containerView != null) {
+                        containerView.setRenderEffect(null);
+                    }
                     if (currentSheetAnimation != null && currentSheetAnimation.equals(animation)) {
                         currentSheetAnimation = null;
                         currentSheetAnimationType = 0;

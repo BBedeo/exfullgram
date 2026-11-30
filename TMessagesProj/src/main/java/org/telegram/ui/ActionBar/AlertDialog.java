@@ -403,13 +403,15 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     }
 
     private long shownAt;
+    private android.animation.ValueAnimator enterSpringAnimator;
 
     @Override
     public void show() {
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         dismissed = false;
         super.show();
-        if (glassLensWanted && !startGlassMorph()) {
+        final boolean morphed = glassLensWanted && startGlassMorph();
+        if (glassLensWanted && !morphed) {
             startGlassLens();
         }
         if (progressViewContainer != null && progressViewStyle == ALERT_TYPE_SPINNER) {
@@ -420,6 +422,58 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 .setInterpolator(new OvershootInterpolator(1.3f))
                 .setDuration(190)
                 .start();
+        } else if (!morphed && containerView != null && LiquidGlassTuning.motionEnabled() && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            if (enterSpringAnimator != null) {
+                enterSpringAnimator.cancel();
+            }
+            containerView.setScaleX(0.86f);
+            containerView.setScaleY(0.86f);
+            containerView.setAlpha(0f);
+            enterSpringAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            enterSpringAnimator.setDuration(340);
+            enterSpringAnimator.setInterpolator(new android.view.animation.LinearInterpolator());
+            enterSpringAnimator.addUpdateListener(a -> {
+                if (containerView == null || dismissed) {
+                    return;
+                }
+                float t = (float) a.getAnimatedValue();
+                float s = 1f - (float) (Math.exp(-6.2 * t) * (Math.cos(5.8 * t) + 0.18 * Math.sin(5.8 * t)));
+                float scale = 0.86f + 0.14f * s;
+                containerView.setScaleX(scale);
+                containerView.setScaleY(scale);
+                containerView.setAlpha(Math.min(1f, t * 2.2f));
+                if (Build.VERSION.SDK_INT >= 31) {
+                    float bp = Math.min(1f, t * 1.6f);
+                    float r = dp(8) * (1f - bp) * (1f - bp);
+                    containerView.setRenderEffect(r > 0.5f
+                            ? android.graphics.RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                            : null);
+                }
+            });
+            enterSpringAnimator.addListener(new AnimatorListenerAdapter() {
+                private void cleanup() {
+                    enterSpringAnimator = null;
+                    if (containerView != null) {
+                        containerView.setScaleX(1f);
+                        containerView.setScaleY(1f);
+                        containerView.setAlpha(1f);
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            containerView.setRenderEffect(null);
+                        }
+                    }
+                }
+
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    cleanup();
+                }
+
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    cleanup();
+                }
+            });
+            enterSpringAnimator.start();
         }
         shownAt = System.currentTimeMillis();
     }
@@ -1900,6 +1954,13 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         }
         AndroidUtilities.cancelRunOnUIThread(showRunnable);
+        if (enterSpringAnimator != null) {
+            enterSpringAnimator.cancel();
+            enterSpringAnimator = null;
+        }
+        if (containerView != null && Build.VERSION.SDK_INT >= 31) {
+            containerView.setRenderEffect(null);
+        }
         if (glassMorph != null) {
             glassMorph.cancel();
             glassMorph = null;
@@ -2085,6 +2146,13 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
     public void showDelayed(long delay) {
         AndroidUtilities.cancelRunOnUIThread(showRunnable);
+        if (enterSpringAnimator != null) {
+            enterSpringAnimator.cancel();
+            enterSpringAnimator = null;
+        }
+        if (containerView != null && Build.VERSION.SDK_INT >= 31) {
+            containerView.setRenderEffect(null);
+        }
         AndroidUtilities.runOnUIThread(showRunnable, delay);
     }
 
