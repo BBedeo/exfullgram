@@ -144,11 +144,16 @@ public class TypingBubbleView extends LinearLayout {
         }
 
         if (useGlass) {
+            setPadding(dp(15), dp(11), dp(16), dp(11));
             final BlurredBackgroundDrawable bg = glassFactory.create(this, glassColorProvider);
+            bg.setPadding(dp(4));
+            bg.setHeaderGlassLens(true);
             bg.setRadius(dp(16), dp(16), dp(16), dp(6));
+            bg.updateColors();
             setBackground(bg);
             setElevation(0f);
         } else if (useM3) {
+            setPadding(dp(11), dp(7), dp(12), dp(7));
             final GradientDrawable bg = new GradientDrawable();
             bg.setColor(M3SurfaceHelper.getCardColor(resourcesProvider));
             bg.setCornerRadii(new float[]{
@@ -161,6 +166,7 @@ public class TypingBubbleView extends LinearLayout {
             setBackground(bg);
             setElevation(dp(1));
         } else {
+            setPadding(dp(11), dp(7), dp(12), dp(7));
             final GradientDrawable bg = new GradientDrawable();
             bg.setColor(bubbleColor);
             bg.setCornerRadii(new float[]{

@@ -192,6 +192,13 @@ public class ActionBarPopupWindow extends PopupWindow {
         @Nullable
         private View intraLastHapticView;
         private final int[] intraLocation = new int[2];
+        private final Paint scrollDownHintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path scrollDownHintPath = new Path();
+        private float scrollDownHintAlpha;
+        private long scrollDownHintLastTime;
+        @Nullable
+        private ScrollView observedSubScrollView;
+        private final ViewTreeObserver.OnScrollChangedListener subScrollListener = this::invalidate;
 
         public Rect getPadding() {
             return bgPaddings;
@@ -214,6 +221,10 @@ public class ActionBarPopupWindow extends PopupWindow {
             this.resourcesProvider = resourcesProvider;
             dragHoverStrokePaint.setStyle(Paint.Style.STROKE);
             dragHoverStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(1f));
+            scrollDownHintPaint.setStyle(Paint.Style.STROKE);
+            scrollDownHintPaint.setStrokeCap(Paint.Cap.ROUND);
+            scrollDownHintPaint.setStrokeJoin(Paint.Join.ROUND);
+            scrollDownHintPaint.setStrokeWidth(AndroidUtilities.dpf2(1.8f));
 
             if (resId != 0) {
                 backgroundDrawable = getResources().getDrawable(resId).mutate();
@@ -744,6 +755,68 @@ public class ActionBarPopupWindow extends PopupWindow {
             if (cutting) {
                 canvas.restore();
             }
+            drawScrollDownHint(canvas);
+        }
+
+        private void drawScrollDownHint(Canvas canvas) {
+            if (bottomCard != null || itemsAlpha <= 0.05f || backScaleX <= 0.1f || backScaleY <= 0.1f
+                    || getMeasuredWidth() <= 0 || getMeasuredHeight() <= 0) {
+                scrollDownHintAlpha = 0f;
+                scrollDownHintLastTime = 0L;
+                return;
+            }
+            final ScrollView activeScroll = findFirstScrollView(getVisiblePageRoot());
+            final ScrollView sv = activeScroll != null ? activeScroll : scrollView;
+            if (sv != scrollView && sv != observedSubScrollView) {
+                if (observedSubScrollView != null && observedSubScrollView.getViewTreeObserver().isAlive()) {
+                    observedSubScrollView.getViewTreeObserver().removeOnScrollChangedListener(subScrollListener);
+                }
+                observedSubScrollView = sv;
+                if (sv != null && sv.getViewTreeObserver().isAlive()) {
+                    sv.getViewTreeObserver().addOnScrollChangedListener(subScrollListener);
+                }
+            }
+            final boolean canScrollDown = sv != null && sv.canScrollVertically(1);
+            final float target = canScrollDown ? 1f : 0f;
+            final long now = android.os.SystemClock.uptimeMillis();
+            final float dt = scrollDownHintLastTime == 0L ? 0.016f : Math.min(0.05f, (now - scrollDownHintLastTime) / 1000f);
+            scrollDownHintLastTime = now;
+            final float step = dt / 0.16f;
+            if (scrollDownHintAlpha < target) {
+                scrollDownHintAlpha = Math.min(target, scrollDownHintAlpha + step);
+            } else if (scrollDownHintAlpha > target) {
+                scrollDownHintAlpha = Math.max(target, scrollDownHintAlpha - step);
+            }
+            if (Math.abs(target - scrollDownHintAlpha) > 0.004f) {
+                postInvalidateOnAnimation();
+            } else {
+                scrollDownHintLastTime = 0L;
+            }
+            if (scrollDownHintAlpha <= 0.004f) {
+                return;
+            }
+            final boolean rtl = org.telegram.messenger.LocaleController.isRTL;
+            final float visibleW = getMeasuredWidth() * backScaleX;
+            final float visibleBottom = shownFromBottom ? getMeasuredHeight() : getMeasuredHeight() * backScaleY - subtractBackgroundHeight;
+            final float cx = rtl ? (getPaddingLeft() + dp(15)) : (visibleW - getPaddingRight() - dp(15));
+            final float cy = visibleBottom - getPaddingBottom() - dp(10);
+            final float hw = AndroidUtilities.dpf2(4.2f);
+            final float hh = AndroidUtilities.dpf2(2.3f);
+            scrollDownHintPath.rewind();
+            scrollDownHintPath.moveTo(cx - hw, cy - hh);
+            scrollDownHintPath.lineTo(cx, cy + hh);
+            scrollDownHintPath.lineTo(cx + hw, cy - hh);
+
+            int color = Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, resourcesProvider);
+            if (Color.alpha(color) == 0) {
+                color = Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider);
+            }
+            final int alpha = Math.round(scrollDownHintAlpha * itemsAlpha * 165);
+            if (alpha <= 0) {
+                return;
+            }
+            scrollDownHintPaint.setColor(ColorUtils.setAlphaComponent(color, alpha));
+            canvas.drawPath(scrollDownHintPath, scrollDownHintPaint);
         }
 
         /**
@@ -1391,6 +1464,10 @@ public class ActionBarPopupWindow extends PopupWindow {
         @Override
         protected void onDetachedFromWindow() {
             resetDragHover();
+            if (observedSubScrollView != null && observedSubScrollView.getViewTreeObserver().isAlive()) {
+                observedSubScrollView.getViewTreeObserver().removeOnScrollChangedListener(subScrollListener);
+            }
+            observedSubScrollView = null;
             super.onDetachedFromWindow();
         }
     }
