@@ -1923,6 +1923,14 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         new PlayerQueueSheet(getContext(), colors, resourcesProvider).show();
     }
 
+    private void openDetails() {
+        MessageObject mo = current;
+        if (mo == null) {
+            return;
+        }
+        new PlayerDetailsSheet(getContext(), mo, colors, colors.provider(resourcesProvider)).show();
+    }
+
     private void openClassic() {
         dismissImmediately();
         if (activity != null) {
@@ -1987,6 +1995,10 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             o.dismiss();
             dismissImmediately();
             PlayerActions.showInChat(activity, mo);
+        });
+        o.add(R.drawable.msg_info, getString(R.string.MessageDetails), () -> {
+            o.dismiss();
+            openDetails();
         });
         if (!PlayerStyle.showActions()) {
             o.addGap();

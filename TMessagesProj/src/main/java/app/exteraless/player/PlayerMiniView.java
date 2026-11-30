@@ -128,19 +128,31 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
 
     private org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable glassBg;
 
+    private float resolveCardRadius(int shape, int height) {
+        if (shape == PlayerStyle.MINI_SHAPE_PILL
+                || (shape == PlayerStyle.MINI_SHAPE_ROUNDED && (glassBg != null || Md3Player.isIosMiniPlayer()))) {
+            return dp(height) / 2f;
+        }
+        return dp(shape == PlayerStyle.MINI_SHAPE_SQUARE ? 10 : 20);
+    }
+
     /**
      * iOS-режим: сплошная карточка Material заменяется стеклянной капсулой
      * (то же стекло, что у нижней панели). Радиус берётся из выбранной формы мини-плеера.
      */
     public void setGlassBackground(org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable drawable) {
         glassBg = drawable;
+        cardRadius = resolveCardRadius(PlayerStyle.miniShape(), heightDp);
+        cardBg.setCornerRadius(cardRadius);
         if (drawable == null) {
             card.setBackground(cardBg);
-            return;
+        } else {
+            drawable.setRadius(cardRadius);
+            drawable.setHeaderGlassLens(true);
+            card.setBackground(drawable);
         }
-        drawable.setRadius(cardRadius);
-        drawable.setHeaderGlassLens(true);
-        card.setBackground(drawable);
+        card.invalidateOutline();
+        card.invalidate();
     }
 
     public android.view.View getCardView() {
@@ -280,7 +292,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
             card.setLayoutParams(cardParams);
         }
         card.setPadding(dp((height - coverSize) / 2f), 0, dp(6), 0);
-        cardRadius = shape == PlayerStyle.MINI_SHAPE_PILL ? dp(height) / 2f : dp(shape == PlayerStyle.MINI_SHAPE_SQUARE ? 10 : 20);
+        cardRadius = resolveCardRadius(shape, height);
         cardBg.setCornerRadius(cardRadius);
         if (glassBg != null) {
             glassBg.setRadius(cardRadius);
@@ -298,7 +310,8 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         coverRadius = coverMode == PlayerStyle.MINI_COVER_ROUND ? dp(coverSize) / 2 : dp(compact ? 10 : 12);
         cover.setRadius(coverRadius);
         LinearLayout.LayoutParams textParams = (LinearLayout.LayoutParams) texts.getLayoutParams();
-        int textStart = coverVisible ? dp(12) : dp(shape == PlayerStyle.MINI_SHAPE_PILL ? 10 : 6);
+        boolean isPill = cardRadius >= dp(height) / 2f - 1f;
+        int textStart = coverVisible ? dp(12) : dp(isPill ? 10 : 6);
         if (textParams.leftMargin != textStart) {
             textParams.leftMargin = textStart;
             texts.setLayoutParams(textParams);

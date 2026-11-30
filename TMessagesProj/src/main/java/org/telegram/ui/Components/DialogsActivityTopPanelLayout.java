@@ -136,28 +136,33 @@ public class DialogsActivityTopPanelLayout extends AnimatedLinearLayout implemen
 
         canvas.save();
         canvas.clipPath(clipPath);
-        for (int a = 0, N = getEntriesCount(); a < N; a++) {
-            final ListAnimator.Entry<AnimatedLinearLayout.Holder> entry = getEntry(a);
-            final float top = getPaddingTop() + entry.getRectF().top;
-            final View view = entry.item.view;
+        final boolean drawDividers = !app.exteraless.appearance.AppearanceConfig.universalLiquidGlass()
+                && !app.exteraless.appearance.AppearanceConfig.newChatHeaderStyle()
+                && app.exteraless.appearance.AppearanceConfig.dividerStyle.Int() != 0;
+        if (drawDividers) {
+            for (int a = 0, N = getEntriesCount(); a < N; a++) {
+                final ListAnimator.Entry<AnimatedLinearLayout.Holder> entry = getEntry(a);
+                final float top = getPaddingTop() + entry.getRectF().top;
+                final View view = entry.item.view;
 
-            final float position = entry.getPosition();
-            final float alpha = entry.getVisibility() * Math.min(1, position);
+                final float position = entry.getPosition();
+                final float alpha = entry.getVisibility() * Math.min(1, position);
 
-            if (alpha <= 0) {
-                continue;
+                if (alpha <= 0) {
+                    continue;
+                }
+
+                if (callDrawnView == view) {
+                    continue;
+                }
+
+                final int wasAlpha = Theme.dividerPaint.getAlpha();
+                Theme.dividerPaint.setAlpha((int) (wasAlpha * alpha));
+                final float offsetL = getPaddingLeft() + dp(16) * (1f - alpha);
+                final float offsetR = getPaddingRight() + dp(16) * (1f - alpha);
+                canvas.drawLine(offsetL, top, getWidth() - offsetR, top, Theme.dividerPaint);
+                Theme.dividerPaint.setAlpha(wasAlpha);
             }
-
-            if (callDrawnView == view) {
-                continue;
-            }
-
-            final int wasAlpha = Theme.dividerPaint.getAlpha();
-            Theme.dividerPaint.setAlpha((int) (wasAlpha * alpha));
-            final float offsetL = getPaddingLeft() + dp(16) * (1f - alpha);
-            final float offsetR = getPaddingRight() + dp(16) * (1f - alpha);
-            canvas.drawLine(offsetL, top, getWidth() - offsetR, top, Theme.dividerPaint);
-            Theme.dividerPaint.setAlpha(wasAlpha);
         }
 
         exceptCall = callDrawnView != null;

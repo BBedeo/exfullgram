@@ -427,8 +427,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
      * layout keeps its size and shows the page by its back scales, at the side the pages stick to.
      */
     private void computeContentRect(RectF rect) {
-        final float w = content.getMeasuredWidth() * content.getBackScaleX();
-        final float h = content.getMeasuredHeight() * content.getBackScaleY();
+        final int mw = content.getMeasuredWidth();
+        final int mh = content.getMeasuredHeight();
+        final float w = mw > 0 ? Math.max(dp(48), mw * content.getBackScaleX()) : 0f;
+        final float h = mh > 0 ? Math.max(dp(48), mh * content.getBackScaleY()) : 0f;
         final PopupSwipeBackLayout swipeBack = content.getSwipeBack();
         // a popup whose pages open from the right moves itself by the hidden part, the page stays at its right
         if (swipeBack != null && (swipeBack.stickToRight || content.swipeBackGravityRight)) {
@@ -562,7 +564,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 final int b = (int) startRect.bottom;
                 content.layout(l, b - h, l + w, b);
             } else {
-                final int r = (int) startRect.right, t = getContentTop();
+                final int r = Math.min(getWidth() - dp(8), (int) startRect.right), t = getContentTop();
                 final int l = Math.max(dp(8), r - w);
                 content.layout(l, t, l + w, t + h);
             }

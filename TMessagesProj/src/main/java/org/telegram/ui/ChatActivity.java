@@ -9913,6 +9913,7 @@ public class ChatActivity extends BaseFragment implements
             .setColorProvider(BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate))
             .setRadius(dp(18))
             .setPadding(dp(7)));
+        topPanelLayout.setHideDividers(themeDelegate != null && themeDelegate.getCurrentTheme() != null && !themeDelegate.getCurrentTheme().showAsDefaultStub);
 
         if (chatMode == MODE_SEARCH && !isFeedSearch()) {
             animatorSearchResultAsListVisibility.setValue(true, false);
@@ -53492,6 +53493,7 @@ public class ChatActivity extends BaseFragment implements
             contentView.invalidateBackground();
         }
         if (topPanelLayout != null) {
+            topPanelLayout.setHideDividers(themeDelegate != null && themeDelegate.getCurrentTheme() != null && !themeDelegate.getCurrentTheme().showAsDefaultStub);
             topPanelLayout.updateColors();
         }
         if (suggestEmojiPanel != null) {

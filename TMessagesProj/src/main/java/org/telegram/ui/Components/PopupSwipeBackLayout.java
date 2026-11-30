@@ -214,10 +214,22 @@ public class PopupSwipeBackLayout extends FrameLayout {
         float tW = 0;
         float tH = 0;
         if (foregroundView != null) {
+            if ((foregroundView.getMeasuredWidth() <= 0 || foregroundView.getMeasuredHeight() <= 0) && getMeasuredWidth() > 0) {
+                foregroundView.measure(
+                        MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(Math.max(getMeasuredHeight(), AndroidUtilities.displaySize.y), MeasureSpec.AT_MOST)
+                );
+            }
             tW = foregroundView.getMeasuredWidth();
             tH = overrideForegroundHeight != 0 ? overrideForegroundHeight : foregroundView.getMeasuredHeight();
+            if (tW <= 0) {
+                tW = fW;
+            }
+            if (tH <= 0) {
+                tH = fH;
+            }
         }
-        if (backgroundView.getMeasuredWidth() == 0 || backgroundView.getMeasuredHeight() == 0) {
+        if (fW == 0 || fH == 0) {
             return;
         }
 
@@ -227,9 +239,11 @@ public class PopupSwipeBackLayout extends FrameLayout {
         w += p.getPaddingLeft() + p.getPaddingRight();
         h += p.getPaddingTop() + p.getPaddingBottom();
         p.updateAnimation = false;
-        p.setBackScaleX(w / p.getMeasuredWidth());
-        if (applyBackScaleY) {
-            p.setBackScaleY(Math.min(1, h / p.getMeasuredHeight()));
+        if (p.getMeasuredWidth() > 0) {
+            p.setBackScaleX(Math.max(0.2f, Math.min(1f, w / p.getMeasuredWidth())));
+        }
+        if (applyBackScaleY && p.getMeasuredHeight() > 0) {
+            p.setBackScaleY(Math.max(0.1f, Math.min(1f, h / p.getMeasuredHeight())));
         }
         p.updateAnimation = true;
 
@@ -377,6 +391,19 @@ public class PopupSwipeBackLayout extends FrameLayout {
     public void openForeground(int viewIndex) {
         if (isAnimationInProgress) {
             return;
+        }
+        if (viewIndex >= 0 && viewIndex < getChildCount()) {
+            View fg = getChildAt(viewIndex);
+            if (fg.getVisibility() == GONE) {
+                fg.setVisibility(INVISIBLE);
+            }
+            if ((fg.getMeasuredWidth() == 0 || fg.getMeasuredHeight() == 0) && getMeasuredWidth() > 0) {
+                fg.measure(
+                        MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(Math.max(getMeasuredHeight(), AndroidUtilities.displaySize.y), MeasureSpec.AT_MOST)
+                );
+                requestLayout();
+            }
         }
         currentForegroundIndex = viewIndex;
         overrideForegroundHeight = overrideHeightIndex.get(viewIndex);
