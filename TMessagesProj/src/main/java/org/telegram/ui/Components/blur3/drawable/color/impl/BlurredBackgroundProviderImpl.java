@@ -108,12 +108,12 @@ public class BlurredBackgroundProviderImpl {
                 if (isHeaderLiquidShaderActive(r)) {
                     // Crystal-clear floating lens tint: keep the core highly transparent so
                     // scrolling avatars visibly refract through the capsule while preserving contrast.
-                    final float baseAlpha = isDark ? 0.09f : 0.20f;
+                    final float baseAlpha = isDark ? 0.14f : 0.22f;
                     final float alpha = LiquidGlassTuning.tintAlphaHeader(isDark, baseAlpha);
                     final int crystalTarget = isDark
                         ? ColorUtils.blendARGB(colorTarget, 0xFFE6ECF2, 0.14f)
                         : ColorUtils.blendARGB(colorTarget, 0xFFFFFFFF, 0.86f);
-                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 12 : 20, isDark ? 72 : 112);
+                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 18 : 22, isDark ? 84 : 118);
                     return ColorUtils.setAlphaComponent(crystalTarget, a);
                 }
                 final float fallbackAlpha = LiquidGlassTuning.tintAlpha(isDark, isDark ? 0.56f : 0.68f);
@@ -150,12 +150,12 @@ public class BlurredBackgroundProviderImpl {
                     return m3Surface(r, isDark, 2);
                 }
                 if (isHeaderLiquidShaderActive(r)) {
-                    final float baseAlpha = isDark ? 0.09f : 0.20f;
+                    final float baseAlpha = isDark ? 0.14f : 0.22f;
                     final float alpha = LiquidGlassTuning.tintAlphaHeader(isDark, baseAlpha);
                     final int crystalTarget = isDark
                         ? ColorUtils.blendARGB(colorTarget, 0xFFE6ECF2, 0.14f)
                         : ColorUtils.blendARGB(colorTarget, 0xFFFFFFFF, 0.86f);
-                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 12 : 20, isDark ? 72 : 112);
+                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 18 : 22, isDark ? 84 : 118);
                     return ColorUtils.setAlphaComponent(crystalTarget, a);
                 }
                 final float fallbackAlpha = LiquidGlassTuning.tintAlpha(isDark, isDark ? 0.56f : 0.68f);
@@ -403,12 +403,12 @@ public class BlurredBackgroundProviderImpl {
                         return m3Surface(r, isDark, 1);
                     }
                     if (isHeaderLiquidShaderActive(r)) {
-                        final float alpha = LiquidGlassTuning.tintAlphaHeader(isDark, isDark ? 0.12f : 0.22f);
+                        final float alpha = LiquidGlassTuning.tintAlpha(isDark, isDark ? 0.28f : 0.34f);
                         final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                         final int crystal = isDark
-                            ? ColorUtils.blendARGB(colorBg, 0xFFE6ECF2, 0.12f)
+                            ? ColorUtils.blendARGB(colorBg, 0xFF161B22, 0.60f)
                             : ColorUtils.blendARGB(colorBg, 0xFFFFFFFF, 0.84f);
-                        return ColorUtils.setAlphaComponent(crystal, MathUtils.clamp(Math.round(255f * alpha), 14, 112));
+                        return ColorUtils.setAlphaComponent(crystal, MathUtils.clamp(Math.round(255f * alpha), isDark ? 32 : 42, isDark ? 118 : 140));
                     }
 
                     final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
@@ -444,12 +444,12 @@ public class BlurredBackgroundProviderImpl {
                     return solveSrcColor(colorBg, colorTarget, fallbackAlpha);
                 }
                 if (isHeaderLiquidShaderActive(r)) {
-                    final float baseAlpha = isDark ? 0.09f : 0.20f;
+                    final float baseAlpha = isDark ? 0.14f : 0.22f;
                     final float alpha = LiquidGlassTuning.tintAlphaHeader(isDark, baseAlpha);
                     final int crystalTarget = isDark
                         ? ColorUtils.blendARGB(colorTarget, 0xFFE6ECF2, 0.14f)
                         : ColorUtils.blendARGB(colorTarget, 0xFFFFFFFF, 0.86f);
-                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 12 : 20, isDark ? 72 : 112);
+                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 18 : 22, isDark ? 84 : 118);
                     return ColorUtils.setAlphaComponent(crystalTarget, a);
                 }
                 final float frostedAlpha = LiquidGlassTuning.tintAlpha(isDark, isDark ? 0.56f : 0.68f);

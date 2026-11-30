@@ -50,10 +50,10 @@ for path, needles in (
     errors.extend(f"{path.name}: missing {needle}" for needle in needles if needle not in text)
 
 CASES = (
-    ("bevel(165, 3, 11)", 33), ("bevel(30, 3, 11)", 13.5), ("bevel(600, 3, 11)", 72),
-    ("bevel(150, 3, 22)", 60), ("bevel(1, 3, 11)", 1),
-    ("bend(1)", 4), ("bend(2.2f)", 6), ("bend(0)", 0),
-    ("pillBend(1)", 0.48), ("pillBend(2.2f)", 0.72), ("pillBend(0)", 0),
+    ("bevel(165, 3, 11)", 29.7), ("bevel(30, 3, 11)", 13.5), ("bevel(600, 3, 11)", 45),
+    ("bevel(150, 3, 22)", 45), ("bevel(1, 3, 11)", 1),
+    ("bend(1)", 1.75), ("bend(2.2f)", 3.5), ("bend(0)", 0),
+    ("pillBend(1)", 0.49), ("pillBend(2.2f)", 0.98), ("pillBend(0)", 0),
     ("role(true, true)", 2), ("role(false, true)", 1), ("role(false, false)", 0),
 )
 probe = "package org.telegram.ui.Components.blur3;\npublic class OpticsProbe {\n" \

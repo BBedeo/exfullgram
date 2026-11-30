@@ -107,9 +107,16 @@ half4 main(in float2 fragCoord) {
   float lift = clamp(glass_press, 0.0, 1.0);
   float move = clamp(glass_motion, -1.0, 1.0);
 
-  // only the band at the edge bends, hardest at the very edge: there the far side shows, mirrored
+  // only the band at the edge bends, shifted inward by B1 optical inset to avoid edge streak bands
+  float dpUnit = max(optics.x, 0.001);
+  float dDp = depth / dpUnit;
   float band = max(thickness * (1.0 + 0.15 * lift), 0.001);
-  float bend = circleMap(clamp(1.0 - depth / band, 0.0, 1.0));
+  float insetPx = shape.y > 0.5
+      ? min(1.2 * dpUnit, band * 0.25)
+      : min(2.0 * dpUnit, band * 0.35);
+  float dEff = max(depth - insetPx, 0.0);
+  float insetFade = smoothstep(0.15 * dpUnit, insetPx + 0.65 * dpUnit, depth);
+  float bend = circleMap(clamp(1.0 - dEff / band, 0.0, 1.0)) * (0.35 + 0.65 * insetFade);
   float shift = min(bend * band * refract_intensity * (1.0 + 0.30 * lift), 2.0 * minHalf);
   // a wider radius for the direction only, so it turns smoothly in the corners; a hint keeps its own, because
   // the arrow's stripe stays clear of the real corners only
@@ -123,37 +130,59 @@ half4 main(in float2 fragCoord) {
     uv.y += sin(rel.y * 2.6 - move * 2.2) * smoothstep(-0.05, 0.90, rel.x)
         * bend * tideDp * (0.35 + 0.85 * lift) * 0.28 * min(refract_intensity, 1.0);
   }
-  // on a small shape the edge samples past the far side: stay within the shape and its arrow
-  float2 tip = arrow_axis.zw * arrow.x;
-  uv = clamp(uv, center - size + 0.5 + min(tip, float2(0.0)), center + size - 0.5 + max(tip, float2(0.0)));
+  // mirror-fold bounds on standard shapes (eliminates hard-clamp edge stripes); hints keep arrow-safe clamp
+  if (arrow.w > 0.0) {
+    float2 tip = arrow_axis.zw * arrow.x;
+    uv = clamp(uv, center - size + 0.5 + min(tip, float2(0.0)), center + size - 0.5 + max(tip, float2(0.0)));
+  } else {
+    float2 bMin = min(center - size + 0.5, center);
+    float2 bMax = max(center + size - 0.5, center);
+    uv = bMin + abs(uv - bMin);
+    uv = bMax - abs(bMax - uv);
+    uv = clamp(uv, bMin, bMax);
+  }
   half4 backdrop = img.eval(uv);
 
   float luma = dot(float3(backdrop.rgb), float3(0.2126, 0.7152, 0.0722));
   backdrop.rgb = clamp(mix(half3(luma), backdrop.rgb, half(optics.y)), half3(0.0), half3(1.0));
-  half4 surface = srcOver(half4(foreground_color_premultiplied * (1.0 - 0.5 * lift)), backdrop);
-  if (glass_adaptive > 0.5) {
-    // under a dark tint a very bright backdrop is veiled, so white labels stay readable
-    float tintAlpha = clamp(foreground_color_premultiplied.a, 0.001, 1.0);
-    float tintLuma = dot(foreground_color_premultiplied.rgb / tintAlpha, float3(0.2126, 0.7152, 0.0722));
-    float darkTint = 1.0 - smoothstep(0.38, 0.65, tintLuma);
-    float veil = smoothstep(0.56, 0.96, luma) * darkTint * 0.16 * (1.0 - lift * 0.35);
-    surface.rgb *= half(1.0 - veil);
-  }
 
-  // a hairline rim on two opposite sides: top left and bottom right at the default angle
+  float tintAlpha = clamp(foreground_color_premultiplied.a, 0.001, 1.0);
+  float3 tintRgb = foreground_color_premultiplied.rgb / tintAlpha;
+  float tintLuma = dot(tintRgb, float3(0.2126, 0.7152, 0.0722));
+  float darkTint = 1.0 - smoothstep(0.38, 0.65, tintLuma);
+  float innerInsetPx = min(3.0 * dpUnit, minHalf * 0.45);
+  float rimClear = mix(0.45, 1.0, smoothstep(0.4 * dpUnit, max(innerInsetPx, 0.5 * dpUnit), depth));
+  half4 surface = srcOver(half4(foreground_color_premultiplied * ((1.0 - 0.5 * lift) * rimClear)), backdrop);
+  float surfA = float(surface.a);
+
+  if (glass_adaptive > 0.5) {
+    // smoked B1 contrast veil over bright areas + subtle OLED black floor (strictly gated by surface.a)
+    float veil = smoothstep(0.45, 0.96, luma) * darkTint * 0.22 * rimClear * (1.0 - lift * 0.35);
+    surface.rgb *= half(1.0 - veil);
+    float oledFloor = (1.0 - smoothstep(0.0, 0.08, luma)) * darkTint * 0.015 * tintAlpha * rimClear * surfA;
+    surface.rgb = min(half3(surface.a), surface.rgb + half3(tintRgb * oledFloor));
+  }
+  float lightContact = (1.0 - darkTint) * gaussian((dDp - 0.9) / 0.7) * 0.045;
+  surface.rgb *= half(1.0 - lightContact);
+
+  // diagonal Fresnel catchlights + delicate continuous OLED hairline + soft innerInset lip & overhead lens volume
   float angle = -2.356 + (glass_light_angle - 5.4978) + 0.42 * move;
   float facing = abs(dot(edge, float2(cos(angle), sin(angle))));
-  float glint = gaussian((depth / optics.x - 0.5) / 0.45) * pow(facing, 4.0) * 0.55;
+  float diagGlint = gaussian((dDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
+  float baseHairline = gaussian((dDp - 0.65) / 0.65) * 0.15;
+  float lipGlow = gaussian((dDp - 1.55) / 0.85) * 0.07 * darkTint;
+  float skySheen = smoothstep(0.6, -0.8, p.y / max(size.y, 1.0)) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
+  float glint = diagGlint + baseHairline + lipGlow + skySheen;
   if (shape.y > 0.5) {
-    float dDp = depth / tideDp;
+    float pillDp = depth / tideDp;
     float arcs = smoothstep(-0.05, 0.85, edge.x) * smoothstep(-0.75, 0.92, edge.y + move * 0.42)
         + smoothstep(-0.05, 0.85, -edge.x) * smoothstep(-0.75, 0.92, edge.y - move * 0.42) * (0.55 + 0.45 * lift);
-    float rim = gaussian((dDp - 0.70) / 0.58) * 0.90 + gaussian((dDp - 1.75) / 0.90) * 0.10;
-    float tide = gaussian((dDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
+    float rim = gaussian((pillDp - 0.70) / 0.58) * 0.90 + gaussian((pillDp - 1.75) / 0.90) * 0.10;
+    float tide = gaussian((pillDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
     glint += arcs * (rim * (0.32 + 0.30 * lift) * (0.22 + 0.28 * lift) + tide * (0.12 + 0.20 * lift));
   }
   // by the pixel's alpha, so the empty pixels of a slider's lens stay empty
-  surface.rgb = min(half3(1.0), surface.rgb + half3(glint * glass_highlight * float(surface.a)));
+  surface.rgb = min(half3(surface.a), surface.rgb + half3(glint * glass_highlight * surfA));
 
   if (shape.x > 0.5) {
     surface *= half(smoothstep(0.6, -0.85, sdRaw));

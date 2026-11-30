@@ -162,11 +162,11 @@ public final class LiquidGlassTuning {
         if (!isActive()) return original;
         final float base;
         switch (AppearanceConfig.liquidGlassMaterial()) {
-            case 0: base = dark ? .14f : .18f; break;
-            case 2: base = dark ? .28f : .34f; break;
-            default: base = dark ? .20f : .26f; break;
+            case 0: base = dark ? .18f : .24f; break;
+            case 2: base = dark ? .34f : .40f; break;
+            default: base = dark ? .26f : .32f; break;
         }
-        return tuneTransparency(base, dark ? .08f : .12f);
+        return tuneTransparency(base, dark ? .10f : .14f);
     }
 
     /** Crystal-clear floating header pill tint scaled by material and Transparency slider. */
@@ -174,11 +174,11 @@ public final class LiquidGlassTuning {
         if (!isActive()) return original;
         final float base;
         switch (AppearanceConfig.liquidGlassMaterial()) {
-            case 0: base = dark ? .06f : .14f; break;
-            case 2: base = dark ? .14f : .26f; break;
-            default: base = dark ? .09f : .20f; break;
+            case 0: base = dark ? .10f : .16f; break;
+            case 2: base = dark ? .20f : .28f; break;
+            default: base = dark ? .14f : .22f; break;
         }
-        return tuneTransparency(base, dark ? .05f : .10f);
+        return tuneTransparency(base, dark ? .06f : .12f);
     }
 
     /** Crystal-transparent floating menu tint matching the bottom navigation pill. */
@@ -186,11 +186,11 @@ public final class LiquidGlassTuning {
         if (!isActive()) return original;
         final float base;
         switch (AppearanceConfig.liquidGlassMaterial()) {
-            case 0: base = dark ? .16f : .22f; break;
-            case 2: base = dark ? .30f : .38f; break;
-            default: base = dark ? .22f : .30f; break;
+            case 0: base = dark ? .22f : .28f; break;
+            case 2: base = dark ? .36f : .42f; break;
+            default: base = dark ? .28f : .34f; break;
         }
-        return tuneTransparency(base, dark ? .12f : .18f);
+        return tuneTransparency(base, dark ? .14f : .20f);
     }
 
     /** Translucent overlays and hints that keep text crisp over arbitrary imagery. */
