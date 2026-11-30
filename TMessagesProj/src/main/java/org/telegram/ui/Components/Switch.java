@@ -314,13 +314,32 @@ public class Switch extends View implements Theme.Colorable {
         thumbCheckedColorKey = thumbChecked;
     }
 
+    @Override
+    public void setPressed(boolean pressed) {
+        super.setPressed(pressed);
+        if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled()) {
+            animate().cancel();
+            animate()
+                    .scaleX(pressed ? 0.93f : 1f)
+                    .scaleY(pressed ? 0.93f : 1f)
+                    .setDuration(110)
+                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                    .start();
+        } else if (getScaleX() != 1f || getScaleY() != 1f) {
+            animate().cancel();
+            setScaleX(1f);
+            setScaleY(1f);
+        }
+    }
+
     private void animateToCheckedState(boolean newCheckedState) {
         cancelCheckAnimator();
-        if (isIosSwitchStyle()) {
+        final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
+        if (isIosSwitchStyle() || iosMotion) {
             checkSpringAnimator = new SpringAnimation(this, PROGRESS_PROPERTY)
                     .setSpring(new SpringForce(newCheckedState ? 1f : 0f)
-                            .setDampingRatio(0.74f)
-                            .setStiffness(640f))
+                            .setDampingRatio(iosMotion ? 0.68f : 0.74f)
+                            .setStiffness(iosMotion ? 580f : 640f))
                     .setMinimumVisibleChange(0.001f)
                     .setStartValue(progress);
             checkSpringAnimator.start();

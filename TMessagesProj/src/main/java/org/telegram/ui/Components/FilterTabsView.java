@@ -933,6 +933,7 @@ public class FilterTabsView extends FrameLayout {
 
     private int scrollingToChild = -1;
     private final GradientDrawable selectorDrawable;
+    private Paint liquidRimPaint;
 
     private int tabLineColorKey = Theme.key_actionBarTabLine;
     private int activeTextColorKey = Theme.key_actionBarTabActiveText;
@@ -1654,10 +1655,33 @@ public class FilterTabsView extends FrameLayout {
             final int y = height / 2 - dp(14);
             float internalPadding = FolderIconHelper.getTabInternalPadding();
             float rad = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
+            final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
+            final float glide = (iosMotion && (animatingIndicator || manualScrollingToPosition != -1))
+                    ? (float) Math.sin(Math.PI * org.telegram.messenger.Utilities.clamp01(animatingIndicatorProgress))
+                    : 0f;
+            final float stretchX = dp(7) * glide;
+            final float squashY = dp(2.2f) * glide;
+            final int left = (int) (indicatorX - dp(internalPadding) - add - stretchX);
+            final int top = (int) (y + squashY);
+            final int right = (int) (indicatorX + indicatorWidth + dp(internalPadding) + add + stretchX);
+            final int bottom = (int) (y + dp(28) - squashY);
             selectorDrawable.setCornerRadius(rad);
-            selectorDrawable.setBounds((int) (indicatorX - dp(internalPadding) - add), y, (int) (indicatorX + indicatorWidth + dp(internalPadding) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
+            selectorDrawable.setBounds(left, top, right, bottom);
+            selectorDrawable.setAlpha(31 + (int) (18 * glide));
             selectorDrawable.draw(canvas);
+            if (iosMotion) {
+                if (liquidRimPaint == null) {
+                    liquidRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    liquidRimPaint.setStyle(Paint.Style.STROKE);
+                    liquidRimPaint.setStrokeWidth(dpf2(1f));
+                }
+                final boolean dark = Theme.isCurrentThemeDark();
+                final int baseRim = dark ? android.graphics.Color.WHITE : Theme.getColor(tabLineColorKey, resourcesProvider);
+                final int rimAlpha = (int) (((dark ? 38 : 48) + 24 * glide) * listView.getAlpha());
+                liquidRimPaint.setColor(ColorUtils.setAlphaComponent(baseRim, Math.max(0, Math.min(255, rimAlpha))));
+                AndroidUtilities.rectTmp.set(left, top, right, bottom);
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, rad, rad, liquidRimPaint);
+            }
             canvas.restore();
         }
     }

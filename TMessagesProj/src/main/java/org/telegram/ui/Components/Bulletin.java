@@ -1206,13 +1206,14 @@ public class Bulletin {
 
             @Override
             public void animateEnter(@NonNull Layout layout, @Nullable Runnable startAction, @Nullable Runnable endAction, @Nullable Consumer<Float> onUpdate, int bottomOffset) {
+                final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
                 layout.setInOutOffset(layout.getMeasuredHeight());
                 if (onUpdate != null) {
                     onUpdate.accept(layout.getTranslationY());
                 }
                 final SpringAnimation springAnimation = new SpringAnimation(layout, IN_OUT_OFFSET_Y, 0);
-                springAnimation.getSpring().setDampingRatio(DAMPING_RATIO);
-                springAnimation.getSpring().setStiffness(STIFFNESS);
+                springAnimation.getSpring().setDampingRatio(iosMotion ? 0.66f : DAMPING_RATIO);
+                springAnimation.getSpring().setStiffness(iosMotion ? 380f : STIFFNESS);
                 if (endAction != null) {
                     springAnimation.addEndListener((animation, canceled, value, velocity) -> {
                         layout.setInOutOffset(0);
@@ -1225,6 +1226,37 @@ public class Bulletin {
                     springAnimation.addUpdateListener((animation, value, velocity) -> onUpdate.accept(layout.getTranslationY()));
                 }
                 springAnimation.start();
+                if (iosMotion) {
+                    layout.animate().cancel();
+                    layout.setScaleX(0.92f);
+                    layout.setScaleY(0.92f);
+                    layout.setAlpha(0f);
+                    layout.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .alpha(1f)
+                            .setDuration(220)
+                            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                            .start();
+                    View icon = null;
+                    if (layout instanceof LottieLayout) {
+                        icon = ((LottieLayout) layout).imageView;
+                    } else if (layout instanceof SimpleLayout) {
+                        icon = ((SimpleLayout) layout).imageView;
+                    }
+                    if (icon != null) {
+                        icon.animate().cancel();
+                        icon.setScaleX(0.62f);
+                        icon.setScaleY(0.62f);
+                        icon.animate()
+                                .scaleX(1f)
+                                .scaleY(1f)
+                                .setStartDelay(70)
+                                .setDuration(280)
+                                .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f))
+                                .start();
+                    }
+                }
                 if (startAction != null) {
                     startAction.run();
                 }

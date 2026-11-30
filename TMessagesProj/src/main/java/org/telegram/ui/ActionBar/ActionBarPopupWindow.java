@@ -1560,7 +1560,7 @@ public class ActionBarPopupWindow extends PopupWindow {
             return 1f;
         }
         t = Math.max(0f, t);
-        return (float) (1.0 - Math.exp(-6.2 * t) * (Math.cos(5.2 * t) + 0.45 * Math.sin(5.2 * t)));
+        return (float) (1.0 - Math.exp(-4.6 * t) * (Math.cos(6.0 * t) + 0.25 * Math.sin(6.0 * t)));
     }
 
     private static ValueAnimator createGlassMenuSpringAnimator(ActionBarPopupWindowLayout content) {
@@ -1569,12 +1569,12 @@ public class ActionBarPopupWindow extends PopupWindow {
         glassAnim.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             float s = iosMenuSpring(t);
-            content.setScaleX(0.72f + 0.28f * s);
-            content.setScaleY(0.68f + 0.32f * s);
-            float alpha = Math.min(1f, (float) Math.pow(t, 1.35) * 1.15f);
+            content.setScaleX(0.48f + 0.52f * s);
+            content.setScaleY(0.42f + 0.58f * s);
+            float alpha = Math.min(1f, t * t * 1.35f);
             content.setAlpha(alpha);
             if (android.os.Build.VERSION.SDK_INT >= 31) {
-                float blur = dp(6) * (1f - t) * (1f - t);
+                float blur = dp(14) * (1f - t) * (1f - t);
                 content.setRenderEffect(blur > 0.5f
                         ? android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
                         : null);
@@ -1665,7 +1665,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                     childtranslations,
                     createGlassMenuSpringAnimator(content)
             );
-            windowAnimatorSet.setDuration(Math.max(340, 240 + 20 * visibleCount));
+            windowAnimatorSet.setDuration(Math.max(430, 300 + 22 * visibleCount));
         } else {
             windowAnimatorSet.playTogether(
                     backScaleAnim,
@@ -1767,7 +1767,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         backAlphaAnim,
                         createGlassMenuSpringAnimator(content)
                 );
-                windowAnimatorSet.setDuration(Math.max(340, 240 + 20 * visibleCount));
+                windowAnimatorSet.setDuration(Math.max(430, 300 + 22 * visibleCount));
             } else {
                 windowAnimatorSet.playTogether(backScaleAnim, backAlphaAnim);
                 windowAnimatorSet.setDuration(220 + 22 * visibleCount);
@@ -1862,11 +1862,39 @@ public class ActionBarPopupWindow extends PopupWindow {
                 }
             }
             windowAnimatorSet = new AnimatorSet();
+            final boolean iosMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
             final boolean jellyDismiss = app.exteraless.appearance.AppearanceConfig.isJellyAnimations()
                     && !app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome();
             if (outEmptyTime > 0) {
                 windowAnimatorSet.playTogether(ValueAnimator.ofFloat(0, 1f));
                 windowAnimatorSet.setDuration(outEmptyTime);
+            } else if (iosMotion) {
+                if (!scaleOut && viewGroup.getHeight() > 0) {
+                    viewGroup.setPivotX(viewGroup.getWidth() * (org.telegram.messenger.LocaleController.isRTL ? 0.15f : 0.85f));
+                    viewGroup.setPivotY(content != null && content.shownFromBottom ? viewGroup.getHeight() : 0f);
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    ValueAnimator blurOut = ValueAnimator.ofFloat(0f, 1f);
+                    blurOut.addUpdateListener(a -> {
+                        float v = (float) a.getAnimatedValue();
+                        float r = dp(12) * v * v;
+                        viewGroup.setRenderEffect(r > 0.5f
+                                ? android.graphics.RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                                : null);
+                    });
+                    windowAnimatorSet.playTogether(
+                            ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.56f),
+                            ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.50f),
+                            ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f),
+                            blurOut);
+                } else {
+                    windowAnimatorSet.playTogether(
+                            ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.56f),
+                            ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.50f),
+                            ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
+                }
+                windowAnimatorSet.setInterpolator(new org.telegram.ui.Components.CubicBezierInterpolator(0.32, 0.0, 0.67, 0.15));
+                windowAnimatorSet.setDuration(230);
             } else if (scaleOut) {
                 if (jellyDismiss) {
                     windowAnimatorSet.playTogether(
@@ -1903,7 +1931,17 @@ public class ActionBarPopupWindow extends PopupWindow {
 
             windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
                 @Override
+                public void onAnimationCancel(Animator animation) {
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        viewGroup.setRenderEffect(null);
+                    }
+                }
+
+                @Override
                 public void onAnimationEnd(Animator animation) {
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        viewGroup.setRenderEffect(null);
+                    }
                     windowAnimatorSet = null;
                     isClosingAnimated = false;
                     setFocusable(false);

@@ -20024,6 +20024,11 @@ public class ChatActivity extends BaseFragment implements
             boolean isRoundVideo = false;
             boolean isVideo = messageObject != null && messageObject.eventId == 0 && ((isRoundVideo = messageObject.isRoundVideo()) || messageObject.isVideo());
             if (child == videoPlayerContainer) {
+                if (scrimView instanceof ChatMessageCell && iosLift != null && iosLift.covers(scrimView)
+                        && messageObject != null && ((ChatMessageCell) scrimView).getMessageObject() == messageObject
+                        && !messageObject.isVoiceTranscriptionOpen()) {
+                    return false;
+                }
                 canvas.save();
                 float transitionOffset = 0;
                 if (pullingDownAnimateProgress != 0) {
@@ -20443,6 +20448,38 @@ public class ChatActivity extends BaseFragment implements
                             } else {
                                 canvas.clipRect(viewClipLeft, viewClipTop, viewClipRight, viewClipBottom);
                             }
+                            final MessageObject cellMsg = cell != null ? cell.getMessageObject() : null;
+                            final boolean drawScrimVideo = cellMsg != null
+                                    && videoPlayerContainer != null
+                                    && videoPlayerContainer.getParent() == this
+                                    && (cellMsg.isRoundVideo() || cellMsg.isVideo())
+                                    && !cellMsg.isVoiceTranscriptionOpen()
+                                    && MediaController.getInstance().isPlayingMessage(cellMsg);
+                            if (drawScrimVideo) {
+                                ImageReceiver videoImageReceiver = cell.getPhotoImage();
+                                float videoNewX = videoImageReceiver.getImageX() + cell.getX();
+                                float videoNewY = cell.getY() + cell.getPaddingTop() + videoImageReceiver.getImageY() + chatListView.getY() - videoPlayerContainer.getTop();
+                                if (videoPlayerContainer.getTranslationX() != videoNewX) {
+                                    videoPlayerContainer.setTranslationX(videoNewX);
+                                }
+                                if (videoPlayerContainer.getTranslationY() != videoNewY) {
+                                    videoPlayerContainer.setTranslationY(videoNewY);
+                                }
+                                if (cellMsg.type == MessageObject.TYPE_ROUND_VIDEO) {
+                                    if (Theme.chat_roundVideoShadow != null && aspectRatioFrameLayout != null && aspectRatioFrameLayout.isDrawingReady()) {
+                                        int sx = (int) videoPlayerContainer.getX() - AndroidUtilities.dp(3);
+                                        int sy = (int) videoPlayerContainer.getY() - AndroidUtilities.dp(2);
+                                        canvas.save();
+                                        canvas.scale(videoPlayerContainer.getScaleX(), videoPlayerContainer.getScaleY(), videoPlayerContainer.getX(), videoPlayerContainer.getY());
+                                        Theme.chat_roundVideoShadow.setAlpha(255);
+                                        Theme.chat_roundVideoShadow.setBounds(sx, sy, sx + AndroidUtilities.roundPlayingMessageSize(isSideMenued(), isCompactMode()) + AndroidUtilities.dp(6), sy + AndroidUtilities.roundPlayingMessageSize(isSideMenued(), isCompactMode()) + AndroidUtilities.dp(6));
+                                        Theme.chat_roundVideoShadow.draw(canvas);
+                                        canvas.restore();
+                                    }
+                                    super.drawChild(canvas, videoPlayerContainer, getDrawingTime());
+                                }
+                            }
+                            canvas.save();
                             canvas.translate(chatListView.getLeft() + child.getX(), chatListView.getY() + child.getY());
                             if (cell != null && scrimGroup == null && cell.drawBackgroundInParent()) {
                                 canvas.save();
@@ -20462,6 +20499,19 @@ public class ChatActivity extends BaseFragment implements
                             }
                             if (actionCell != null) {
                                 actionCell.drawOutboundsContent(canvas);
+                            }
+                            canvas.restore();
+                            if (drawScrimVideo && cellMsg.type != MessageObject.TYPE_ROUND_VIDEO) {
+                                super.drawChild(canvas, videoPlayerContainer, getDrawingTime());
+                                if (cell.needDelayRoundProgressDraw()) {
+                                    canvas.save();
+                                    canvas.translate(chatListView.getLeft() + cell.getX(), cell.getTop() + chatListView.getY());
+                                    cell.drawOverlays(canvas);
+                                    if (cell.needDrawTime()) {
+                                        cell.drawTime(canvas, cell.getAlpha(), true);
+                                    }
+                                    canvas.restore();
+                                }
                             }
 
                             canvas.restore();
@@ -38810,7 +38860,8 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         chatListView.setPivotX(chatListView.getMeasuredWidth() / 2f);
-        chatListView.setPivotY(Math.max(0f, chatListView.getMeasuredHeight() - blurredViewBottomOffset));
+        final float bottomClearance = Math.max(blurredViewBottomOffset, chatListView.getPaddingBottom() + AndroidUtilities.dp(12));
+        chatListView.setPivotY(Math.max(0f, chatListView.getMeasuredHeight() - bottomClearance));
         chatListView.setScaleX(selectionZoomScale);
         chatListView.setScaleY(selectionZoomScale);
         invalidateClipRectForBackgroundAndChatList();
@@ -51907,17 +51958,17 @@ public class ChatActivity extends BaseFragment implements
                             showTranslate = true;
                             showTranslateLLM = false;
                         }
+                        boolean isTranslated = msg.isTranslated();
+                        boolean isTranslatedSummary = msg.isTranslatedSummary();
                         String fromLang = msg.messageOwner.originalLanguage;
                         // check if language is restricted but don't detect language here to avoid extra delay
-                        if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+                        if (!isTranslated && !isTranslatedSummary && fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
                             showTranslate = false;
                             showTranslateLLM = false;
                         }
                         boolean isLLMDefault = LlmConfig.llmIsDefaultProvider();
                         boolean isOutgoingOrNotTranslatingDialog = msg.isOutOwner() || !isTranslatingDialog(msg);
                         boolean summarizedOpen = msg.messageOwner.summarizedOpen;
-                        boolean isTranslated = msg.isTranslated();
-                        boolean isTranslatedSummary = msg.isTranslatedSummary();
                         boolean canUndoTranslate = (isTranslated && !summarizedOpen || isTranslatedSummary && summarizedOpen) && isOutgoingOrNotTranslatingDialog;
                         if (showTranslate && (isOutgoingOrNotTranslatingDialog || isLLMDefault)) {
                             items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.Translate));
@@ -52139,14 +52190,14 @@ public class ChatActivity extends BaseFragment implements
                         showTranslate = true;
                         showTranslateLLM = false;
                     }
+                    boolean isTranslated = msg.isTranslated();
                     String fromLang = msg.messageOwner.originalLanguage;
-                    if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+                    if (!isTranslated && fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
                         showTranslate = false;
                         showTranslateLLM = false;
                     }
                     boolean isLLMDefault = LlmConfig.llmIsDefaultProvider();
                     boolean isOutgoingOrNotTranslatingDialog = msg.isOutOwner() || !isTranslatingDialog(msg);
-                    boolean isTranslated = msg.isTranslated();
                     boolean canUndoTranslate = isTranslated && isOutgoingOrNotTranslatingDialog;
                     if (showTranslate && (isOutgoingOrNotTranslatingDialog || isLLMDefault)) {
                         items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.Translate));

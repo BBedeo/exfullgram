@@ -1373,7 +1373,7 @@ public class ProfileActionsView extends View {
         }
 
         public float getScale() {
-            return bounce.getScale(0.04f);
+            return bounce.getScale(app.exteraless.appearance.LiquidGlassTuning.motionEnabled() ? 0.085f : 0.04f);
         }
 
         public void update(ActionButton button) {

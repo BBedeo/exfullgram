@@ -497,9 +497,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final float f = animFrom;
         if (opened) {
             wobble = 0;
-            menuW = t > 0.9f ? 1f : f + (1f - f) * (float) springStep(t, 0.84, 0.44);
-            menuH = t > 0.9f ? 1f : f + (1f - f) * (float) springStep(t - 0.035, 0.86, 0.48);
-            if (t > 0.9f) {
+            menuW = t > 1.0f ? 1f : f + (1f - f) * (float) springStep(t, 0.68, 0.48);
+            menuH = t > 1.0f ? 1f : f + (1f - f) * (float) springStep(t - 0.035, 0.70, 0.52);
+            if (t > 1.0f) {
                 setAnimating(false);
             }
         } else {
@@ -696,12 +696,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
         // the items grow with the shape from its corner at the button and fade in once it has grown a bit;
         // closing fades them out first
-        final float ca = pillBelow
-            ? (opened ? smooth(0.18f, 0.70f, m) : smooth(0.6f, 1f, m))
-            : (opened ? smooth(0.28f, 0.85f, m) : smooth(0.5f, 0.95f, m));
+        final float caRaw = pillBelow
+            ? (opened ? smooth(0.24f, 0.78f, m) : smooth(0.45f, 1f, m))
+            : (opened ? smooth(0.34f, 0.90f, m) : smooth(0.42f, 0.96f, m));
+        final float ca = caRaw * caRaw;
         if (Build.VERSION.SDK_INT >= 31 && content != null) {
             final float blur = (animating && app.exteraless.appearance.LiquidGlassTuning.motionEnabled())
-                ? dp(5) * (1f - ca) * (1f - ca)
+                ? dp(13) * (1f - ca) * (1f - ca)
                 : 0f;
             content.setRenderEffect(blur > 0.5f
                 ? android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
