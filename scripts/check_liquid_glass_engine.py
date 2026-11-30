@@ -42,7 +42,8 @@ for path, needles in (
         (BLUR / "drawable/BlurredBackgroundDrawable.java",
          ("LiquidGlassEffect.engineActive()", "LiquidGlassOptics.bevel(", "LiquidGlassOptics.bend(",
           "elasticPillLens ? LiquidGlassOptics.pillBend(",
-          "LiquidGlassEffect.engineActive() || (headerGlassLens && !elasticPillLens)")),
+          "LiquidGlassEffect.engineActive() || (headerGlassLens && !elasticPillLens)",
+          "setRadius(topLeft, topRight, bottomRight, bottomLeft, false);")),
         (MAIN / "java/org/telegram/ui/MainTabsLayout.java",
          ("LiquidGlassEffect.engineActive()", "R.raw.liquid_glass_tab_lens_shader", "R.raw.liquid_glass_pill_content_shader",
           'AndroidUtilities.dpf2(14) * lift'))):
