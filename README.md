@@ -21,7 +21,7 @@ exteraGram реализованы с открытым исходным кодо�
 видно на экране установки, и получает он только то, что вы разрешили.
 
 Проект **в бете**: часть возможностей exteraGram ещё не перенесена. Если заметили, что
-каких-то функций не хватает, — откройте issue в [репозитории](https://github.com/BBedeo/ayugram22test/issues).
+каких-то функций не хватает, — откройте issue в [репозитории](https://github.com/BBedeo/exfullgram/issues).
 
 * Имя пакета: `com.exfullgram.app`
 * Только 64-битные устройства (`arm64-v8a`, `x86_64`)
@@ -54,7 +54,7 @@ exteraGram реализованы с открытым исходным кодо�
 
 ### Ссылки
 
-* Исходники: [github.com/BBedeo/ayugram22test](https://github.com/BBedeo/ayugram22test)
+* Исходники: [github.com/BBedeo/exfullgram](https://github.com/BBedeo/exfullgram)
 
 ### Сборка
 
@@ -63,7 +63,7 @@ exteraGram реализованы с открытым исходным кодо�
 1. Склонировать репозиторий вместе с подмодулями:
 
     ```bash
-    git clone --recursive --shallow-submodules https://github.com/BBedeo/ayugram22test.git ExFullGram
+    git clone --recursive --shallow-submodules https://github.com/BBedeo/exfullgram.git ExFullGram
     ```
 
     Если репозиторий уже склонирован без подмодулей:
@@ -163,7 +163,7 @@ any way; here it comes with a permission model: a plugin declares what it needs,
 see that on the install sheet, and it gets only what you allow.
 
 The project is **in beta**: some exteraGram features have not been ported yet. If you
-notice a missing feature, open an issue or write to the [channel](https://github.com/BBedeo/ayugram22test/issues).
+notice a missing feature, open an issue or write to the [channel](https://github.com/BBedeo/exfullgram/issues).
 
 * Package name: `com.exfullgram.app`
 * 64-bit devices only (`arm64-v8a`, `x86_64`)
@@ -188,7 +188,7 @@ You need JDK 21, the Android SDK with NDK and CMake, and Python 3.11 on the buil
 1. Clone with submodules:
 
     ```bash
-    git clone --recursive --shallow-submodules https://github.com/BBedeo/ayugram22test.git ExFullGram
+    git clone --recursive --shallow-submodules https://github.com/BBedeo/exfullgram.git ExFullGram
     ```
 
 2. Get `TELEGRAM_APP_ID` and `TELEGRAM_APP_HASH` from [my.telegram.org](https://my.telegram.org/auth)

@@ -202,7 +202,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
             if (listener != null) {
                 rightIcon.getLayoutParams().width = dp(40);
                 rightIcon.setOnClickListener(listener);
-                rightIcon.setBackground(Theme.createRadSelectorDrawable(selectorColor, 6, 0, 0, 6));
+                rightIcon.setBackground(useCustomGlassHover ? null : Theme.createRadSelectorDrawable(selectorColor, 6, 0, 0, 6));
             }
         }
     }
@@ -475,6 +475,9 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     }
 
     public void updateBackground() {
+        if (rightIcon != null && rightIcon.hasOnClickListeners()) {
+            rightIcon.setBackground(useCustomGlassHover ? null : Theme.createRadSelectorDrawable(selectorColor, 6, 0, 0, 6));
+        }
         if (useCustomGlassHover) {
             appliedSelectorBackground = null;
             setBackground(null);

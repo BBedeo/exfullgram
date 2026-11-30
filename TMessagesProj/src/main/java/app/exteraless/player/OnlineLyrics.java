@@ -913,7 +913,7 @@ public final class OnlineLyrics {
     }
 
     private static String userAgent() {
-        return "ExFullGram/" + BuildVars.BUILD_VERSION_STRING + " (https://github.com/BBedeo/ayugram22test)";
+        return "ExFullGram/" + BuildVars.BUILD_VERSION_STRING + " (https://github.com/BBedeo/exfullgram)";
     }
 
     private static boolean isTransient(int code) {

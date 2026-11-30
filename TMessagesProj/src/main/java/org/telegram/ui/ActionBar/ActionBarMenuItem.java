@@ -696,6 +696,16 @@ public class ActionBarMenuItem extends FrameLayout {
         if (!isContainer && root.isEnabled() && (root instanceof ActionBarMenuSubItem
                 || root.hasOnClickListeners()
                 || (root.isClickable() && !(root instanceof ViewGroup)))) {
+            if (root instanceof ActionBarMenuSubItem) {
+                final ImageView rightIcon = ((ActionBarMenuSubItem) root).getRightIcon();
+                if (rightIcon != null && rightIcon.getVisibility() == VISIBLE && rightIcon.isEnabled() && rightIcon.hasOnClickListeners()) {
+                    rightIcon.getLocationOnScreen(location);
+                    if (screenX >= location[0] && screenX < location[0] + rightIcon.getWidth()
+                            && screenY >= location[1] && screenY < location[1] + rightIcon.getHeight()) {
+                        return rightIcon;
+                    }
+                }
+            }
             root.getLocationOnScreen(location);
             if (screenX >= location[0] && screenX < location[0] + root.getWidth()
                     && screenY >= location[1] && screenY < location[1] + root.getHeight()) {

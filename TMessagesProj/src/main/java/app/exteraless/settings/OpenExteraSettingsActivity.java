@@ -263,7 +263,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
             getMessagesController().openByUserName("exteraless", this, 1);
         } else if (position == sourceRow) {
             org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
-                    "https://github.com/BBedeo/ayugram22test");
+                    "https://github.com/BBedeo/exfullgram");
         } else if (position == designerRow) {
             getMessagesController().openByUserName("the8055u", this, 1);
         } else if (position == designStudioRow) {
@@ -466,7 +466,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
             if (viewType == TYPE_ABOUT) {
                 AboutHeaderCell view = new AboutHeaderCell(mContext);
                 view.setOnLogoClickListener(v -> org.telegram.messenger.browser.Browser.openUrl(
-                        getParentActivity(), "https://github.com/BBedeo/ayugram22test"));
+                        getParentActivity(), "https://github.com/BBedeo/exfullgram"));
                 // У экстеры шапка лежит на фоне окна, а не в карточке-секции.
                 view.setTag(RecyclerListView.TAG_NOT_SECTION);
                 view.setLayoutParams(new RecyclerView.LayoutParams(

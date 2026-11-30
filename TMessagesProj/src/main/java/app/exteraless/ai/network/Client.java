@@ -348,7 +348,7 @@ public class Client {
                 .url(url)
                 .addHeader("Content-Type", "application/json")
                 .addHeader("Authorization", "Bearer " + service.getKey())
-                .addHeader("HTTP-Referer", "https://github.com/BBedeo/ayugram22test")
+                .addHeader("HTTP-Referer", "https://github.com/BBedeo/exfullgram")
                 .addHeader("X-Title", "ExFullGram")
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();

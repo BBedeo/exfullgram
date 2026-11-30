@@ -59,7 +59,7 @@ public final class GitHubUpdater {
     // (exteraless/exteraless) отдаёт чужой APK с другим пакетом и другой подписью —
     // установка поверх ExFullGram падала с INSTALL_FAILED_UPDATE_INCOMPATIBLE,
     // а баннер предлагал «обновление» другого приложения.
-    private static final String REPO = "BBedeo/ayugram22test";
+    private static final String REPO = "BBedeo/exfullgram";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
     private static final String API = "https://api.github.com/repos/" + REPO;
     /** Choices of the check frequency; 0 means on every start of the app. */

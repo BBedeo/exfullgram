@@ -37,7 +37,7 @@ SURFACE_MODE = JAVA / "app/exteraless/appearance/SheetSurfaceMode.java"
 BOTTOM_SHEET = JAVA / "org/telegram/ui/ActionBar/BottomSheet.java"
 LOCALE_CONTROLLER = JAVA / "org/telegram/messenger/LocaleController.java"
 
-OWN_REPO = "BBedeo/ayugram22test"
+OWN_REPO = "BBedeo/exfullgram"
 FOREIGN_REPOS = ("exteraless/exteraless",)
 BRAND_STRINGS = {"values/strings_oe.xml": "OpenExtera"}
 

@@ -138,6 +138,13 @@ public class PopupSwipeBackLayout extends FrameLayout {
     public void setForegroundOnGlass(boolean onGlass) {
         if (foregroundOnGlass != onGlass) {
             foregroundOnGlass = onGlass;
+            if (!onGlass) {
+                for (int i = 0; i < getChildCount(); i++) {
+                    getChildAt(i).setAlpha(1f);
+                }
+            } else {
+                invalidateTransforms();
+            }
             invalidate();
         }
     }
@@ -151,13 +158,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
             if (alpha <= 0) {
                 return false;
             }
-            if (alpha >= 1) {
-                return super.drawChild(canvas, child, drawingTime);
-            }
-            final int s = canvas.saveLayerAlpha(child.getX(), child.getY(), child.getX() + child.getWidth(), child.getY() + child.getHeight(), (int) (0xFF * alpha));
-            final boolean b = super.drawChild(canvas, child, drawingTime);
-            canvas.restoreToCount(s);
-            return b;
+            return super.drawChild(canvas, child, drawingTime);
         }
         int s = canvas.save();
         if (i != 0) {
@@ -207,6 +208,14 @@ public class PopupSwipeBackLayout extends FrameLayout {
         backgroundView.setScaleY(bSc);
         if (foregroundView != null) {
             foregroundView.setTranslationX((1f - transitionProgress) * getWidth());
+        }
+        if (foregroundOnGlass) {
+            backgroundView.setAlpha(1f - Math.min(1f, transitionProgress * 2f));
+            final float fgAlpha = Math.max(0f, transitionProgress * 2f - 1f);
+            for (int i = 1; i < getChildCount(); i++) {
+                View ch = getChildAt(i);
+                ch.setAlpha(ch == foregroundView ? fgAlpha : 0f);
+            }
         }
         invalidateVisibility();
 
@@ -397,11 +406,14 @@ public class PopupSwipeBackLayout extends FrameLayout {
             if (fg.getVisibility() == GONE) {
                 fg.setVisibility(INVISIBLE);
             }
-            if ((fg.getMeasuredWidth() == 0 || fg.getMeasuredHeight() == 0) && getMeasuredWidth() > 0) {
-                fg.measure(
-                        MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.AT_MOST),
-                        MeasureSpec.makeMeasureSpec(Math.max(getMeasuredHeight(), AndroidUtilities.displaySize.y), MeasureSpec.AT_MOST)
-                );
+            if ((fg.getMeasuredWidth() <= 0 || fg.getMeasuredHeight() <= 0 || fg.getWidth() <= 0 || fg.getHeight() <= 0) && getMeasuredWidth() > 0) {
+                if (fg.getMeasuredWidth() <= 0 || fg.getMeasuredHeight() <= 0) {
+                    fg.measure(
+                            MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.AT_MOST),
+                            MeasureSpec.makeMeasureSpec(Math.max(getMeasuredHeight(), AndroidUtilities.displaySize.y), MeasureSpec.AT_MOST)
+                    );
+                }
+                layoutChild(fg, getWidth() > 0 ? getWidth() : getMeasuredWidth(), getHeight() > 0 ? getHeight() : getMeasuredHeight());
                 requestLayout();
             }
         }
@@ -435,21 +447,26 @@ public class PopupSwipeBackLayout extends FrameLayout {
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        final int parentW = right - left;
+        final int parentH = bottom - top;
         for (int i = 0; i < getChildCount(); i++) {
-            View ch = getChildAt(i);
-            boolean shownFromBottom = ch.getLayoutParams() instanceof FrameLayout.LayoutParams && ((LayoutParams) ch.getLayoutParams()).gravity == Gravity.BOTTOM;
-            if (shownFromBottom) {
-                if (stickToRight) {
-                    ch.layout((right - left) - ch.getMeasuredWidth(), bottom - top - ch.getMeasuredHeight(), right - left, bottom - top);
-                } else {
-                    ch.layout(0, bottom - top - ch.getMeasuredHeight(), ch.getMeasuredWidth(), bottom - top);
-                }
+            layoutChild(getChildAt(i), parentW, parentH);
+        }
+    }
+
+    private void layoutChild(View ch, int parentW, int parentH) {
+        boolean shownFromBottom = ch.getLayoutParams() instanceof FrameLayout.LayoutParams && ((LayoutParams) ch.getLayoutParams()).gravity == Gravity.BOTTOM;
+        if (shownFromBottom) {
+            if (stickToRight) {
+                ch.layout(parentW - ch.getMeasuredWidth(), parentH - ch.getMeasuredHeight(), parentW, parentH);
             } else {
-                if (stickToRight) {
-                    ch.layout((right - left) - ch.getMeasuredWidth(), 0, right - left, ch.getMeasuredHeight());
-                } else {
-                    ch.layout(0, 0, ch.getMeasuredWidth(), ch.getMeasuredHeight());
-                }
+                ch.layout(0, parentH - ch.getMeasuredHeight(), ch.getMeasuredWidth(), parentH);
+            }
+        } else {
+            if (stickToRight) {
+                ch.layout(parentW - ch.getMeasuredWidth(), 0, parentW, ch.getMeasuredHeight());
+            } else {
+                ch.layout(0, 0, ch.getMeasuredWidth(), ch.getMeasuredHeight());
             }
         }
     }
