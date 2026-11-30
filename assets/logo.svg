@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Full-bleed dark obsidian-plum canvas -->
+    <linearGradient id="bgGrad" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#07050D"/>
+      <stop offset="52%" stop-color="#110B1F"/>
+      <stop offset="100%" stop-color="#19102E"/>
+    </linearGradient>
+
+    <radialGradient id="glowCrimson" cx="32%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#FB7185" stop-opacity="0.26"/>
+      <stop offset="55%" stop-color="#E11D48" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#E11D48" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glowViolet" cx="62%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.26"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glowGlass" cx="72%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Wing 1: exteraGram Crimson-Coral -->
+    <linearGradient id="w1Upper" x1="0%" y1="0%" x2="100%" y2="90%">
+      <stop offset="0%" stop-color="#FF6B8B"/>
+      <stop offset="48%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <linearGradient id="w1Lower" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#E11D48"/>
+      <stop offset="55%" stop-color="#BE123C"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </linearGradient>
+
+    <!-- Wing 2: AyuGram Electric Violet -->
+    <linearGradient id="w2Upper" x1="0%" y1="0%" x2="100%" y2="90%">
+      <stop offset="0%" stop-color="#D8B4FE" stop-opacity="0.96"/>
+      <stop offset="46%" stop-color="#A855F7" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.90"/>
+    </linearGradient>
+    <linearGradient id="w2Lower" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.72"/>
+      <stop offset="58%" stop-color="#5B21B6" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#3B0764" stop-opacity="0.90"/>
+    </linearGradient>
+
+    <!-- Optical refraction where Wing 2 overlaps Wing 1 -->
+    <linearGradient id="w1w2Overlap" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F472B6" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#C084FC" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0.28"/>
+    </linearGradient>
+
+    <!-- Wing 3: ExFullGram Liquid Glass -->
+    <linearGradient id="w3Upper" x1="8%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="44%" stop-color="#F5F3FF" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#C4B5FD" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="w3Lower" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#E0E7FF" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#6D28D9" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <!-- Optical refraction where Wing 3 overlaps Wing 2 / Wing 1 -->
+    <linearGradient id="w3Overlap" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="50%" stop-color="#F3E8FF" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#DDD6FE" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <linearGradient id="glassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="45%" stop-color="#E9D5FF" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.40"/>
+    </linearGradient>
+
+    <linearGradient id="midRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F3E8FF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <filter id="softShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="-8" dy="14" stdDeviation="16" flood-color="#04020A" flood-opacity="0.55"/>
+    </filter>
+
+    <clipPath id="clipW1">
+      <path transform="translate(544, 512) scale(0.88)"
+            d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"/>
+    </clipPath>
+    <clipPath id="clipW2">
+      <path transform="translate(660, 512) scale(0.88)"
+            d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bgGrad)"/>
+  <ellipse cx="440" cy="480" rx="430" ry="380" fill="url(#glowCrimson)"/>
+  <ellipse cx="620" cy="540" rx="440" ry="390" fill="url(#glowViolet)"/>
+  <ellipse cx="700" cy="512" rx="310" ry="270" fill="url(#glowGlass)"/>
+
+  <!-- Wing 1: exteraGram Crimson-Coral -->
+  <g transform="translate(544, 512) scale(0.88)" filter="url(#softShadow)">
+    <path d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 L -242,0 C -242,-5 -243,-10 -246,-14 Z" fill="url(#w1Upper)"/>
+    <path d="M -242,0 L 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -243,10 -242,5 -242,0 Z" fill="url(#w1Lower)"/>
+    <line x1="-241" y1="0" x2="-4" y2="0" stroke="#FFE4E6" stroke-opacity="0.45" stroke-width="2.5"/>
+  </g>
+
+  <!-- Wing 2: AyuGram Electric Violet -->
+  <g transform="translate(660, 512) scale(0.88)" filter="url(#softShadow)">
+    <path d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 L -242,0 C -242,-5 -243,-10 -246,-14 Z" fill="url(#w2Upper)"/>
+    <path d="M -242,0 L 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -243,10 -242,5 -242,0 Z" fill="url(#w2Lower)"/>
+  </g>
+
+  <!-- Overlap zone Wing 1 x Wing 2 -->
+  <g clip-path="url(#clipW1)">
+    <path transform="translate(660, 512) scale(0.88)"
+          d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+          fill="url(#w1w2Overlap)"/>
+  </g>
+
+  <g transform="translate(660, 512) scale(0.88)">
+    <line x1="-241" y1="0" x2="-4" y2="0" stroke="#F5D0FE" stroke-opacity="0.58" stroke-width="2.6"/>
+    <path d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+          fill="none" stroke="url(#midRim)" stroke-width="2.6"/>
+  </g>
+
+  <!-- Wing 3: ExFullGram Liquid Glass -->
+  <g transform="translate(776, 512) scale(0.88)" filter="url(#softShadow)">
+    <path d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 L -242,0 C -242,-5 -243,-10 -246,-14 Z" fill="url(#w3Upper)"/>
+    <path d="M -242,0 L 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -243,10 -242,5 -242,0 Z" fill="url(#w3Lower)"/>
+  </g>
+
+  <!-- Optical refraction Wing 3 over Wing 1 & Wing 2 -->
+  <g clip-path="url(#clipW1)">
+    <path transform="translate(776, 512) scale(0.88)"
+          d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+          fill="url(#w3Overlap)"/>
+  </g>
+  <g clip-path="url(#clipW2)">
+    <path transform="translate(776, 512) scale(0.88)"
+          d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+          fill="url(#w3Overlap)"/>
+  </g>
+
+  <!-- Crisp Liquid Glass specular crease and edge rim -->
+  <g transform="translate(776, 512) scale(0.88)">
+    <line x1="-241" y1="0" x2="-2" y2="0" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="3.2"/>
+    <path d="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+          fill="none" stroke="url(#glassRim)" stroke-width="3.2"/>
+  </g>
+</svg>
