@@ -1555,12 +1555,62 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
     }
 
+    private static float iosMenuSpring(float t) {
+        if (t >= 1f) {
+            return 1f;
+        }
+        t = Math.max(0f, t);
+        return (float) (1.0 - Math.exp(-6.2 * t) * (Math.cos(5.2 * t) + 0.45 * Math.sin(5.2 * t)));
+    }
+
+    private static ValueAnimator createGlassMenuSpringAnimator(ActionBarPopupWindowLayout content) {
+        ValueAnimator glassAnim = ValueAnimator.ofFloat(0f, 1f);
+        glassAnim.setInterpolator(new android.view.animation.LinearInterpolator());
+        glassAnim.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            float s = iosMenuSpring(t);
+            content.setScaleX(0.72f + 0.28f * s);
+            content.setScaleY(0.68f + 0.32f * s);
+            float alpha = Math.min(1f, (float) Math.pow(t, 1.35) * 1.15f);
+            content.setAlpha(alpha);
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                float blur = dp(6) * (1f - t) * (1f - t);
+                content.setRenderEffect(blur > 0.5f
+                        ? android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
+                        : null);
+            }
+        });
+        AnimatorListenerAdapter reset = new AnimatorListenerAdapter() {
+            private void clear() {
+                content.setScaleX(1f);
+                content.setScaleY(1f);
+                content.setAlpha(1f);
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    content.setRenderEffect(null);
+                }
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                clear();
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                clear();
+            }
+        };
+        glassAnim.addListener(reset);
+        return glassAnim;
+    }
+
     public static AnimatorSet startAnimation(ActionBarPopupWindowLayout content) {
         content.startAnimationPending = true;
         content.setTranslationY(0);
-        content.setAlpha(1.0f);
-        content.setPivotX(content.getMeasuredWidth());
-        content.setPivotY(0);
+        final boolean glassMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
+        content.setAlpha(glassMotion ? 0.0f : 1.0f);
+        content.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0 : content.getMeasuredWidth());
+        content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0);
         final int count = content.getItemsCount();
         content.positions.clear();
         int visibleCount = 0;
@@ -1603,13 +1653,28 @@ public class ActionBarPopupWindow extends PopupWindow {
         });
         content.updateAnimation = false;
         content.clipChildren = true;
-        windowAnimatorSet.playTogether(
-                ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY),
-                ObjectAnimator.ofInt(content, "backAlpha", 0, 255),
-                childtranslations
-        );
-        windowAnimatorSet.setDuration(220 + 22 * visibleCount);
-        windowAnimatorSet.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+        ObjectAnimator backScaleAnim = ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY);
+        ObjectAnimator backAlphaAnim = ObjectAnimator.ofInt(content, "backAlpha", 0, 255);
+        if (glassMotion) {
+            backScaleAnim.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+            backAlphaAnim.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+            childtranslations.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+            windowAnimatorSet.playTogether(
+                    backScaleAnim,
+                    backAlphaAnim,
+                    childtranslations,
+                    createGlassMenuSpringAnimator(content)
+            );
+            windowAnimatorSet.setDuration(Math.max(340, 240 + 20 * visibleCount));
+        } else {
+            windowAnimatorSet.playTogether(
+                    backScaleAnim,
+                    backAlphaAnim,
+                    childtranslations
+            );
+            windowAnimatorSet.setDuration(220 + 22 * visibleCount);
+            windowAnimatorSet.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+        }
         windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
@@ -1652,10 +1717,11 @@ public class ActionBarPopupWindow extends PopupWindow {
                     }
                 }
             }
+            final boolean glassMotion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
             content.setTranslationY(0);
-            content.setAlpha(1.0f);
-            content.setPivotX(content.getMeasuredWidth());
-            content.setPivotY(0);
+            content.setAlpha(glassMotion ? 0.0f : 1.0f);
+            content.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0 : content.getMeasuredWidth());
+            content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0);
             int count = content.getItemsCount();
             if (count > 100) {
                 int height = AndroidUtilities.displayMetrics.heightPixels;
@@ -1691,11 +1757,22 @@ public class ActionBarPopupWindow extends PopupWindow {
                 }
             }
             windowAnimatorSet = new AnimatorSet();
-            windowAnimatorSet.playTogether(
-                    ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY),
-                    ObjectAnimator.ofInt(content, "backAlpha", 0, 255));
-            windowAnimatorSet.setDuration(220 + 22 * visibleCount);
-        windowAnimatorSet.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+            ObjectAnimator backScaleAnim = ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY);
+            ObjectAnimator backAlphaAnim = ObjectAnimator.ofInt(content, "backAlpha", 0, 255);
+            if (glassMotion) {
+                backScaleAnim.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+                backAlphaAnim.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+                windowAnimatorSet.playTogether(
+                        backScaleAnim,
+                        backAlphaAnim,
+                        createGlassMenuSpringAnimator(content)
+                );
+                windowAnimatorSet.setDuration(Math.max(340, 240 + 20 * visibleCount));
+            } else {
+                windowAnimatorSet.playTogether(backScaleAnim, backAlphaAnim);
+                windowAnimatorSet.setDuration(220 + 22 * visibleCount);
+                windowAnimatorSet.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+            }
             windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {

@@ -307,6 +307,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         restorePopupLook();
         if (content != null) {
             content.resetDragHover();
+            if (Build.VERSION.SDK_INT >= 31) {
+                content.setRenderEffect(null);
+            }
         }
         final ActionBarMenuItem wasItem = item;
         final MenuOverlayHost wasBar = bar;
@@ -696,6 +699,14 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final float ca = pillBelow
             ? (opened ? smooth(0.18f, 0.70f, m) : smooth(0.6f, 1f, m))
             : (opened ? smooth(0.28f, 0.85f, m) : smooth(0.5f, 0.95f, m));
+        if (Build.VERSION.SDK_INT >= 31 && content != null) {
+            final float blur = (animating && app.exteraless.appearance.LiquidGlassTuning.motionEnabled())
+                ? dp(5) * (1f - ca) * (1f - ca)
+                : 0f;
+            content.setRenderEffect(blur > 0.5f
+                ? android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
+                : null);
+        }
         if (ca > 0.004f && pillBelow) {
             // the rows are rigid: they ride the shape's top centre (whole pixels once it settles), the clip reveals them
             float tx = shapeRect.centerX() - endRect.centerX(), ty = shapeRect.top - endRect.top;

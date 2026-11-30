@@ -213,15 +213,64 @@ public class ProfileMusicCard extends FrameLayout {
         hasCover = false;
         backgroundColor = 0;
         accentColor = 0;
+
+        Drawable placeholder = androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.nocover_big);
+        if (placeholder != null) {
+            placeholder = placeholder.mutate();
+            placeholder.setColorFilter(new android.graphics.PorterDuffColorFilter(
+                    getThemedColor(Theme.key_player_button), android.graphics.PorterDuff.Mode.MULTIPLY));
+        }
+
+        final MessageObject playing = org.telegram.messenger.MediaController.getInstance().getPlayingMessageObject();
+        if (playing != null && playing.getDocument() != null && playing.getDocument().id == document.id) {
+            Bitmap playingCover = playing.audioCover;
+            if (playingCover == null) {
+                org.telegram.messenger.audioinfo.AudioInfo info = org.telegram.messenger.MediaController.getInstance().getAudioInfo();
+                playingCover = info != null ? info.getCover() : null;
+            }
+            if (playingCover != null && !playingCover.isRecycled()) {
+                imageView.setImageBitmap(playingCover);
+                extractColors(playingCover);
+                applyThemeColors();
+                return;
+            }
+        }
+
         TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 1000);
+        if (!(thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive)) {
+            thumb = null;
+        }
         ImageLocation location = thumb != null ? ImageLocation.getForDocument(thumb, document) : null;
         String artworkUrl = location == null ? MessageObject.getArtworkUrl(document, false) : null;
         if (location != null) {
-            imageView.setImage(location, null, (Drawable) null, 0, document);
+            imageView.setImage(location, null, placeholder, 0, document);
         } else if (!TextUtils.isEmpty(artworkUrl)) {
-            imageView.setImage(ImageLocation.getForPath(artworkUrl), "300_300", (Drawable) null, 0, null);
+            imageView.setImage(ImageLocation.getForPath(artworkUrl), "300_300", placeholder, 0, null);
         } else {
-            imageView.setImageResource(R.drawable.nocover_big, getThemedColor(Theme.key_player_button));
+            imageView.setImageDrawable(placeholder);
+        }
+
+        if (location == null) {
+            final long token = imageToken;
+            final int account = org.telegram.messenger.UserConfig.selectedAccount;
+            Utilities.globalQueue.postRunnable(() -> {
+                java.io.File file = FileLoader.getInstance(account).getPathToAttach(document, true);
+                if (file == null || !file.exists()) {
+                    return;
+                }
+                org.telegram.messenger.audioinfo.AudioInfo info = org.telegram.messenger.audioinfo.AudioInfo.getAudioInfo(file);
+                final Bitmap embedded = info != null ? info.getCover() : null;
+                if (embedded == null || embedded.isRecycled()) {
+                    return;
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (token != imageToken) {
+                        return;
+                    }
+                    imageView.setImageBitmap(embedded);
+                    extractColors(embedded);
+                });
+            });
         }
         applyThemeColors();
     }

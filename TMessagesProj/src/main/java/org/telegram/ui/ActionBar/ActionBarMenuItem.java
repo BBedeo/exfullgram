@@ -307,6 +307,9 @@ public class ActionBarMenuItem extends FrameLayout {
                 iconView.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
             }
         }
+        if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled()) {
+            org.telegram.ui.Components.ScaleStateListAnimator.apply(this, 0.08f, 1.4f);
+        }
     }
 
     @Override
