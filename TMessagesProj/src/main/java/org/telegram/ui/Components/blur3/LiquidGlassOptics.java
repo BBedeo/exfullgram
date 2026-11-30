@@ -15,20 +15,20 @@ public final class LiquidGlassOptics {
         return pill ? PILL : header ? FLOATING : PANEL;
     }
 
-    /** Width of the bent band, px. */
+    /** Width of the bent band, px. Capped at 15dp for B1 iOS-26 perimeter balance. */
     public static float bevel(float minSidePx, float density, int thicknessSettingDp) {
-        final float width = Math.max(6f, Math.min(24f, minSidePx / density * 0.2f * thicknessSettingDp / 11f)) * density;
+        final float width = Math.max(6f, Math.min(15f, minSidePx / density * 0.18f * thicknessSettingDp / 11f)) * density;
         return Math.max(Math.min(width, 0.45f * minSidePx), 1f);
     }
 
-    /** Shift at the very edge in widths of the band: 4 at the default settings. */
+    /** Shift at the very edge in widths of the band: 1.75 at default settings (B1 preset). */
     public static float bend(float strengthScale) {
-        return Math.max(0f, Math.min(6f, 4f * strengthScale));
+        return Math.max(0f, Math.min(3.5f, 1.75f * strengthScale));
     }
 
-    /** The bottom capsule's pill is low: with {@link #bend} its far side showed upside down at the edge. */
+    /** Bottom capsule pill shift scaled proportionally so it stays within meniscus bounds. */
     public static float pillBend(float strengthScale) {
-        return 0.12f * bend(strengthScale);
+        return 0.28f * bend(strengthScale);
     }
 
     public static float saturation(int role) {
