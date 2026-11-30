@@ -7231,6 +7231,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         otherItem.addSubItem(select_all, R.drawable.msg_select_between_solar, LocaleController.getString(R.string.SelectAll));
 
         muteItem.setOnLongClickListener(e -> {
+            if (shouldUseDialogsHeaderGlass() && actionBar != null && !selectedDialogs.isEmpty() && showActionModeMuteOverlay(selectedDialogs)) {
+                return true;
+            }
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
             return true;
         });

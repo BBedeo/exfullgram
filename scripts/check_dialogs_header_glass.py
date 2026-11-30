@@ -247,7 +247,8 @@ checks = {
             (lambda glass_menu, menu_inj, back_menu, chat_notif, dialogs, chat, base_neko, dc, passcode, notice: (
                 "setCollapsedForGlass" in popup_window
                 and "isCollapsedForGlass" in popup_window
-                and "setMeasuredDimension(0, 0)" in popup_window
+                and "setMeasuredDimension(w, 0)" in popup_window
+                and "((GapView) view).isCollapsedForGlass()" in popup_window
                 and "((GapView) child).isCollapsedForGlass()" in popup_window
                 and "ItemOptions.setGapCollapsedForGlass(" in menu_overlay
                 and "ItemOptions.setGapBackgroundColor(" not in menu_overlay

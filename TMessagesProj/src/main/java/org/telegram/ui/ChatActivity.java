@@ -34584,6 +34584,9 @@ public class ChatActivity extends BaseFragment implements
                 .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
                 .setRadius(dp(12))
                 .setPadding(dp(8)));
+            if (popupLayout.getSwipeBack() != null) {
+                popupLayout.getSwipeBack().setForegroundOnGlass(true);
+            }
 
             boolean addGap = false;
 

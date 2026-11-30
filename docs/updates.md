@@ -10,7 +10,7 @@
    управление всегда уходит в `app.exteraless.updater.GitHubUpdater`.
 2. `GitHubUpdater.check(false)` уважает канал из настроек (`NaConfig.autoUpdateChannel`:
    `Off` / `Releases` / `Beta`), троттлинг 6 часов и «Пропустить версию» (`skipped_tag`).
-3. Стабильный канал спрашивает `GET /repos/BBedeo/ayugram22test/releases/latest`, бета —
+3. Стабильный канал спрашивает `GET /repos/BBedeo/exfullgram/releases/latest`, бета —
    список релизов. В обоих случаях берутся **только теги вида `vX.Y.Z`**: CI публикует по
    пре-релизу `ci-<sha>` на каждый коммит, а его APK собран на раннере и подписан чужим
    ключом — ставить его поверх локальной сборки нельзя.
@@ -65,18 +65,18 @@ Android не переопределяет загруженные классы: A
    ```bash
    curl -sS -X POST -H "Authorization: token $GITHUB_TOKEN" \
         -H "Accept: application/vnd.github+json" \
-        https://api.github.com/repos/BBedeo/ayugram22test/releases \
+        https://api.github.com/repos/BBedeo/exfullgram/releases \
         -d '{"tag_name":"v1.3.70","name":"ExFullGram 1.3.70","prerelease":false,"draft":true}'
    curl -sS -X POST -H "Authorization: token $GITHUB_TOKEN" \
         -H "Content-Type: application/vnd.android.package-archive" \
-        "https://uploads.github.com/repos/BBedeo/ayugram22test/releases/<id>/assets?name=ExFullGram-v1.3.70(1631).apk" \
+        "https://uploads.github.com/repos/BBedeo/exfullgram/releases/<id>/assets?name=ExFullGram-v1.3.70(1631).apk" \
         --data-binary @'ExFullGram-v1.3.70(1631).apk'
    ```
 
    Имя ассета повторяет вывод Gradle (`ExFullGram-v<version>(<code>).apk`, ABI в имени нет,
    поэтому `pickAsset()` идёт по ветке «любой `.apk`»). Затем `PATCH /releases/<id>` с
    `{"draft":false}` — до этого шага релиз не виден приложению (`draft` отфильтрован).
-4. Проверить: `GET /repos/BBedeo/ayugram22test/releases/latest` отдаёт нужный тег и ассет
+4. Проверить: `GET /repos/BBedeo/exfullgram/releases/latest` отдаёт нужный тег и ассет
    `.apk`. На телефоне: «Проверить обновления» в настройках (или пункт в профиле) →
    лист обновления → «Обновить» → установщик → приложение возвращается в себя
    (если система не заблокировала фоновый запуск — тогда кнопка «Открыть» в установщике).
