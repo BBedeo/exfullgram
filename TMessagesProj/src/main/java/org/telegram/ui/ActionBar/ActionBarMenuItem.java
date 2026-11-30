@@ -1203,6 +1203,18 @@ public class ActionBarMenuItem extends FrameLayout {
 
     @Nullable
     private Utilities.Callback0Return<SimpleActionBarMenuOverlay> subMenuOverlayProvider;
+    @Nullable
+    private View overlayTopView;
+    @Nullable
+    private ActionBarMenuItem overlayAnchorItem;
+    private boolean suppressOverlayClosed;
+
+    private void clearOverlayTopView() {
+        if (overlayTopView != null) {
+            AndroidUtilities.removeFromParent(overlayTopView);
+            overlayTopView = null;
+        }
+    }
 
     /**
      * Brings the sub items up to date, as before the menu is shown: for a copy of them in a menu of another button
@@ -1259,7 +1271,10 @@ public class ActionBarMenuItem extends FrameLayout {
     }
 
     /** Opens or closes the sub menu in the overlay; false when it has none, then the popup window is used. */
-    private boolean toggleSubMenuInOverlay() {
+    private boolean toggleSubMenuInOverlay(@Nullable View topView, @Nullable View fromView) {
+        if (topView != null && !(topView instanceof ActionBarMenuSubItem)) {
+            return false;
+        }
         final MenuOverlayHost host = getSubMenuOverlayHost();
         final SimpleActionBarMenuOverlay overlay = host != null ? getSubMenuOverlay() : null;
         if (overlay == null || popupWindow != null && popupWindow.isShowing()) {
@@ -1269,15 +1284,33 @@ public class ActionBarMenuItem extends FrameLayout {
         if (!hasSubMenu() || !canOpenSubMenuOverlay()) {
             return true;
         }
-        if (overlay.isShown(this) && overlay.isOpened()) {
+        final ActionBarMenuItem anchor = fromView instanceof ActionBarMenuItem ? (ActionBarMenuItem) fromView : this;
+        if ((overlay.isShown(this) || (anchor != this && overlay.isShown(anchor))) && overlay.isOpened()) {
             overlay.close(true);
             return true;
         }
+        clearOverlayTopView();
         processedPopupClick = false;
         if (subMenuDelegate != null) {
             subMenuDelegate.onShowSubMenu();
         }
-        overlay.open(host, this, getPopupLayout());
+        final ActionBarPopupWindow.ActionBarPopupWindowLayout layout = getPopupLayout();
+        if (layout != null) {
+            layout.setTopView(null);
+            if (topView != null && layout.linearLayout != null) {
+                AndroidUtilities.removeFromParent(topView);
+                layout.linearLayout.addView(topView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                overlayTopView = topView;
+            }
+        }
+        overlayAnchorItem = anchor != this ? anchor : null;
+        suppressOverlayClosed = true;
+        try {
+            overlay.open(host, anchor, layout);
+        } finally {
+            suppressOverlayClosed = false;
+        }
+        overlay.setOnClosed(anchor != this ? this::onOverlayMenuClosed : null);
         return true;
     }
 
@@ -1288,10 +1321,18 @@ public class ActionBarMenuItem extends FrameLayout {
         if (overlay == null && parentMenu != null && parentMenu.parentActionBar != null) {
             overlay = parentMenu.parentActionBar.getOpenMenuOverlay();
         }
-        return overlay != null && overlay.isShown(this) ? overlay : null;
+        if (overlay == null) {
+            return null;
+        }
+        return (overlay.isShown(this) || (overlayAnchorItem != null && overlay.isShown(overlayAnchorItem))) ? overlay : null;
     }
 
     void onOverlayMenuClosed() {
+        if (suppressOverlayClosed) {
+            return;
+        }
+        clearOverlayTopView();
+        overlayAnchorItem = null;
         pendingInitialHoverSync = false;
         clearLastDragHighlight();
         clearHoverSelection(selectedMenuView);
@@ -1307,9 +1348,10 @@ public class ActionBarMenuItem extends FrameLayout {
     }
 
     public void toggleSubMenu(View topView, View fromView, boolean fromStickersAlert) {
-        if (topView == null && toggleSubMenuInOverlay()) {
+        if (toggleSubMenuInOverlay(topView, fromView)) {
             return;
         }
+        clearOverlayTopView();
         if (popupWindow == null || !popupWindow.isShowing()) {
             layoutLazyItems();
         }
