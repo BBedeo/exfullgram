@@ -13879,8 +13879,8 @@ public class ChatActivity extends BaseFragment implements
 
     /**
      * Пузырь «печатает»/черновик висит над композером и раньше перекрывал последнее сообщение.
-     * Пока он виден, поднимаем чат на его высоту (нижний отступ списка), плавно, и только если
-     * пользователь и так внизу — историю выше не дёргаем.
+     * Пока он виден, плавно увеличиваем нижний отступ списка на его высоту. Сообщения за отступом
+     * двигает сам LayoutManager: ручной scrollBy сдвигал их второй раз и прятал новое сообщение.
      */
     private void updateTypingBubblePadding(boolean animated) {
         if (chatListView == null || typingBubbleView == null) {
@@ -13893,7 +13893,6 @@ public class ChatActivity extends BaseFragment implements
         if (Math.abs(target - typingBubbleExtraPadding) < 0.5f) {
             return;
         }
-        final boolean atBottom = !chatListView.canScrollVertically(1);
         if (typingBubblePaddingAnimator != null) {
             typingBubblePaddingAnimator.cancel();
             typingBubblePaddingAnimator = null;
@@ -13909,39 +13908,27 @@ public class ChatActivity extends BaseFragment implements
         typingBubblePaddingAnimator.setDuration(180);
         typingBubblePaddingAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
         typingBubblePaddingAnimator.addUpdateListener(a -> {
-            final float p = (float) a.getAnimatedValue();
-            final float previous = typingBubbleExtraPadding;
-            typingBubbleExtraPadding = start + delta * p;
+            typingBubbleExtraPadding = start + delta * (float) a.getAnimatedValue();
             checkUi_chatListViewPaddings();
-            final int scrollDelta = Math.round(typingBubbleExtraPadding - previous);
-            if (atBottom && scrollDelta != 0 && chatListView != null) {
-                chatListView.scrollBy(0, scrollDelta);
-            }
         });
         typingBubblePaddingAnimator.start();
     }
 
     /**
      * The bubble turns into the incoming message: give its space back to the list right now, before
-     * the message is inserted, with the same compensation the normal hide uses. Collapsing the space
-     * later, after the message already moved the history up, made the chat jerk and could leave the
-     * new message out of sight.
+     * the message is inserted. Collapsing the space later, after the message already moved the history
+     * up, made the chat jerk and could leave the new message out of sight.
      */
     private void releaseTypingBubbleSpaceForMessage() {
         if (chatListView == null || typingBubbleExtraPadding == 0f) {
             return;
         }
-        final boolean atBottom = !chatListView.canScrollVertically(1);
         if (typingBubblePaddingAnimator != null) {
             typingBubblePaddingAnimator.cancel();
             typingBubblePaddingAnimator = null;
         }
-        final float previous = typingBubbleExtraPadding;
         typingBubbleExtraPadding = 0f;
         checkUi_chatListViewPaddings();
-        if (atBottom) {
-            chatListView.scrollBy(0, Math.round(-previous));
-        }
     }
 
     /** Once the incoming message has a cell, lets the "typing" bubble flow onto it. */
