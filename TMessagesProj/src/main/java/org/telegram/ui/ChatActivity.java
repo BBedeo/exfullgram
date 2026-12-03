@@ -583,6 +583,7 @@ public class ChatActivity extends BaseFragment implements
     private View progressView2;
     private FrameLayout bottomOverlay;
     public ChatInputViewsContainer chatInputViewsContainer;
+    private boolean liquidInputSplit;
     private View roundVideoRecordBackground;
 
     private FrameLayout chatInputBubbleContainer;
@@ -5389,8 +5390,11 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.drawInputBackground = !isFeedSearch();
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
-        chatInputViewsContainer.setInputIslandBubbleDrawable(
-            glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        // Liquid Glass: the input pill is the chat header's glass, its right buttons get glass circles of their own
+        liquidInputSplit = app.exteraless.appearance.LiquidGlassTuning.isActive() && !isFeedSearch();
+        chatInputViewsContainer.setInputIslandBubbleDrawable(liquidInputSplit
+            ? glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)).setHeaderGlassLens(true)
+            : glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider));
 
@@ -8989,6 +8993,12 @@ public class ChatActivity extends BaseFragment implements
         checkSendButtonBlockedByTyping(false);
 
         chatInputBubbleContainer.addView(chatActivityEnterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 0));
+        if (liquidInputSplit) {
+            chatActivityEnterView.setLiquidSplitButtons(true);
+            chatInputViewsContainer.setSplitButtons(chatActivityEnterView::fillLiquidSplit,
+                glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)).setHeaderGlassLens(true),
+                glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)).setHeaderGlassLens(true));
+        }
 
         int chatListIndex = contentView.indexOfChild(chatListView);
         chatListIndex = chatListIndex < 0 ? contentView.getChildCount() : (chatListIndex + 1);
@@ -24929,6 +24939,11 @@ public class ChatActivity extends BaseFragment implements
                     invalidatePaidMessagesPriceOnIncoming(arr);
                 }
                 MessageObject flowMessage = null;
+                // The bubble's space changes the list's bottom padding: decide "at the bottom" before it does,
+                // the usual check after the insert left the reader where they were and the message below the screen.
+                final boolean followAfterBubble = chatListView != null && chatLayoutManager != null
+                        && (typingBubbleExtraPadding > 0f || (typingBubbleView != null && typingBubbleView.isShowingOrMorphing()))
+                        && !chatListView.canScrollVertically(1);
                 if (typingBubbleView != null && typingBubbleView.isShowingOrMorphing() && arr != null) {
                     for (int a = 0, N = arr.size(); a < N; a++) {
                         final MessageObject msg = arr.get(a);
@@ -24941,6 +24956,9 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 processNewMessages(arr);
+                if (followAfterBubble && !scheduled && !paused && !firstLoading) {
+                    moveScrollToLastMessage(true);
+                }
                 if (flowMessage != null) {
                     flowTypingBubbleIntoMessage(flowMessage, 0);
                 }

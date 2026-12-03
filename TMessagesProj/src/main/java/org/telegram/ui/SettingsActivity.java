@@ -442,7 +442,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             if (user == null) {
                 return;
             }
-            imageUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty), () -> {
+            imageUpdater.openMenu(v, user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty), () -> {
                 MessagesController.getInstance(currentAccount).deleteUserPhoto(null);
             }, dialog -> {
 

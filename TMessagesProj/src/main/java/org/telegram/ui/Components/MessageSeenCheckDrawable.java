@@ -25,6 +25,7 @@ public class MessageSeenCheckDrawable {
 
     private int w = -1, h = -1;
     private float oy = 4.66f;
+    private float alpha = 1f;
 
     public MessageSeenCheckDrawable(int resId, int colorKey) {
         this.resId = resId;
@@ -44,10 +45,20 @@ public class MessageSeenCheckDrawable {
         this.oy = oy;
     }
 
+    /** Draws the icon at a share of its color's alpha, to match secondary text derived the same way. */
+    public MessageSeenCheckDrawable setAlpha(float alpha) {
+        this.alpha = alpha;
+        return this;
+    }
+
+    private int getColor(Theme.ResourcesProvider resourcesProvider) {
+        return Theme.multAlpha(Theme.getColor(colorKey, resourcesProvider), alpha);
+    }
+
     public CharSequence getSpanned(Context context, Theme.ResourcesProvider resourcesProvider) {
         if (lastSpanned != null && drawable != null && AndroidUtilities.density == lastDensity) {
-            if (lastColor != Theme.getColor(colorKey, resourcesProvider)) {
-                drawable.setColorFilter(new PorterDuffColorFilter(lastColor = Theme.getColor(colorKey, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            if (lastColor != getColor(resourcesProvider)) {
+                drawable.setColorFilter(new PorterDuffColorFilter(lastColor = getColor(resourcesProvider), PorterDuff.Mode.SRC_IN));
             }
             return lastSpanned;
         }
@@ -57,7 +68,7 @@ public class MessageSeenCheckDrawable {
         SpannableStringBuilder str = new SpannableStringBuilder("v ");
         lastDensity = AndroidUtilities.density;
         drawable = context.getResources().getDrawable(resId).mutate();
-        drawable.setColorFilter(new PorterDuffColorFilter(lastColor = Theme.getColor(colorKey, resourcesProvider), PorterDuff.Mode.SRC_IN));
+        drawable.setColorFilter(new PorterDuffColorFilter(lastColor = getColor(resourcesProvider), PorterDuff.Mode.SRC_IN));
         final int w = this.w <= 0 ? drawable.getIntrinsicWidth() : AndroidUtilities.dp(this.w);
         final int h = this.h <= 0 ? drawable.getIntrinsicHeight() : AndroidUtilities.dp(this.h);
         final int oy = AndroidUtilities.dp(this.oy);

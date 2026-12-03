@@ -4203,7 +4203,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         onBlockContactClicked(true);
                         break;
                     case ProfileActionsView.KEY_SET_PHOTO:
-                        onWriteButtonClick();
+                        onWriteButtonClick(true);
                         break;
                     case ProfileActionsView.KEY_EDIT_INFO:
                         presentFragment(new UserInfoActivity());
@@ -7773,6 +7773,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void onWriteButtonClick() {
+        onWriteButtonClick(false);
+    }
+
+    /** {@code fromActions}: the photo button of the action row, its menu grows out of it in the glass. */
+    private void onWriteButtonClick(boolean fromActions) {
         if (userId != 0) {
             if (imageUpdater != null) {
                 TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
@@ -7782,11 +7787,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (user == null) {
                     return;
                 }
-                imageUpdater.openMenu(user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty), () -> {
+                final boolean hasAvatar = user.photo != null && user.photo.photo_big != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty);
+                final Runnable onDeleteAvatar = () -> {
                     MessagesController.getInstance(currentAccount).deleteUserPhoto(null);
                     cameraDrawable.setCurrentFrame(0);
                     cellCameraDrawable.setCurrentFrame(0);
-                }, dialog -> {
+                };
+                final DialogInterface.OnDismissListener onDismiss = dialog -> {
                     if (!imageUpdater.isUploadingImage()) {
                         cameraDrawable.setCustomEndFrame(86);
                         cellCameraDrawable.setCustomEndFrame(86);
@@ -7802,7 +7809,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         cameraDrawable.setCurrentFrame(0, false);
                         cellCameraDrawable.setCurrentFrame(0, false);
                     }
-                }, 0);
+                };
+                if (!fromActions || !openSetPhotoInOverlay(hasAvatar, onDeleteAvatar, onDismiss)) {
+                    imageUpdater.openMenu(hasAvatar, onDeleteAvatar, onDismiss, 0);
+                }
                 cameraDrawable.setCurrentFrame(0);
                 cameraDrawable.setCustomEndFrame(43);
                 cellCameraDrawable.setCurrentFrame(0);
@@ -8773,15 +8783,39 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return openActionMenuInOverlay(video ? ProfileActionsView.KEY_VIDEO : ProfileActionsView.KEY_CALL, io);
     }
 
+    /** The choice of a profile photo grows out of the photo button in the glass, as the bell's menu does. */
+    private boolean openSetPhotoInOverlay(boolean hasAvatar, Runnable onDeleteAvatar, DialogInterface.OnDismissListener onDismiss) {
+        final SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
+        if (!LiquidGlassTuning.isActive() || simpleActionBar == null || otherItem == null || overlay == null
+                || simpleActionBar.getOpenMenuOverlay() != null || actionsView == null) {
+            return false;
+        }
+        final ItemOptions io = ItemOptions.makeOptions(this, actionsView);
+        if (!imageUpdater.fillMenu(io, hasAvatar, onDeleteAvatar, onDismiss, 0)) {
+            return false;
+        }
+        // as the bottom sheet's hide: the camera icon plays back once the menu is gone
+        return openActionMenuInOverlay(ProfileActionsView.KEY_SET_PHOTO, io, () -> onDismiss.onDismiss(null));
+    }
+
     /** Opens {@code io} in the glass grown out of the action row's button {@code key}: the button is the menu meanwhile. */
     private boolean openActionMenuInOverlay(int key, ItemOptions io) {
+        return openActionMenuInOverlay(key, io, null);
+    }
+
+    private boolean openActionMenuInOverlay(int key, ItemOptions io, Runnable onClosed) {
         final SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
         if (overlay == null || simpleActionBar == null || otherItem == null) {
             return false;
         }
         overlayActionKey = key;
         moreOverlayFromActions = true;
-        if (!io.openInOverlay(simpleActionBar, otherItem, overlay, () -> moreOverlayFromActions = false)
+        if (!io.openInOverlay(simpleActionBar, otherItem, overlay, () -> {
+                    moreOverlayFromActions = false;
+                    if (onClosed != null) {
+                        onClosed.run();
+                    }
+                })
                 || simpleActionBar.getOpenMenuOverlay() == null) {
             moreOverlayFromActions = false;
             return false;

@@ -12,12 +12,20 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.RoundedCorner;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
+
+import app.exteraless.appearance.LiquidGlassTuning;
 
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.AnimatedFloat;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -100,7 +108,141 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
         }
+        if (attachGlass != null) {
+            attachGlass.updateColors();
+        }
+        if (slotGlass != null) {
+            slotGlass.updateColors();
+        }
         invalidate();
+    }
+
+    /* Liquid Glass: the field pill and separate glass circles for the buttons right of it */
+
+    public static final class SplitButtons {
+        /** The circles' bounds in this container's coordinates. */
+        public final RectF attach = new RectF();
+        public final RectF slot = new RectF();
+        public float attachAlpha, slotAlpha;
+        public boolean attachPressed, slotPressed;
+        /** Where the field pill ends, in this container's coordinates. */
+        public float pillRight;
+    }
+
+    public interface SplitButtonsSource {
+        /** Returns false when the input bar is not split right now. */
+        boolean fillLiquidSplit(View container, SplitButtons out);
+    }
+
+    private static final int SPLIT_VALUES = 13;
+
+    private SplitButtonsSource splitSource;
+    private BlurredBackgroundDrawable attachGlass, slotGlass;
+    private float attachGlassRadius, slotGlassRadius;
+    private final SplitButtons split = new SplitButtons();
+    private final float[] splitValues = new float[SPLIT_VALUES];
+    private boolean splitActive;
+    private final AnimatedFloat attachPress = new AnimatedFloat(this, 0, 220, CubicBezierInterpolator.EASE_OUT_QUINT);
+    private final AnimatedFloat slotPress = new AnimatedFloat(this, 0, 220, CubicBezierInterpolator.EASE_OUT_QUINT);
+    private final FloatValueHolder pillRightHolder = new FloatValueHolder(0f);
+    private SpringAnimation pillRightSpring;
+    private boolean pillRightSet;
+    private final ViewTreeObserver.OnPreDrawListener splitPreDraw = () -> {
+        if (checkSplit()) {
+            invalidate();
+        }
+        return true;
+    };
+
+    public void setSplitButtons(SplitButtonsSource source, BlurredBackgroundDrawable attachGlass, BlurredBackgroundDrawable slotGlass) {
+        if (splitSource == null && isAttachedToWindow()) {
+            getViewTreeObserver().addOnPreDrawListener(splitPreDraw);
+        }
+        splitSource = source;
+        this.attachGlass = attachGlass.setPadding(dp(7));
+        this.slotGlass = slotGlass.setPadding(dp(7));
+        invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (splitSource != null) {
+            getViewTreeObserver().addOnPreDrawListener(splitPreDraw);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        getViewTreeObserver().removeOnPreDrawListener(splitPreDraw);
+        if (pillRightSpring != null) {
+            pillRightSpring.cancel();
+        }
+        pillRightSet = false;
+    }
+
+    /** Child animations don't redraw this container, so compare the buttons every frame. */
+    private boolean checkSplit() {
+        final boolean active = splitSource != null && splitSource.fillLiquidSplit(this, split);
+        final SplitButtons s = split;
+        boolean changed = active != splitActive;
+        splitActive = active;
+        if (!active) {
+            pillRightSet = false;
+            return changed;
+        }
+        changed |= putSplit(0, s.attach.left) | putSplit(1, s.attach.top) | putSplit(2, s.attach.right) | putSplit(3, s.attach.bottom)
+            | putSplit(4, s.slot.left) | putSplit(5, s.slot.top) | putSplit(6, s.slot.right) | putSplit(7, s.slot.bottom)
+            | putSplit(8, s.attachAlpha) | putSplit(9, s.slotAlpha) | putSplit(10, s.pillRight)
+            | putSplit(11, s.attachPressed ? 1 : 0) | putSplit(12, s.slotPressed ? 1 : 0);
+        animatePillRight(s.pillRight);
+        return changed;
+    }
+
+    private boolean putSplit(int i, float value) {
+        if (splitValues[i] == value) {
+            return false;
+        }
+        splitValues[i] = value;
+        return true;
+    }
+
+    private void animatePillRight(float target) {
+        final float current = pillRightHolder.getValue();
+        if (!pillRightSet || !LiquidGlassTuning.motionEnabled() || Math.abs(target - current) > dp(140)) {
+            if (pillRightSpring != null) {
+                pillRightSpring.cancel();
+            }
+            pillRightHolder.setValue(target);
+            pillRightSet = true;
+            return;
+        }
+        if (pillRightSpring == null) {
+            pillRightSpring = new SpringAnimation(pillRightHolder);
+            pillRightSpring.setSpring(new SpringForce(target).setStiffness(520f).setDampingRatio(0.55f));
+            pillRightSpring.addUpdateListener((animation, value, velocity) -> invalidate());
+        }
+        if (target != current && (pillRightSpring.getSpring().getFinalPosition() != target || !pillRightSpring.isRunning())) {
+            pillRightSpring.animateToFinalPosition(target);
+        }
+    }
+
+    private void drawSplitGlass(Canvas canvas, BlurredBackgroundDrawable glass, RectF r, float alpha, float press, boolean attach) {
+        if (glass == null || alpha <= 0f || r.width() <= 0f || r.height() <= 0f) {
+            return;
+        }
+        final float swell = dp(2.4f) * press;
+        final float radius = r.height() / 2f + swell;
+        if (Math.abs(radius - (attach ? attachGlassRadius : slotGlassRadius)) > 0.5f) {
+            glass.setRadius(radius);
+            if (attach) attachGlassRadius = radius; else slotGlassRadius = radius;
+        }
+        final int p = dp(7);
+        glass.setBounds((int) (r.left - swell) - p, (int) (r.top - swell) - p, (int) (r.right + swell) + p, (int) (r.bottom + swell) + p);
+        glass.setElasticPressProgress(press * 0.88f);
+        glass.setAlpha((int) (255 * alpha));
+        glass.draw(canvas);
     }
 
 
@@ -266,10 +408,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
 
+        int bubbleRight = getMeasuredWidth() - Math.round(inputBubbleOffsetRight);
+        if (splitActive) {
+            // the drawable's padding (7dp) is outside the pill
+            bubbleRight = Math.min(bubbleRight, Math.round(pillRightHolder.getValue()) + dp(7));
+        }
         tmpRect.set(
             Math.round(inputBubbleOffsetLeft),
             0,
-            getMeasuredWidth() - Math.round(inputBubbleOffsetRight),
+            bubbleRight,
             inputBubbleHeightRound
         );
         tmpRect.inset(0, -dp(7));
@@ -278,6 +425,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
+
+        if (splitActive && drawInputBackground) {
+            final float bubbleAlpha = blurredBackgroundDrawable.getAlpha() / 255f;
+            final boolean motion = LiquidGlassTuning.motionEnabled();
+            drawSplitGlass(canvas, attachGlass, split.attach, split.attachAlpha * bubbleAlpha,
+                attachPress.set(motion && split.attachPressed), true);
+            drawSplitGlass(canvas, slotGlass, split.slot, split.slotAlpha * bubbleAlpha,
+                slotPress.set(motion && split.slotPressed), false);
+        }
 
         if (needDrawInAppKeyboard) {
             underKeyboardBackgroundDrawable.draw(canvas);

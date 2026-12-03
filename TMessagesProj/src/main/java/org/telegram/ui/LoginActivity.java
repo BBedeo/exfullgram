@@ -8280,7 +8280,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             };
             avatarContainer.addView(avatarOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             avatarOverlay.setOnClickListener(view -> {
-                imageUpdater.openMenu(avatar != null, () -> {
+                imageUpdater.openMenu(view, avatar != null, () -> {
                     avatar = null;
                     avatarBig = null;
                     showAvatarProgress(false, true);
