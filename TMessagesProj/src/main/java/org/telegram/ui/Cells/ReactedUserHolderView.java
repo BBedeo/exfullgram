@@ -105,6 +105,10 @@ public class ReactedUserHolderView extends FrameLayout implements Theme.Colorabl
     public static final MessageSeenCheckDrawable reactDrawable = new MessageSeenCheckDrawable(R.drawable.msg_reactions, Theme.key_windowBackgroundWhiteGrayText, 16, 16, 5.66f);
     public static final MessageSeenCheckDrawable repostDrawable = new MessageSeenCheckDrawable(R.drawable.mini_repost_story, Theme.key_stories_circle1);
     public static final MessageSeenCheckDrawable forwardDrawable = new MessageSeenCheckDrawable(R.drawable.mini_forward_story, Theme.key_stories_circle1);
+    // in menus the date line follows the menu's text colour: the list's gray is unreadable on light glass
+    public static final float MENU_SUBTITLE_ALPHA = 0.6f;
+    public static final MessageSeenCheckDrawable menuSeenDrawable = new MessageSeenCheckDrawable(R.drawable.msg_mini_checks, Theme.key_actionBarDefaultSubmenuItem).setAlpha(MENU_SUBTITLE_ALPHA);
+    public static final MessageSeenCheckDrawable menuReactDrawable = new MessageSeenCheckDrawable(R.drawable.msg_reactions, Theme.key_actionBarDefaultSubmenuItem, 16, 16, 5.66f).setAlpha(MENU_SUBTITLE_ALPHA);
 
     public ReactedUserHolderView(int style, int currentAccount, @NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
         this(style, currentAccount, context, resourcesProvider, true, true);
@@ -174,7 +178,11 @@ public class ReactedUserHolderView extends FrameLayout implements Theme.Colorabl
 
         subtitleView = new SimpleTextView(context);
         subtitleView.setTextSize(13);
-        ThemeBind.textColor(subtitleView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+        if (style == STYLE_STORY) {
+            ThemeBind.textColor(subtitleView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+        } else {
+            ThemeBind.textColor(subtitleView, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, MENU_SUBTITLE_ALPHA), resourcesProvider);
+        }
         subtitleView.setEllipsizeByGradient(true);
         subtitleView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         subtitleView.setTranslationX(LocaleController.isRTL ? AndroidUtilities.dp(30) : 0);
@@ -307,9 +315,9 @@ public class ReactedUserHolderView extends FrameLayout implements Theme.Colorabl
             if (storyItem != null) {
                 drawable = isForward ? forwardDrawable : repostDrawable;
             } else if (dateIsSeen) {
-                drawable = seenDrawable;
+                drawable = style == STYLE_STORY ? seenDrawable : menuSeenDrawable;
             } else {
-                drawable = reactDrawable;
+                drawable = style == STYLE_STORY ? reactDrawable : menuReactDrawable;
             }
             SpannableStringBuilder ssb = new SpannableStringBuilder();
             ssb.append(drawable.getSpanned(getContext(), resourcesProvider));

@@ -256,6 +256,25 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         delegate = imageUpdaterDelegate;
     }
 
+    /**
+     * With Liquid Glass the choice grows out of {@code button}, as the header menus do; otherwise, or when
+     * this updater opens the attach menu straight away, it is the usual bottom sheet.
+     */
+    public void openMenu(View button, boolean hasAvatar, Runnable onDeleteAvatar, DialogInterface.OnDismissListener onDismiss, int type) {
+        if (button != null && button.isAttachedToWindow() && app.exteraless.appearance.LiquidGlassTuning.isActive()) {
+            final ItemOptions options = ItemOptions.makeOptions(parentFragment, button).growFrom(button);
+            if (fillMenu(options, hasAvatar, onDeleteAvatar, onDismiss, type)) {
+                if (onDismiss != null) {
+                    // as the bottom sheet's hide listener: callers play their camera icon back here
+                    options.setOnDismiss(() -> onDismiss.onDismiss(null));
+                }
+                options.show();
+                return;
+            }
+        }
+        openMenu(hasAvatar, onDeleteAvatar, onDismiss, type);
+    }
+
     public void openMenu(boolean hasAvatar, Runnable onDeleteAvatar, DialogInterface.OnDismissListener onDismiss, int type) {
         if (parentFragment == null || parentFragment.getParentActivity() == null) {
             return;
@@ -281,7 +300,33 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         ArrayList<CharSequence> items = new ArrayList<>();
         ArrayList<Integer> icons = new ArrayList<>();
         ArrayList<Integer> ids = new ArrayList<>();
+        collectMenuItems(hasAvatar, items, icons, ids);
 
+        int[] iconsRes = new int[icons.size()];
+        for (int i = 0, N = icons.size(); i < N; i++) {
+            iconsRes[i] = icons.get(i);
+        }
+
+        builder.setItems(items.toArray(new CharSequence[0]), iconsRes, (dialogInterface, i) -> {
+            runMenuItem(ids.get(i), onDeleteAvatar, onDismiss);
+        });
+        BottomSheet sheet = builder.create();
+        sheet.setOnHideListener(onDismiss);
+        parentFragment.showDialog(sheet);
+        if (hasAvatar) {
+            sheet.setItemColor(items.size() - 1, Theme.getColor(Theme.key_text_RedBold), Theme.getColor(Theme.key_text_RedRegular));
+            final int index = items.size() - 1;
+            if (index >= 0 && index < sheet.getItemViews().size()) {
+                final BottomSheet.BottomSheetCell cell = sheet.getItemViews().get(index);
+                if (cell != null && cell.getTextView() != null && cell.getImageView() != null) {
+                    ThemeBind.textColor(cell.getTextView(), Theme.key_text_RedBold);
+                    ThemeBind.colorFilter(cell.getImageView(), Theme.key_text_RedRegular, PorterDuff.Mode.MULTIPLY);
+                }
+            }
+        }
+    }
+
+    private void collectMenuItems(boolean hasAvatar, ArrayList<CharSequence> items, ArrayList<Integer> icons, ArrayList<Integer> ids) {
         if (hasAvatar && parentFragment instanceof ProfileActivity) {
             items.add(LocaleController.getString(R.string.Open));
             icons.add(R.drawable.msg_view_file);
@@ -318,59 +363,60 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
             icons.add(R.drawable.msg_delete);
             ids.add(ID_REMOVE_PHOTO);
         }
+    }
 
-        int[] iconsRes = new int[icons.size()];
-        for (int i = 0, N = icons.size(); i < N; i++) {
-            iconsRes[i] = icons.get(i);
-        }
-
-        builder.setItems(items.toArray(new CharSequence[0]), iconsRes, (dialogInterface, i) -> {
-            int id = ids.get(i);
-            switch (id) {
-                case ID_OPEN_ATTACH:
-                    openAttachMenu(onDismiss);
-                    break;
-                case ID_OPEN_AVATAR:
-                    TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
-                    if (user != null && user.photo != null && user.photo.photo_big != null) {
-                        PhotoViewer.getInstance().setParentActivity(parentFragment.getParentActivity());
-                        if (user.photo.dc_id != 0) {
-                            user.photo.photo_big.dc_id = user.photo.dc_id;
-                        }
-                        PhotoViewer.getInstance().openPhoto(user.photo.photo_big, ((ProfileActivity) parentFragment).provider);
+    private void runMenuItem(int id, Runnable onDeleteAvatar, DialogInterface.OnDismissListener onDismiss) {
+        switch (id) {
+            case ID_OPEN_ATTACH:
+                openAttachMenu(onDismiss);
+                break;
+            case ID_OPEN_AVATAR:
+                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
+                if (user != null && user.photo != null && user.photo.photo_big != null) {
+                    PhotoViewer.getInstance().setParentActivity(parentFragment.getParentActivity());
+                    if (user.photo.dc_id != 0) {
+                        user.photo.photo_big.dc_id = user.photo.dc_id;
                     }
-                    break;
-                case ID_TAKE_PHOTO:
-                    openCamera();
-                    break;
-                case ID_UPLOAD_FROM_GALLERY:
-                    openGallery();
-                    break;
-                case ID_SEARCH_WEB:
-                    openSearch();
-                    break;
-                case ID_REMOVE_PHOTO:
-                    onDeleteAvatar.run();
-                    break;
-                case ID_RECORD_VIDEO:
-                    openVideoCamera();
-                    break;
-            }
-        });
-        BottomSheet sheet = builder.create();
-        sheet.setOnHideListener(onDismiss);
-        parentFragment.showDialog(sheet);
-        if (hasAvatar) {
-            sheet.setItemColor(items.size() - 1, Theme.getColor(Theme.key_text_RedBold), Theme.getColor(Theme.key_text_RedRegular));
-            final int index = items.size() - 1;
-            if (index >= 0 && index < sheet.getItemViews().size()) {
-                final BottomSheet.BottomSheetCell cell = sheet.getItemViews().get(index);
-                if (cell != null && cell.getTextView() != null && cell.getImageView() != null) {
-                    ThemeBind.textColor(cell.getTextView(), Theme.key_text_RedBold);
-                    ThemeBind.colorFilter(cell.getImageView(), Theme.key_text_RedRegular, PorterDuff.Mode.MULTIPLY);
+                    PhotoViewer.getInstance().openPhoto(user.photo.photo_big, ((ProfileActivity) parentFragment).provider);
                 }
-            }
+                break;
+            case ID_TAKE_PHOTO:
+                openCamera();
+                break;
+            case ID_UPLOAD_FROM_GALLERY:
+                openGallery();
+                break;
+            case ID_SEARCH_WEB:
+                openSearch();
+                break;
+            case ID_REMOVE_PHOTO:
+                onDeleteAvatar.run();
+                break;
+            case ID_RECORD_VIDEO:
+                openVideoCamera();
+                break;
         }
+    }
+
+    /**
+     * The same choice as {@link #openMenu} in a menu that grows out of a button: fills {@code options} with it.
+     * False when this updater opens the attach menu straight away, the caller then calls {@link #openMenu}.
+     */
+    public boolean fillMenu(ItemOptions options, boolean hasAvatar, Runnable onDeleteAvatar, DialogInterface.OnDismissListener onDismiss, int type) {
+        if (parentFragment == null || parentFragment.getParentActivity() == null || useAttachMenu) {
+            return false;
+        }
+        canceled = false;
+        this.type = type;
+        final ArrayList<CharSequence> items = new ArrayList<>();
+        final ArrayList<Integer> icons = new ArrayList<>();
+        final ArrayList<Integer> ids = new ArrayList<>();
+        collectMenuItems(hasAvatar, items, icons, ids);
+        for (int i = 0; i < items.size(); i++) {
+            final int id = ids.get(i);
+            options.add(icons.get(i), items.get(i), id == ID_REMOVE_PHOTO, () -> runMenuItem(id, onDeleteAvatar, onDismiss));
+        }
+        return true;
     }
 
     public void setSearchAvailable(boolean value) {

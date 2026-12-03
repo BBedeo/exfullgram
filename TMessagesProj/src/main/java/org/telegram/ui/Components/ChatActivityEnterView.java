@@ -48,6 +48,7 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.view.ViewParent;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.TransitionDrawable;
@@ -160,6 +161,7 @@ import org.telegram.messenger.SharedPrefsHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.Components.chat.ChatInputViewsContainer;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraController;
@@ -3160,6 +3162,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public boolean onTouchEvent(MotionEvent motionEvent) {
                 if (isLiveComment) return false;
+                final int glassAction = motionEvent.getActionMasked();
+                if (glassAction == MotionEvent.ACTION_DOWN) {
+                    micGlassPressed = true;
+                } else if (glassAction == MotionEvent.ACTION_UP || glassAction == MotionEvent.ACTION_CANCEL) {
+                    micGlassPressed = false;
+                }
                 if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories)
                     return super.onTouchEvent(motionEvent);
                 createRecordCircle();
@@ -3404,7 +3412,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 boolean isMenuState = isAudioVideoSendButtonInMenuState();
-                if (!audioVideoButtonContainerForbidden && !isMenuState) {
+                // with the split Liquid Glass bar the mic sits in its own glass circle instead of a blue disc
+                if (!audioVideoButtonContainerForbidden && !isMenuState && !liquidSplitButtons) {
                     float s = 1;
                     if (expandStickersButton != null) {
                         if (expandStickersButton.getVisibility() == View.VISIBLE) {
@@ -10273,6 +10282,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
             layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, doneButton.width() - dp(DEFAULT_HEIGHT)));
         }
+        if (liquidSplitButtons) {
+            layoutParams.rightMargin += dp(2 * LIQUID_SPLIT_GAP);
+        }
         if (oldRightMargin != layoutParams.rightMargin) {
             messageEditText.setLayoutParams(layoutParams);
         }
@@ -12002,7 +12014,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         boolean isMenuState = isAudioVideoSendButtonInMenuState();
-        int color = audioVideoButtonContainerForbidden || isMenuState
+        int color = audioVideoButtonContainerForbidden || isMenuState || liquidSplitButtons
                 ? getThemedColor(Theme.key_glass_defaultIcon)
                 : Color.WHITE;
         setIconColorFilter(audioVideoSendButton, new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
@@ -16772,6 +16784,117 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean isSendButtonEnabled() {
         return sendButtonEnabled && streamingState != BotForumHelper.SteamingSendButtonState.BLOCKING;
+    }
+
+    /* Liquid Glass split bar: the field pill, then the attach and mic buttons in glass circles of their own */
+
+    private static final int LIQUID_SPLIT_GAP = 6;
+    private boolean liquidSplitButtons;
+    private boolean micGlassPressed;
+    private final RectF liquidSplitTmp = new RectF();
+
+    public void setLiquidSplitButtons(boolean enabled) {
+        if (liquidSplitButtons == enabled) {
+            return;
+        }
+        liquidSplitButtons = enabled;
+        final int gap = enabled ? dp(LIQUID_SPLIT_GAP) : 0;
+        setRightMargin(attachButton, gap);
+        setRightMargin(scheduledButton, gap);
+        setRightMargin(attachLayout, dp(DEFAULT_HEIGHT) + 2 * gap);
+        setRightMargin(richButton, enabled ? dp(DEFAULT_HEIGHT + LIQUID_SPLIT_GAP) : 0);
+        updateFieldRight(lastAttachVisible);
+        updateAudioVideoSendButtonColor();
+        if (audioVideoButtonContainer != null) {
+            audioVideoButtonContainer.invalidate();
+        }
+    }
+
+    private static void setRightMargin(View view, int margin) {
+        if (view == null || !(view.getLayoutParams() instanceof MarginLayoutParams)) {
+            return;
+        }
+        final MarginLayoutParams lp = (MarginLayoutParams) view.getLayoutParams();
+        if (lp.rightMargin != margin) {
+            lp.rightMargin = margin;
+            view.setLayoutParams(lp);
+        }
+    }
+
+    /** Fills where the glass circles and the end of the field pill are, in the container's coordinates. */
+    public boolean fillLiquidSplit(View container, ChatInputViewsContainer.SplitButtons out) {
+        if (!liquidSplitButtons) {
+            return false;
+        }
+        if (getVisibility() != VISIBLE || textFieldContainer == null
+                || botWebViewButton != null && botWebViewButton.getVisibility() == VISIBLE
+                || glassBoundsIn(this, container, liquidSplitTmp) <= 0f) {
+            // the pill is full width again, so is its reply panel
+            setRightMargin(topView, 0);
+            return false;
+        }
+        final float barRight = liquidSplitTmp.right;
+
+        out.attachAlpha = attachButton == null ? 0f : glassBoundsIn(attachButton, container, out.attach);
+        out.attachPressed = attachButton != null && attachButton.isPressed();
+
+        // the place of the mic: whichever of its buttons shows, except the blue send button that draws itself
+        View slotView = null;
+        float slotAlpha = 0f;
+        for (int i = 0; i < sendButtonContainer.getChildCount(); i++) {
+            final View child = sendButtonContainer.getChildAt(i);
+            if (child == sendButton) {
+                continue;
+            }
+            final float a = glassBoundsIn(child, container, liquidSplitTmp);
+            if (a > slotAlpha) {
+                slotAlpha = a;
+                slotView = child;
+                out.slot.set(liquidSplitTmp);
+            }
+        }
+        out.slotAlpha = slotAlpha;
+        out.slotPressed = slotView != null && (slotView == audioVideoButtonContainer ? micGlassPressed || slotView.isPressed() : slotView.isPressed());
+
+        // shortcut: the slow mode timer is the only wider button of that place, its extra width counts in proportion to how shown it is
+        float slotWidth = dp(DEFAULT_HEIGHT);
+        if (slowModeButton != null && slowModeButton.getVisibility() == VISIBLE) {
+            slotWidth += Math.max(0, slowModeButton.getWidth() - dp(DEFAULT_HEIGHT)) * slowModeButton.getAlpha();
+        }
+        final float attachShown = Utilities.clamp01(out.attachAlpha);
+        final int cut = Math.round(slotWidth + dp(LIQUID_SPLIT_GAP) + attachShown * dp(DEFAULT_HEIGHT + LIQUID_SPLIT_GAP));
+        out.pillRight = barRight - cut;
+        // the reply, edit and forward panel lives in the pill too
+        setRightMargin(topView, cut);
+        return true;
+    }
+
+    /** The view's bounds with its own scale in the ancestor's coordinates; returns how visible it is. */
+    private static float glassBoundsIn(View view, View ancestor, RectF out) {
+        float alpha = 1f;
+        out.set(0, 0, view.getWidth(), view.getHeight());
+        View v = view;
+        while (true) {
+            if (v.getVisibility() != VISIBLE) {
+                alpha = 0f;
+            }
+            alpha *= v.getAlpha();
+            // translation, scale and pivot of every level, e.g. the send buttons' container shrinks while recording
+            if (!v.getMatrix().isIdentity()) {
+                v.getMatrix().mapRect(out);
+            }
+            out.offset(v.getLeft(), v.getTop());
+            final ViewParent parent = v.getParent();
+            if (!(parent instanceof View)) {
+                return 0f;
+            }
+            final View p = (View) parent;
+            out.offset(-p.getScrollX(), -p.getScrollY());
+            if (p == ancestor) {
+                return alpha;
+            }
+            v = p;
+        }
     }
 
     private void updateAttachButtonTranslationX() {

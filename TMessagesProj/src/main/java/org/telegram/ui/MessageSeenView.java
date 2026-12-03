@@ -39,6 +39,7 @@ import org.telegram.tgnet.Vector;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.ui.Cells.ReactedUserHolderView;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.AvatarsDrawable;
@@ -390,8 +391,8 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
 
         TLObject object;
 
-        private static MessageSeenCheckDrawable seenDrawable = new MessageSeenCheckDrawable(R.drawable.msg_mini_checks, Theme.key_windowBackgroundWhiteGrayText);
-        private static MessageSeenCheckDrawable votedDrawable = new MessageSeenCheckDrawable(R.drawable.mini_checklist_done_outline, Theme.key_windowBackgroundWhiteGrayText);
+        private static MessageSeenCheckDrawable seenDrawable = new MessageSeenCheckDrawable(R.drawable.msg_mini_checks, Theme.key_actionBarDefaultSubmenuItem).setAlpha(ReactedUserHolderView.MENU_SUBTITLE_ALPHA);
+        private static MessageSeenCheckDrawable votedDrawable = new MessageSeenCheckDrawable(R.drawable.mini_checklist_done_outline, Theme.key_actionBarDefaultSubmenuItem).setAlpha(ReactedUserHolderView.MENU_SUBTITLE_ALPHA);
 
         public UserCell(Context context) {
             super(context);
@@ -413,7 +414,8 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
             readView.setLines(1);
             readView.setEllipsize(TextUtils.TruncateAt.END);
             readView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            ThemeBind.textColor(readView, Theme.key_windowBackgroundWhiteGrayText);
+            // the menu's text colour, as in the reactions list: the list's gray is unreadable on light glass
+            ThemeBind.textColor(readView, ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, ReactedUserHolderView.MENU_SUBTITLE_ALPHA));
             readView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
             if (LocaleController.isRTL) {

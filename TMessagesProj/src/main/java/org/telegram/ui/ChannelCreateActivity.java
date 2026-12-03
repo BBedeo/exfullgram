@@ -587,7 +587,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             avatarOverlay.setContentDescription(LocaleController.getString(R.string.ChatSetPhotoOrVideo));
             frameLayout.addView(avatarOverlay, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 12, LocaleController.isRTL ? 16 : 0, 12));
             avatarOverlay.setOnClickListener(view -> {
-                imageUpdater.openMenu(avatar != null, () -> {
+                imageUpdater.openMenu(view, avatar != null, () -> {
                     avatar = null;
                     avatarBig = null;
                     inputPhoto = null;

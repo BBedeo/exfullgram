@@ -281,7 +281,15 @@ public class ProfileActionsView extends View {
     private float getItemWidth() {
         int w = getMeasuredWidth();
         float betweenPadding = xpadding / 2f;
-        return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
+        final float width = (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
+        // Liquid Glass circles: two or three buttons stay together in the middle instead of spreading to the edges
+        return GlassTokens.isActive() ? Math.min(width, dp(84)) : width;
+    }
+
+    /** Left edge of the first button: the row is centred when the buttons do not fill the width. */
+    private float getItemsLeft(float width) {
+        final float row = width * activeCount + xpadding / 2f * Math.max(0, activeCount - 1);
+        return Math.max(xpadding, (getMeasuredWidth() - row) / 2f);
     }
 
     @Override
@@ -305,7 +313,7 @@ public class ProfileActionsView extends View {
 
         final float betweenPadding = xpadding / 2f;
         final float width = getItemWidth();
-        float left = xpadding;
+        float left = getItemsLeft(width);
         float r = getRoundRadius();
 
         Action newFirstAction = null, newLastAction = null;
@@ -1127,7 +1135,7 @@ public class ProfileActionsView extends View {
             int c = actions.size();
             final float betweenPadding = xpadding / 2f;
             final float width = getItemWidth();
-            float left = xpadding;
+            float left = getItemsLeft(width);
 
             for (int i = 0; i < c; i++) {
                 Action action = actions.get(i);

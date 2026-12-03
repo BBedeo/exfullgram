@@ -525,7 +525,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         };
         editTextContainer.addView(avatarOverlay, LayoutHelper.createFrame(64, 64, Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 16, 16, LocaleController.isRTL ? 16 : 0, 16));
         avatarOverlay.setOnClickListener(view -> {
-            imageUpdater.openMenu(avatar != null, () -> {
+            imageUpdater.openMenu(view, avatar != null, () -> {
                 avatar = null;
                 avatarBig = null;
                 inputPhoto = null;
