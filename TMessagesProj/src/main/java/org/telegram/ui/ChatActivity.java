@@ -9024,6 +9024,8 @@ public class ChatActivity extends BaseFragment implements
                     if (!glassMorph.start(fromId, glassSourceFor(fromId), toId, glassSourceFor(toId))) {
                         chatActivityEnterView.setGlassMorphReturning(false);
                     }
+                } else {
+                    chatActivityEnterView.setGlassMorphReturning(false);
                 }
             });
         }
