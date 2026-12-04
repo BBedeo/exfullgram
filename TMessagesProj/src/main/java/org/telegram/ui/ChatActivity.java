@@ -9013,13 +9013,17 @@ public class ChatActivity extends BaseFragment implements
 
                     @Override
                     public void onMorphEnd() {
+                        chatActivityEnterView.setGlassMorphReturning(false);
                         onBottomItemsVisibilityChanged();
                     }
                 });
             chatInputViewsContainer.setGlassMorph(glassMorph);
             bottomViewsVisibilityController.setOnPriorityChangedListener((fromId, toId, animated) -> {
                 if (animated && glassMorph != null && !paused && fragmentView != null) {
-                    glassMorph.start(fromId, glassSourceFor(fromId), toId, glassSourceFor(toId));
+                    chatActivityEnterView.setGlassMorphReturning(toId == MESSAGE_INPUT_CONTAINER);
+                    if (!glassMorph.start(fromId, glassSourceFor(fromId), toId, glassSourceFor(toId))) {
+                        chatActivityEnterView.setGlassMorphReturning(false);
+                    }
                 }
             });
         }
