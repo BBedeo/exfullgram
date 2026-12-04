@@ -166,4 +166,19 @@ public class GlassMorphTest {
             last = f;
         }
     }
+
+    @Test
+    public void joinedInputCapsulesMorphCleanly() {
+        final float[] joinedField = shapes(
+            new float[] {16, 0, 314, 44, 22, 0},
+            new float[] {320, 0, 408, 44, 22, 0}
+        );
+        final float[] actions = capsules();
+        final float[] out = new float[GlassMorph.MAX * S];
+
+        assertTrue(GlassMorph.mergeRadius(joinedField, 2, 1f) > 0f);
+        assertEquals(2, GlassMorph.frame(joinedField, 2, actions, 2, 0.5f, 1f, out));
+        assertSameSet(actions, 2, out, GlassMorph.frame(joinedField, 2, actions, 2, 1f, 1f, out));
+        assertSameSet(joinedField, 2, out, GlassMorph.frame(actions, 2, joinedField, 2, 1f, 1f, out));
+    }
 }

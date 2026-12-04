@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""With Liquid Glass on, the chat input bar is a header-glass pill plus separate glass circles.
+"""With Liquid Glass on, the chat input bar is a header-glass pill plus a joined attach/mic glass capsule.
 
-The attach and mic buttons sit in their own glass circles right of the field pill; the pill edge
-follows them on a spring. With Liquid Glass off the bar stays exactly as upstream draws it.
+The attach and mic buttons share a single glass capsule right of the field pill with zero gap
+between them; typing collapses attach while the capsule's left edge and pill edge follow on a
+spring. With Liquid Glass off the bar stays exactly as upstream draws it.
 """
 import pathlib
 import re
@@ -25,9 +26,13 @@ need(container, "SpringAnimation", "ChatInputViewsContainer: the pill edge must 
 need(container, "setElasticPressProgress(", "ChatInputViewsContainer: pressed circles must use the elastic lens")
 need(container, "LiquidGlassTuning.motionEnabled()", "ChatInputViewsContainer: jelly motion must respect the motion setting")
 need(container, "addOnPreDrawListener(", "ChatInputViewsContainer: button animations must redraw the glass")
+need(container, "private float computeJoinedCapsule(", "ChatInputViewsContainer: attach and mic must render as one joined glass capsule")
 
 need(enter, "public boolean fillLiquidSplit(", "ChatActivityEnterView: fillLiquidSplit is missing")
 need(enter, "public void setLiquidSplitButtons(", "ChatActivityEnterView: setLiquidSplitButtons is missing")
+need(enter, "setRightMargin(attachButton, 0);", "ChatActivityEnterView: attachButton must sit flush against the mic slot")
+need(enter, "out.attachFullLeft =", "ChatActivityEnterView: fillLiquidSplit must report attachFullLeft for smooth contraction")
+need(enter, "public void setGlassMorphReturning(", "ChatActivityEnterView: setGlassMorphReturning is required for return morphs")
 need(enter, "!audioVideoButtonContainerForbidden && !isMenuState && !liquidSplitButtons",
      "ChatActivityEnterView: the mic must not draw its blue disc on the glass circle")
 need(enter, "!captionNearAttach && !recordShown && keepsAttachWhileTyping()",
@@ -39,6 +44,7 @@ split = re.search(r"liquidInputSplit = (.+?);", chat)
 if not split or "LiquidGlassTuning.isActive()" not in split[1]:
     errors.append("ChatActivity: the split bar must be gated on LiquidGlassTuning.isActive()")
 need(chat, "chatActivityEnterView.setLiquidSplitButtons(true);", "ChatActivity: the split bar is never enabled")
+need(chat, "chatActivityEnterView.setGlassMorphReturning(", "ChatActivity: return morphs must keep the joined capsule geometry")
 island = re.search(r"setInputIslandBubbleDrawable\((.+?)\);\n", chat, re.S)
 if not island or "topPanelChatActivity" not in island[1] or "setHeaderGlassLens(true)" not in island[1]:
     errors.append("ChatActivity: the input pill must use the chat header's glass and lens")
