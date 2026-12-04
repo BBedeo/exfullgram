@@ -1,41 +1,39 @@
-# Тесты каталога плагинов
+# Plugin Corpus Verification Suite
 
-Статические проверки поверх корпуса плагинов exteraGram. Джавы и устройства не требуют,
-гоняются обычным CPython.
+Static checks executed over a corpus of exteraGram plugins. Requires standard CPython only — no JVM
+or Android device needed.
 
-```
+```bash
 python3 -m pytest tests/ -q
 ```
 
-Полный проход — около пяти минут, почти всё время уходит на разбор `mapping.txt` R8
-и на AST восьмисот плагинов.
+A full run takes ~5 minutes, mostly spent parsing the R8 `mapping.txt` and walking the AST of ~800 plugins.
 
-## Корпус
+## Corpus Setup
 
-Корпус в репозиторий не входит (77 МБ). По умолчанию тесты ищут его в
-`/home/coral/openExtera/plugin-corpus`, путь переопределяется переменными окружения:
+The plugin corpus is excluded from git (~77 MB). By default tests look under
+`/home/coral/openExtera/plugin-corpus`, overridable via environment variables:
 
-| переменная | что содержит |
+| Variable | Contents |
 |---|---|
-| `EXTERALESS_PLUGIN_CORPUS` | каталог с `*.plugin` — по одному Python-файлу на плагин |
-| `EXTERALESS_PLUGIN_ARCHIVES` | каталог с `*.eaf` — ZIP-архивы многофайловых плагинов |
+| `EXTERALESS_PLUGIN_CORPUS` | Directory of single-file `*.plugin` Python scripts |
+| `EXTERALESS_PLUGIN_ARCHIVES` | Directory of multi-file `*.eaf` ZIP plugin archives |
 
-Если каталога нет, тесты скипаются, а не падают.
+If these directories are absent, corpus tests skip cleanly rather than failing.
 
-Собрать корпус заново: выгрузки каталогов плагинов из Telegram (папки `ChatExport_*`)
-плюс `git clone https://github.com/KangelPlugins/Plugins-Store`, дедупликация по sha256
-содержимого. ZIP-архивы (`.eaf`) кладутся отдельно от исходников — это не Python.
+To rebuild the corpus from scratch: combine exported plugin channels (`ChatExport_*`) with
+`git clone https://github.com/KangelPlugins/Plugins-Store` and deduplicate by file SHA-256.
+`.eaf` archives belong in a separate directory because they are ZIP packages rather than plain Python.
 
-## Базовые списки
+## Baselines
 
-`tests/baselines/*.json` — известные дыры на момент записи. Тест падает только на том,
-чего в списке нет, иначе на 104 непортированных Java-классах он был бы красным всегда.
-Когда дыру закрывают, запись из списка убирают: тест показывает такие остатки в тексте
-ошибки, но из-за них не падает.
+`tests/baselines/*.json` records known unported gaps at snapshot time. Tests fail only on regressions
+outside the baseline (avoiding constant noise across unported Java classes). Once a gap is closed,
+remove its entry from the baseline JSON; stale resolved entries are reported in test diagnostics
+without failing the run.
 
-## R8
+## R8 Mapping Checks
 
-Проверки шринкинга читают `TMessagesProj/build/outputs/mapping/release/`. Если этих
-артефактов нет или они старше `proguard-rules.pro`, проверки скипаются с указанием
-правила, которого не было в том билде, — зелёный результат на протухшем маппинге ничего
-не значит.
+Shrinking checks read `TMessagesProj/build/outputs/mapping/release/`. If mapping artifacts are missing
+or older than `proguard-rules.pro`, R8 checks skip with the missing/stale rule details so stale green
+results never mask broken keep rules.
