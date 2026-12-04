@@ -3139,6 +3139,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (!isSendButtonEnabled()) {
                     return false;
                 }
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !isOverShownButton(event.getX(), event.getY())) {
+                    return false;
+                }
                 return super.onTouchEvent(event);
             }
         };
@@ -10282,8 +10285,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
             layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, doneButton.width() - dp(DEFAULT_HEIGHT)));
         }
+        if (liquidSplitButtons && (attachVisible == 1 || attachVisible == 2)) {
+            final int sendExtra = sendButton != null ? Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)) : 0;
+            final int slowExtra = slowModeButton != null && slowModeButton.getVisibility() == VISIBLE
+                    ? Math.max(0, slowModeButton.getWidth() - dp(DEFAULT_HEIGHT)) : 0;
+            final int buttonShift = Math.max(sendExtra, slowExtra);
+            if (buttonShift > 0) {
+                layoutParams.rightMargin = Math.max(layoutParams.rightMargin, dp(50) + buttonShift);
+            }
+        }
         if (liquidSplitButtons) {
-            layoutParams.rightMargin += dp(2 * LIQUID_SPLIT_GAP);
+            layoutParams.rightMargin += dp(attachVisible == 1 || attachVisible == 2 ? LIQUID_SPLIT_GAP : 2 * LIQUID_SPLIT_GAP);
         }
         if (oldRightMargin != layoutParams.rightMargin) {
             messageEditText.setLayoutParams(layoutParams);
@@ -16787,12 +16799,18 @@ public class ChatActivityEnterView extends FrameLayout implements
         return sendButtonEnabled && streamingState != BotForumHelper.SteamingSendButtonState.BLOCKING;
     }
 
-    /* Liquid Glass split bar: the field pill, then the attach and mic buttons in glass circles of their own */
+    /* Liquid Glass split bar: the field pill, then the attach and mic buttons joined in a single sliding glass capsule */
 
     private static final int LIQUID_SPLIT_GAP = 6;
     private boolean liquidSplitButtons;
     private boolean micGlassPressed;
+    private boolean glassMorphReturning;
     private final RectF liquidSplitTmp = new RectF();
+    private final float[] liquidRestAlphaTmp = new float[1];
+
+    public void setGlassMorphReturning(boolean returning) {
+        this.glassMorphReturning = returning;
+    }
 
     public void setLiquidSplitButtons(boolean enabled) {
         if (liquidSplitButtons == enabled) {
@@ -16800,11 +16818,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         liquidSplitButtons = enabled;
         final int gap = enabled ? dp(LIQUID_SPLIT_GAP) : 0;
-        setRightMargin(attachButton, gap);
+        setRightMargin(attachButton, 0);
         setRightMargin(scheduledButton, gap);
-        setRightMargin(attachLayout, dp(DEFAULT_HEIGHT) + 2 * gap);
+        setRightMargin(attachLayout, dp(DEFAULT_HEIGHT) + gap);
         setRightMargin(richButton, enabled ? dp(DEFAULT_HEIGHT + LIQUID_SPLIT_GAP) : 0);
         updateFieldRight(lastAttachVisible);
+        updateAttachButtonTranslationX();
         updateAudioVideoSendButtonColor();
         if (audioVideoButtonContainer != null) {
             audioVideoButtonContainer.invalidate();
@@ -16812,7 +16831,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     /**
-     * Upstream keeps the attach button in the input while there is text. Split into its own glass circle it
+     * Upstream keeps the attach button in the input while there is text. Split into its own glass capsule it
      * reads as a stuck button, so with Liquid Glass it leaves with the text unless "keep the attach button" is on.
      */
     private boolean keepsAttachWhileTyping() {
@@ -16830,64 +16849,107 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
-    /** Fills where the glass circles and the end of the field pill are, in the container's coordinates. */
+    /** Fills where the joined glass capsule and the end of the field pill are, in the container's coordinates. */
     public boolean fillLiquidSplit(View container, ChatInputViewsContainer.SplitButtons out) {
         if (!liquidSplitButtons) {
             return false;
         }
-        if (getVisibility() != VISIBLE || textFieldContainer == null
-                || botWebViewButton != null && botWebViewButton.getVisibility() == VISIBLE
-                || glassBoundsIn(this, container, liquidSplitTmp) <= 0f) {
+        final float barAlpha = getVisibility() == VISIBLE && textFieldContainer != null
+                && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE)
+                ? glassBoundsIn(this, container, liquidSplitTmp, liquidRestAlphaTmp) : 0f;
+        final float barRestAlpha = barAlpha > 0f || (glassMorphReturning && getVisibility() == VISIBLE && textFieldContainer != null
+                && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE))
+                ? liquidRestAlphaTmp[0] : 0f;
+        if (barRestAlpha <= 0f || (barAlpha <= 0f && !glassMorphReturning)) {
             // the pill is full width again, so is its reply panel
             setRightMargin(topView, 0);
             return false;
         }
         final float barRight = liquidSplitTmp.right;
+        updateAttachButtonTranslationX();
 
-        out.attachAlpha = attachButton == null ? 0f : glassBoundsIn(attachButton, container, out.attach);
+        out.attachAlpha = attachButton == null ? 0f : glassBoundsIn(attachButton, container, out.attach, liquidRestAlphaTmp);
+        out.attachRestAlpha = attachButton == null ? 0f : liquidRestAlphaTmp[0];
         out.attachPressed = attachButton != null && attachButton.isPressed();
+        out.attachFullLeft = attachButton != null && attachButton.getWidth() > 0
+                ? (out.attach.left + out.attach.right) * 0.5f - dp(DEFAULT_HEIGHT) * 0.5f
+                : barRight - dp(DEFAULT_HEIGHT);
 
         // the place of the mic: whichever of its buttons shows, except the blue send button that draws itself
         View slotView = null;
         float slotAlpha = 0f;
+        float slotRestAlpha = 0f;
+        final boolean sendCrossfading = sendButton != null && sendButton.getVisibility() == VISIBLE && sendButton.getAlpha() > 0f && audioVideoSendButton != null;
         for (int i = 0; i < sendButtonContainer.getChildCount(); i++) {
             final View child = sendButtonContainer.getChildAt(i);
             if (child == sendButton) {
                 continue;
             }
-            final float a = glassBoundsIn(child, container, liquidSplitTmp);
-            if (a > slotAlpha) {
+            float a = glassBoundsIn(child, container, liquidSplitTmp, liquidRestAlphaTmp);
+            float ra = liquidRestAlphaTmp[0];
+            if (child == audioVideoButtonContainer && sendCrossfading) {
+                final float av = audioVideoSendButton.getAlpha();
+                a *= av;
+                ra *= av;
+            }
+            if (a > slotAlpha || (glassMorphReturning && ra > slotRestAlpha)) {
                 slotAlpha = a;
+                slotRestAlpha = ra;
                 slotView = child;
                 out.slot.set(liquidSplitTmp);
             }
         }
-        out.slotAlpha = slotAlpha;
-        out.slotPressed = slotView != null && (slotView == audioVideoButtonContainer ? micGlassPressed || slotView.isPressed() : slotView.isPressed());
-
         // shortcut: the slow mode timer is the only wider button of that place, its extra width counts in proportion to how shown it is
         float slotWidth = dp(DEFAULT_HEIGHT);
         if (slowModeButton != null && slowModeButton.getVisibility() == VISIBLE) {
-            slotWidth += Math.max(0, slowModeButton.getWidth() - dp(DEFAULT_HEIGHT)) * slowModeButton.getAlpha();
+            final float slowAlpha = slowModeButton.getAlpha();
+            slotWidth += Math.max(0, slowModeButton.getWidth() - dp(DEFAULT_HEIGHT)) * slowAlpha;
+            if (slowAlpha > 0f && out.slot.width() > 0f && slotWidth > out.slot.width()) {
+                out.slot.left = Math.min(out.slot.left, barRight - slotWidth);
+            }
+            slotAlpha = Math.max(slotAlpha, slowAlpha * (glassMorphReturning ? 1f : getAlpha()));
+            slotRestAlpha = Math.max(slotRestAlpha, slowAlpha);
         }
-        final float attachShown = Utilities.clamp01(out.attachAlpha);
-        final int cut = Math.round(slotWidth + dp(LIQUID_SPLIT_GAP) + attachShown * dp(DEFAULT_HEIGHT + LIQUID_SPLIT_GAP));
+        out.slotAlpha = slotAlpha;
+        out.slotRestAlpha = slotRestAlpha;
+        out.slotPressed = slotView != null && (slotView == audioVideoButtonContainer ? micGlassPressed || slotView.isPressed() : slotView.isPressed());
+        out.slotScaled = sendButtonContainer.getScaleY() < 0.98f
+                || (slotView == audioVideoButtonContainer && audioVideoButtonContainer.getScaleY() < 0.98f);
+
+        final float attachShown = Utilities.clamp01(glassMorphReturning ? out.attachRestAlpha : out.attachAlpha);
+        final float slotRightExtent = sendCrossfading
+                ? Math.max(slotWidth, sendButton.width() * sendButton.getAlpha() + slotWidth * (1f - sendButton.getAlpha()))
+                : slotWidth;
+        final float rightExtent = slotRightExtent + Math.max(0f, barRight - out.attachFullLeft - slotRightExtent) * attachShown;
+        final int cut = Math.round(rightExtent + dp(LIQUID_SPLIT_GAP));
         out.pillRight = barRight - cut;
+        if (richButton != null && richButton.getVisibility() == VISIBLE) {
+            setRightMargin(richButton, cut);
+        }
         // the reply, edit and forward panel lives in the pill too
         setRightMargin(topView, cut);
         return true;
     }
 
     /** The view's bounds with its own scale in the ancestor's coordinates; returns how visible it is. */
-    private static float glassBoundsIn(View view, View ancestor, RectF out) {
+    private float glassBoundsIn(View view, View ancestor, RectF out, float[] restAlphaOut) {
+        if (view.getWidth() <= 0 || view.getHeight() <= 0) {
+            out.setEmpty();
+            if (restAlphaOut != null) {
+                restAlphaOut[0] = 0f;
+            }
+            return 0f;
+        }
         float alpha = 1f;
+        float restAlpha = 1f;
         out.set(0, 0, view.getWidth(), view.getHeight());
         View v = view;
         while (true) {
-            if (v.getVisibility() != VISIBLE) {
-                alpha = 0f;
+            final float va = v.getVisibility() == VISIBLE ? v.getAlpha() : 0f;
+            alpha *= va;
+            if (v != this) {
+                restAlpha *= va;
             }
-            alpha *= v.getAlpha();
             // translation, scale and pivot of every level, e.g. the send buttons' container shrinks while recording
             if (!v.getMatrix().isIdentity()) {
                 v.getMatrix().mapRect(out);
@@ -16895,11 +16957,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             out.offset(v.getLeft(), v.getTop());
             final ViewParent parent = v.getParent();
             if (!(parent instanceof View)) {
+                if (restAlphaOut != null) {
+                    restAlphaOut[0] = 0f;
+                }
                 return 0f;
             }
             final View p = (View) parent;
             out.offset(-p.getScrollX(), -p.getScrollY());
             if (p == ancestor) {
+                if (restAlphaOut != null) {
+                    restAlphaOut[0] = restAlpha;
+                }
                 return alpha;
             }
             v = p;
@@ -16908,9 +16976,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void updateAttachButtonTranslationX() {
         if (attachButton == null) return;
-        attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + (sendButton != null ? (
-            -Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT + 12)) * sendButton.getAlpha()
-        ) : 0));
+        final float sendExtra = sendButton != null ? Math.max(0, sendButton.width() - dp(liquidSplitButtons ? DEFAULT_HEIGHT : DEFAULT_HEIGHT + 12)) * sendButton.getAlpha() : 0f;
+        final float slowExtra = liquidSplitButtons && slowModeButton != null && slowModeButton.getVisibility() == VISIBLE
+                ? Math.max(0, slowModeButton.getWidth() - dp(DEFAULT_HEIGHT)) * slowModeButton.getAlpha() : 0f;
+        attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX - Math.max(sendExtra, slowExtra));
     }
 
     private void updateEmojiButtonParams() {

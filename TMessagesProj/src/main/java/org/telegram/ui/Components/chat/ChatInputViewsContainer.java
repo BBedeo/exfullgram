@@ -124,7 +124,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         public final RectF attach = new RectF();
         public final RectF slot = new RectF();
         public float attachAlpha, slotAlpha;
+        public float attachRestAlpha, slotRestAlpha;
+        public float attachFullLeft;
         public boolean attachPressed, slotPressed;
+        public boolean slotScaled;
         /** Where the field pill ends, in this container's coordinates. */
         public float pillRight;
     }
@@ -134,7 +137,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         boolean fillLiquidSplit(View container, SplitButtons out);
     }
 
-    private static final int SPLIT_VALUES = 13;
+    private static final int SPLIT_VALUES = 17;
 
     private SplitButtonsSource splitSource;
     private BlurredBackgroundDrawable attachGlass, slotGlass;
@@ -198,7 +201,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         changed |= putSplit(0, s.attach.left) | putSplit(1, s.attach.top) | putSplit(2, s.attach.right) | putSplit(3, s.attach.bottom)
             | putSplit(4, s.slot.left) | putSplit(5, s.slot.top) | putSplit(6, s.slot.right) | putSplit(7, s.slot.bottom)
             | putSplit(8, s.attachAlpha) | putSplit(9, s.slotAlpha) | putSplit(10, s.pillRight)
-            | putSplit(11, s.attachPressed ? 1 : 0) | putSplit(12, s.slotPressed ? 1 : 0);
+            | putSplit(11, s.attachPressed ? 1 : 0) | putSplit(12, s.slotPressed ? 1 : 0)
+            | putSplit(13, s.attachFullLeft) | putSplit(14, s.attachRestAlpha) | putSplit(15, s.slotRestAlpha)
+            | putSplit(16, s.slotScaled ? 1 : 0);
         animatePillRight(s.pillRight);
         return changed;
     }
@@ -229,6 +234,32 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (target != current && (pillRightSpring.getSpring().getFinalPosition() != target || !pillRightSpring.isRunning())) {
             pillRightSpring.animateToFinalPosition(target);
         }
+    }
+
+    private static float clamp01(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    private float computeJoinedCapsule(RectF out, float attachAlpha, float slotAlpha) {
+        if (split.slotScaled || attachAlpha <= 0f || slotAlpha <= 0f || split.slot.width() <= 0f || split.slot.height() <= 0f) {
+            return 0f;
+        }
+        final float capsuleUnit = split.slot.height();
+        final float restLeft = Math.min(split.attachFullLeft, split.slot.left);
+        final float left, right, alpha;
+        if (attachAlpha <= slotAlpha) {
+            final float ratio = clamp01(attachAlpha / slotAlpha);
+            left = split.slot.left + (restLeft - split.slot.left) * ratio;
+            right = split.slot.right;
+            alpha = slotAlpha;
+        } else {
+            final float ratio = clamp01(slotAlpha / attachAlpha);
+            left = restLeft;
+            right = (restLeft + capsuleUnit) + (split.slot.right - (restLeft + capsuleUnit)) * ratio;
+            alpha = attachAlpha;
+        }
+        out.set(left, split.slot.top, right, split.slot.bottom);
+        return alpha;
     }
 
     private void drawSplitGlass(Canvas canvas, BlurredBackgroundDrawable glass, RectF r, float alpha, float press, boolean attach) {
@@ -436,10 +467,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (splitActive && drawInputBackground && !morphing) {
             final float bubbleAlpha = blurredBackgroundDrawable.getAlpha() / 255f;
             final boolean motion = LiquidGlassTuning.motionEnabled();
-            drawSplitGlass(canvas, attachGlass, split.attach, split.attachAlpha * bubbleAlpha,
-                attachPress.set(motion && split.attachPressed), true);
-            drawSplitGlass(canvas, slotGlass, split.slot, split.slotAlpha * bubbleAlpha,
-                slotPress.set(motion && split.slotPressed), false);
+            final float ap = attachPress.set(motion && split.attachPressed);
+            final float sp = slotPress.set(motion && split.slotPressed);
+            final float joinedAlpha = computeJoinedCapsule(tmpRectF, split.attachAlpha, split.slotAlpha);
+            if (joinedAlpha > 0f) {
+                drawSplitGlass(canvas, slotGlass, tmpRectF, joinedAlpha * bubbleAlpha, Math.max(ap, sp), false);
+            } else {
+                drawSplitGlass(canvas, attachGlass, split.attach, split.attachAlpha * bubbleAlpha, ap, true);
+                drawSplitGlass(canvas, slotGlass, split.slot, split.slotAlpha * bubbleAlpha, sp, false);
+            }
         }
 
         if (needDrawInAppKeyboard) {
@@ -467,7 +503,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         final float top = getMeasuredHeight() - currentBlurredHeight;
         float right = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - dp(7);
-        if (splitActive) {
+        if (circles && splitActive) {
             right = Math.min(right, pillRightHolder.getValue());
         }
         tmpRectF.set(Math.round(inputBubbleOffsetLeft) + dp(7), top, right, top + inputBubbleHeightRound);
@@ -475,12 +511,18 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             return count;
         }
         count = GlassShapeSource.put(out, count, tmpRectF, dp(INPUT_BUBBLE_RADIUS), fill);
-        if (circles && splitActive) {
-            if (split.attachAlpha > 0.5f && count < app.exteraless.appearance.GlassMorph.MAX) {
-                count = GlassShapeSource.put(out, count, split.attach, split.attach.height() / 2f, 0f);
-            }
-            if (split.slotAlpha > 0.5f && count < app.exteraless.appearance.GlassMorph.MAX) {
-                count = GlassShapeSource.put(out, count, split.slot, split.slot.height() / 2f, 0f);
+        if (circles && splitActive && count < app.exteraless.appearance.GlassMorph.MAX) {
+            final float joinedRest = split.attachRestAlpha > 0.5f && split.slotRestAlpha > 0.5f
+                    ? computeJoinedCapsule(tmpRectF, split.attachRestAlpha, split.slotRestAlpha) : 0f;
+            if (joinedRest > 0.5f) {
+                count = GlassShapeSource.put(out, count, tmpRectF, tmpRectF.height() / 2f, 0f);
+            } else {
+                if (split.attachRestAlpha > 0.5f && count < app.exteraless.appearance.GlassMorph.MAX) {
+                    count = GlassShapeSource.put(out, count, split.attach, split.attach.height() / 2f, 0f);
+                }
+                if (split.slotRestAlpha > 0.5f && count < app.exteraless.appearance.GlassMorph.MAX) {
+                    count = GlassShapeSource.put(out, count, split.slot, split.slot.height() / 2f, 0f);
+                }
             }
         }
         return count;
