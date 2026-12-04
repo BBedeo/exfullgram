@@ -1117,8 +1117,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 dialogsActivity.scrollToFolder(pendingFolderId);
                 pendingFolderId = null;
             }
+            if (currentPosition != getPositionChats()) {
+                restoreMainTabsAfterScroll();
+            }
         }
 
+    }
+
+    private void restoreMainTabsAfterScroll() {
+        if (dialogsActivity != null) {
+            dialogsActivity.showMainTabsAfterScroll();
+        } else if (MainTabsLayout.isBottomNavigationVisible() && !animatorTabsVisible.getValue()) {
+            animatorTabsVisible.setValue(true, true);
+        }
     }
 
     @Override
@@ -1130,6 +1141,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             setGestureSelectedOverride(position, isDragByGesture);
             if (isDragByGesture) {
                 selectTab(Math.round(position), true);
+            }
+            if (Math.abs(position - getPositionChats()) > 0.02f) {
+                restoreMainTabsAfterScroll();
             }
         }
 
