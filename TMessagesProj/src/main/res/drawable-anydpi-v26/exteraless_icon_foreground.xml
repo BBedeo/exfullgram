@@ -1,26 +1,172 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Frosted rounded diamond frame -->
-    <path
-        android:fillColor="#24FFFFFF"
-        android:strokeColor="#66FFFFFF"
-        android:strokeWidth="1.5"
-        android:pathData="M51.2,29.8 Q54,27 56.8,29.8 L78.2,51.2 Q81,54 78.2,56.8 L56.8,78.2 Q54,81 51.2,78.2 L29.8,56.8 Q27,54 29.8,51.2 Z" />
 
-    <!-- Sleek paper plane -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M37,54.2 L69.5,39.5 L57.2,70.5 L52.5,57.5 Z" />
-    <path
-        android:fillColor="#FFCFE8FF"
-        android:pathData="M52.5,57.5 L69.5,39.5 L55.4,62.8 Z" />
+    <!-- Soft drop shadow + 3 stepped V1-A wings centered inside the 66dp safe zone -->
+    <group
+        android:translateX="54"
+        android:translateY="54"
+        android:scaleX="0.067"
+        android:scaleY="0.067">
 
-    <!-- Four-point star sparkle accent -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M41.5,35.5 Q42.4,40.1 47,41 Q42.4,41.9 41.5,46.5 Q40.6,41.9 36,41 Q40.6,40.1 41.5,35.5 Z" />
+        <!-- Wing 1: exteraGram Crimson-Coral (tip at x = 36.4) -->
+        <group android:translateX="36.4">
+            <path android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 L -242,0 C -242,-5 -243,-10 -246,-14 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="-10">
+                        <item android:offset="0" android:color="#FFFF6B8B" />
+                        <item android:offset="0.48" android:color="#FFF43F5E" />
+                        <item android:offset="1" android:color="#FFE11D48" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M -242,0 L 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -243,10 -242,5 -242,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="-300" android:startY="0" android:endX="-30" android:endY="206">
+                        <item android:offset="0" android:color="#FFE11D48" />
+                        <item android:offset="0.55" android:color="#FFBE123C" />
+                        <item android:offset="1" android:color="#FF881337" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path
+                android:pathData="M -241,0 L -4,0"
+                android:strokeColor="#73FFE4E6"
+                android:strokeWidth="3.2" />
+        </group>
+
+        <!-- Wing 2: AyuGram Electric Violet (tip at x = 168.2) -->
+        <group android:translateX="168.2">
+            <path android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 L -242,0 C -242,-5 -243,-10 -246,-14 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="-10">
+                        <item android:offset="0" android:color="#F5D8B4FE" />
+                        <item android:offset="0.46" android:color="#EBA855F7" />
+                        <item android:offset="1" android:color="#E67C3AED" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M -242,0 L 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -243,10 -242,5 -242,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="-300" android:startY="0" android:endX="-30" android:endY="206">
+                        <item android:offset="0" android:color="#B87C3AED" />
+                        <item android:offset="0.58" android:color="#D15B21B6" />
+                        <item android:offset="1" android:color="#E63B0764" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+        <!-- Optical overlap: Wing 2 clipped to Wing 1 -->
+        <group>
+            <clip-path android:pathData="M -305.6,-178 C -317.6,-197 -298.6,-217 -278.6,-206 L 16.4,-27 C 29.4,-19 36.4,-10 36.4,0 C 36.4,10 29.4,19 16.4,27 L -278.6,206 C -298.6,217 -317.6,197 -305.6,178 L -209.6,14 C -204.6,5 -204.6,-5 -209.6,-14 Z" />
+            <group android:translateX="168.2">
+                <path android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="206">
+                            <item android:offset="0" android:color="#85F472B6" />
+                            <item android:offset="0.5" android:color="#6BC084FC" />
+                            <item android:offset="1" android:color="#47818CF8" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+
+        <!-- Wing 2 crease and rim -->
+        <group android:translateX="168.2">
+            <path
+                android:pathData="M -241,0 L -4,0"
+                android:strokeColor="#94F5D0FE"
+                android:strokeWidth="3.2" />
+            <path
+                android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+                android:strokeWidth="3.2">
+                <aapt:attr name="android:strokeColor">
+                    <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="206">
+                        <item android:offset="0" android:color="#B8F3E8FF" />
+                        <item android:offset="1" android:color="#3D7C3AED" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+        <!-- Wing 3: ExFullGram Liquid Glass (tip at x = 300.0) -->
+        <group android:translateX="300">
+            <path android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 L -242,0 C -242,-5 -243,-10 -246,-14 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="-310" android:startY="-206" android:endX="-20" android:endY="0">
+                        <item android:offset="0" android:color="#F2FFFFFF" />
+                        <item android:offset="0.44" android:color="#D1F5F3FF" />
+                        <item android:offset="1" android:color="#9EC4B5FD" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M -242,0 L 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -243,10 -242,5 -242,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="-300" android:startY="0" android:endX="-40" android:endY="206">
+                        <item android:offset="0" android:color="#7AE0E7FF" />
+                        <item android:offset="0.5" android:color="#57A78BFA" />
+                        <item android:offset="1" android:color="#3D6D28D9" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+        <!-- Optical refraction: Wing 3 over Wing 1 -->
+        <group>
+            <clip-path android:pathData="M -305.6,-178 C -317.6,-197 -298.6,-217 -278.6,-206 L 16.4,-27 C 29.4,-19 36.4,-10 36.4,0 C 36.4,10 29.4,19 16.4,27 L -278.6,206 C -298.6,217 -317.6,197 -305.6,178 L -209.6,14 C -204.6,5 -204.6,-5 -209.6,-14 Z" />
+            <group android:translateX="300">
+                <path android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="206">
+                            <item android:offset="0" android:color="#94FFFFFF" />
+                            <item android:offset="0.5" android:color="#6BF3E8FF" />
+                            <item android:offset="1" android:color="#38DDD6FE" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+
+        <!-- Optical refraction: Wing 3 over Wing 2 -->
+        <group>
+            <clip-path android:pathData="M -173.8,-178 C -185.8,-197 -166.8,-217 -146.8,-206 L 148.2,-27 C 161.2,-19 168.2,-10 168.2,0 C 168.2,10 161.2,19 148.2,27 L -146.8,206 C -166.8,217 -185.8,197 -173.8,178 L -77.8,14 C -72.8,5 -72.8,-5 -77.8,-14 Z" />
+            <group android:translateX="300">
+                <path android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="206">
+                            <item android:offset="0" android:color="#94FFFFFF" />
+                            <item android:offset="0.5" android:color="#6BF3E8FF" />
+                            <item android:offset="1" android:color="#38DDD6FE" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+
+        <!-- Liquid Glass specular center crease and outer rim -->
+        <group android:translateX="300">
+            <path
+                android:pathData="M -241,0 L -2,0"
+                android:strokeColor="#E0FFFFFF"
+                android:strokeWidth="3.8" />
+            <path
+                android:pathData="M -342,-178 C -354,-197 -335,-217 -315,-206 L -20,-27 C -7,-19 0,-10 0,0 C 0,10 -7,19 -20,27 L -315,206 C -335,217 -354,197 -342,178 L -246,14 C -241,5 -241,-5 -246,-14 Z"
+                android:strokeWidth="3.8">
+                <aapt:attr name="android:strokeColor">
+                    <gradient android:type="linear" android:startX="-342" android:startY="-206" android:endX="0" android:endY="206">
+                        <item android:offset="0" android:color="#F5FFFFFF" />
+                        <item android:offset="0.45" android:color="#9EE9D5FF" />
+                        <item android:offset="1" android:color="#66C084FC" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+    </group>
 </vector>

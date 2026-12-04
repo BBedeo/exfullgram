@@ -4,219 +4,143 @@
 
 # ExFullGram
 
-Открытая версия exteraGram — с моделью разрешений для плагинов
+Open-source Android Telegram client with a permission-gated plugin runtime and a unified Liquid Glass UI engine.
 
+[![Latest Release](https://img.shields.io/github/v/release/BBedeo/exfullgram?style=flat-square)](https://github.com/BBedeo/exfullgram/releases/latest)
+[![License](https://img.shields.io/github/license/BBedeo/exfullgram?style=flat-square)](LICENSE)
+![Platform](https://img.shields.io/badge/Platform-Android%20%C2%B7%20arm64--v8a%20%2F%20x86__64-2ea44f?style=flat-square)
+![Stack](https://img.shields.io/badge/Stack-Java%20%C2%B7%20C%2B%2B%20%C2%B7%20Python%203.11-536dfe?style=flat-square)
 
 </div>
 
 ---
 
-## Что это
+## Overview & Why This Fork Exists
 
-ExFullGram — форк [NagramX](https://github.com/risin42/NagramX), в котором возможности
-exteraGram реализованы с открытым исходным кодом. Основа — Telegram для Android 13.1.1.
+ExFullGram is a fork of [NagramX](https://github.com/risin42/NagramX) built on top of Telegram for Android `13.2.1` (`com.exfullgram.app`, 64-bit `arm64-v8a` and `x86_64` only).
 
-Отдельный упор — **безопасность плагинов**. В exteraGram плагин не ограничен ни в чём;
-здесь у него есть модель разрешений: плагин объявляет, что ему нужно, это
-видно на экране установки, и получает он только то, что вы разрешили.
+It reimplements exteraGram's plugin ecosystem and client customizations as fully open-source code, while adding two major architectural differences compared to upstream clients:
 
-Проект **в бете**: часть возможностей exteraGram ещё не перенесена. Если заметили, что
-каких-то функций не хватает, — откройте issue в [репозитории](https://github.com/BBedeo/exfullgram/issues).
+1. **Permission-gated plugin runtime**: upstream exteraGram executes third-party plugins with unrestricted access. ExFullGram enforces an explicit permission model — plugins declare required capabilities on the install sheet, denied calls fail quietly and are recorded in an activity log, and crash-isolation logic disables misbehaving plugins automatically.
+2. **Unified Liquid Glass UI engine**: a custom optical surface and spring-animation layer (`LiquidGlassOptics`, `ElasticGlassPillRenderer`, `GlassMorph`) bringing refraction, specular rims, and pill morphing across headers, menus, composers, sliders, and media controls.
 
-* Имя пакета: `com.exfullgram.app`
-* Только 64-битные устройства (`arm64-v8a`, `x86_64`)
+The project is under active daily development (`v1.4.x`) and battle-tested in everyday use. Some exteraGram features are still being ported — if something is missing, open an issue in [Issues](https://github.com/BBedeo/exfullgram/issues).
 
-### Что внутри
+---
 
-**Плагины**
+## Key Features & Improvements
 
-* Совместимость с плагинами exteraGram: одиночные `.plugin`, архивы `.elyx`/`.eaf`,
-  плагины с DEX и хуки Java-методов (Xposed API)
-* Разрешения: сеть, файлы, чтение и отправка сообщений, интенты, настройки, хуки,
-  нативные библиотеки. Запрос без разрешения тихо отклоняется и попадает в журнал
-* Журнал активности плагина с поиском и экспортом
-* Защита от падений: плагин, который раз за разом роняет приложение, отключается;
-  после нескольких падений на старте включается безопасный режим
-* Экспорт и импорт всех плагинов вместе с настройками
-* Python 3.11 на своей сборке Chaquopy
+### Plugin Runtime & Security
+- **Broad exteraGram compatibility**: supports single-file `.plugin` scripts, `.elyx`/`.eaf` archives, DEX plugins, and Java method hooks (Xposed API) running on a custom Python 3.11 Chaquopy build.
+- **Granular capability permissions**: network access, filesystem access, reading/sending messages, intents, preferences, method hooks, and native libraries. Unpermitted calls are blocked silently and logged.
+- **Auditable activity log**: searchable and exportable per-plugin runtime log.
+- **Crash protection & safe mode**: automatically disables any plugin that repeatedly crashes the client, and falls back to safe mode after repeated startup failures.
+- **Backup & verification**: full export/import of installed plugins alongside their settings, plus a static AST verification and R8 mapping test suite over a plugin corpus ([`tests/`](tests/README.md)).
 
-**Клиент**
+### Liquid Glass UI & Interaction Engine
+- **Optical glass surfaces**: floating action bar pills, morphing overflow menus, glass swipe-back submenus, and glass dialog-selection headers (`LiquidGlassTuning`, `LiquidGlassEffect`, `LiquidGlassOptics`).
+- **Adaptive glass composer**: capsule input bar with spring-animated attach and mic circles — the attach circle smoothly collapses while typing to expand the input field (configurable).
+- **Interactive glass controls**: persistent Liquid Glass mini-player on the main screen, lens-style held thumbs on sliders/scrubbers, and optional lifted iOS-style message context menus.
+- **Theme support**: Monet dynamic theming (including Inugram style), Material 3 surfaces, and classic themes.
 
-* Настройки exteraGram: оформление, чаты, иконпаки, боковое меню, полоса пилюль,
-  поиск по настройкам
-* Плеер в стиле Material 3 с настраиваемой обложкой, мини-плеером, очередью
-  и синхронизированными текстами песен
-* Режим призрака и сохранение удалённых и отредактированных сообщений
-  (с исключениями по чатам)
-* Своя ИИ-служба вместо встроенных в Telegram редактора и пересказов
-* Темы Monet, включая стиль Inugram
-* Вход на другие устройства по QR из бокового меню
+### Messaging, Media & Privacy
+- **Live Typing Previews**: optional real-time draft streaming in private chats using Telegram's official `sendMessageTextDraftAction`, with server flood-limit throttling (`1.2s` cooldown, burst caps) and automatic suppression in Ghost Mode ([details](docs/live-typing-preview.md)).
+- **Message Snapshots**: select messages and render them into a clean image sheet (`SelectionSnapshotSheet`) to copy, send, or dismiss.
+- **Ghost Mode & Message History**: configurable Ghost Mode and retention of deleted/edited messages with per-chat exceptions.
+- **Round Video & Camera**: wide-angle camera initialization option, voice-reactive send button animation, and clean zoom bar layout above the FPS counter.
+- **Media & Utilities**: Material 3 music player with synced lyrics and queue, custom AI provider replacement for Telegram's built-in editor and summaries, and QR login for secondary devices from the drawer.
 
-### Ссылки
+### Self-Updating Release Flow
+- **In-app GitHub updater**: `GitHubUpdater` tracks versioned `vX.Y.Z` releases (ignoring `ci-<sha>` commit build artifacts), downloads signed APKs via `FileProvider`, triggers the Android package installer, and relaunches into the updated build via `AppUpdateReceiver` ([details](docs/updates.md)).
 
-* Исходники: [github.com/BBedeo/exfullgram](https://github.com/BBedeo/exfullgram)
+---
 
-### Сборка
+## Quick Start & Installation
 
-Понадобятся JDK 21, Android SDK с NDK и CMake, Python 3.11 на машине сборки.
+### Prebuilt APK
+1. Download the latest release APK (`ExFullGram-v*.apk`) from the [Releases page](https://github.com/BBedeo/exfullgram/releases).
+2. Install on a 64-bit Android device (`arm64-v8a` or `x86_64`).
+3. Package ID is `com.exfullgram.app`, so it installs side-by-side without replacing official Telegram.
 
-1. Склонировать репозиторий вместе с подмодулями:
+### Building from Source
+Requirements on the build machine: **JDK 21**, **Android SDK** (with NDK and CMake), and **Python 3.11**.
 
-    ```bash
-    git clone --recursive --shallow-submodules https://github.com/BBedeo/exfullgram.git ExFullGram
-    ```
+1. Clone with submodules:
 
-    Если репозиторий уже склонирован без подмодулей:
-
-    ```bash
-    git submodule update --init --recursive --depth=1
-    ```
-
-2. Получить `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` на [my.telegram.org](https://my.telegram.org/auth)
-   и создать `local.properties` в корне проекта:
-
-   ```properties
-   TELEGRAM_APP_ID=<ваш_app_id>
-   TELEGRAM_APP_HASH=<ваш_app_hash>
+   ```bash
+   git clone --recursive --shallow-submodules https://github.com/BBedeo/exfullgram.git ExFullGram
    ```
 
-   Если `python3` в системе не 3.11, указать нужный интерпретатор:
+   If already cloned without submodules:
+
+   ```bash
+   git submodule update --init --recursive --depth=1
+   ```
+
+2. Obtain `TELEGRAM_APP_ID` and `TELEGRAM_APP_HASH` from [my.telegram.org](https://my.telegram.org/auth) and create `local.properties` in the repository root:
+
+   ```properties
+   TELEGRAM_APP_ID=<your_app_id>
+   TELEGRAM_APP_HASH=<your_app_hash>
+   ```
+
+   If the system `python3` is not 3.11, specify the interpreter path:
 
    ```properties
    CHAQUOPY_BUILD_PYTHON=/usr/bin/python3.11
    ```
 
-3. Для подписи APK положить свой `TMessagesProj/release.keystore` и дописать в `local.properties`:
+3. *(Optional)* Release signing: place `TMessagesProj/release.keystore` and add to `local.properties`:
 
    ```properties
-   KEYSTORE_PASS=<пароль_хранилища>
-   ALIAS_NAME=<имя_ключа>
-   ALIAS_PASS=<пароль_ключа>
+   KEYSTORE_PASS=<store_password>
+   ALIAS_NAME=<key_alias>
+   ALIAS_PASS=<key_password>
    ```
 
-   Ключа в репозитории нет намеренно. Без него сборка не падает — APK подписывается
-   отладочным ключом Android.
+   No keystore is tracked in git; without one, Gradle signs builds with the standard Android debug key.
 
-4. Для push-уведомлений заменить `TMessagesProj/google-services.json` своим
-   (Firebase, имя пакета `com.exfullgram.app`).
+4. *(Optional)* Replace `TMessagesProj/google-services.json` with your Firebase config (`com.exfullgram.app`) for push notifications, and optionally set `MAPS_API_KEY` or `GLYPH_API_KEY` in `local.properties` (and `BaseRemoteHelper.CHANNEL_METADATA_ID` for metadata updates).
 
-5. Необязательно: свои ключи в `local.properties` — `MAPS_API_KEY` (Google Maps; ключ
-   привязан к пакету и подписи, поэтому чужой показывает пустую карту) и `GLYPH_API_KEY`
-   (Nothing Glyph). Для канала метаданных — его числовой id без префикса `-100`
-   в `BaseRemoteHelper.CHANNEL_METADATA_ID`.
+5. Build the APK:
 
-6. Собрать: `./gradlew :TMessagesProj:assembleDebug` или открыть проект в Android Studio.
-   Среда выполнения Python собирается из подмодуля `TMessagesProj/chaquopy` во время
-   сборки; Cython для этого ставится сам.
+   ```bash
+   ./gradlew :TMessagesProj:assembleDebug
+   ```
 
-**Про ABI.** Переменная `NATIVE_TARGET` задаёт цель: `arm64-v8a` или `x86_64` (один ABI,
-быстрее), пусто или `universal` (один APK с обоими ABI), `SKIP` (без нативной части —
-только Java и ресурсы). 32-битные ABI не собираются.
+   The Python runtime is compiled from `TMessagesProj/chaquopy` during the Gradle build.
 
-### Сборка через GitHub Actions
+**ABI selection:** `NATIVE_TARGET` accepts `arm64-v8a`, `x86_64` (single ABI, faster builds), empty / `universal` (both 64-bit ABIs), or `SKIP` (Java/resources only). 32-bit ABIs are not built.
 
-Нужны два секрета репозитория:
-
-* `LOCAL_PROPERTIES` — содержимое `local.properties` в base64:
-
-  ```bash
-  base64 -w0 local.properties
-  ```
-
-* `RELEASE_KEYSTORE` — файл ключа в base64:
-
-  ```bash
-  base64 -w0 TMessagesProj/release.keystore
-  ```
-
-Дальше запустить workflow **Release Build**. Готовый APK лежит в артефактах прогона.
-
-### Авторы дизайна
-
-Иконки и оформление, унаследованные от exteraGram, созданы его дизайнером —
-[@the8055u](https://t.me/the8055u) и студией [@BlueprintDsgn](https://t.me/BlueprintDsgn).
-Права на эти материалы принадлежат авторам.
-
-### Благодарности
-
-- [AyuGram](https://github.com/AyuGram/AyuGram4A)
-- [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
-- [Dr4iv3rNope](https://github.com/Dr4iv3rNope/NotSoAndroidAyuGram)
-- [exteraGram](https://github.com/exteraSquad/exteraGram)
-- [Inugram](https://github.com/teidesu/inugram)
-- [Nagram](https://github.com/NextAlone/Nagram)
-- [NagramX](https://github.com/risin42/NagramX)
-- [Nekogram](https://github.com/Nekogram/Nekogram)
-- [OctoGram](https://github.com/OctoGramApp/OctoGram)
+### GitHub Actions CI
+Configure two repository secrets and run the **Release Build** workflow:
+- `LOCAL_PROPERTIES`: base64-encoded `local.properties` (`base64 -w0 local.properties`)
+- `RELEASE_KEYSTORE`: base64-encoded keystore (`base64 -w0 TMessagesProj/release.keystore`)
 
 ---
 
-## English
+## Project Documentation
 
-### What this is
+- [In-App Updater & Release Pipeline](docs/updates.md)
+- [Live Typing Previews](docs/live-typing-preview.md)
+- [Settings Migration Across Signing Keys](docs/settings-migration.md)
+- [Bot Privacy Spec](docs/bot-privacy.md)
+- [Visual Design System](DESIGN_SYSTEM.md)
+- [Plugin Corpus & R8 Verification Suite](tests/README.md)
 
-ExFullGram is a fork of [NagramX](https://github.com/risin42/NagramX) that implements
-exteraGram's features open-source. It is based on Telegram for Android 13.1.1.
+---
 
-The special focus is **plugin security**. In exteraGram a plugin is not restricted in
-any way; here it comes with a permission model: a plugin declares what it needs, you
-see that on the install sheet, and it gets only what you allow.
+## Upstream & Credits
 
-The project is **in beta**: some exteraGram features have not been ported yet. If you
-notice a missing feature, open an issue or write to the [channel](https://github.com/BBedeo/exfullgram/issues).
+ExFullGram is licensed under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)).
 
-* Package name: `com.exfullgram.app`
-* 64-bit devices only (`arm64-v8a`, `x86_64`)
-
-### What's inside
-
-* exteraGram plugins: single-file `.plugin`, `.elyx`/`.eaf` archives, DEX plugins and
-  Java method hooks (Xposed API)
-* Permissions for network, files, reading and sending messages, intents, settings, hooks
-  and native libraries; denied calls fail quietly and go to the plugin's activity log
-* Crash protection: a plugin that keeps crashing the app is disabled, repeated launch
-  crashes bring up safe mode
-* Export and import of all plugins with their settings
-* Python 3.11 on our own Chaquopy build
-* exteraGram settings, a Material 3 music player with synced lyrics, ghost mode, saved
-  deleted and edited messages, Monet themes, QR login for other devices
-
-### Building
-
-You need JDK 21, the Android SDK with NDK and CMake, and Python 3.11 on the build machine.
-
-1. Clone with submodules:
-
-    ```bash
-    git clone --recursive --shallow-submodules https://github.com/BBedeo/exfullgram.git ExFullGram
-    ```
-
-2. Get `TELEGRAM_APP_ID` and `TELEGRAM_APP_HASH` from [my.telegram.org](https://my.telegram.org/auth)
-   and put them into `local.properties` in the project root. If `python3` is not 3.11,
-   set `CHAQUOPY_BUILD_PYTHON` there to a 3.11 interpreter.
-
-3. For release signing, drop your own `TMessagesProj/release.keystore` and add
-   `KEYSTORE_PASS`, `ALIAS_NAME`, `ALIAS_PASS` to `local.properties`. No keystore is
-   shipped with the repository; without one the build is signed with the Android debug key.
-
-4. For push notifications, replace `TMessagesProj/google-services.json` with your own
-   Firebase config for `com.exfullgram.app`.
-
-5. Optional: `MAPS_API_KEY` and `GLYPH_API_KEY` in `local.properties`, and your metadata
-   channel id (without `-100`) in `BaseRemoteHelper.CHANNEL_METADATA_ID`.
-
-6. Build with `./gradlew :TMessagesProj:assembleDebug` or from Android Studio. The Python
-   runtime is built from the `TMessagesProj/chaquopy` submodule during the build.
-
-`NATIVE_TARGET` selects the ABI: `arm64-v8a` or `x86_64` (one ABI, faster), empty or
-`universal` (one APK with both), `SKIP` (no native part). 32-bit ABIs are not built.
-
-For CI, set two repository secrets — `LOCAL_PROPERTIES` and `RELEASE_KEYSTORE`, both
-base64-encoded — and run the **Release Build** workflow. The APK ends up in the run
-artifacts.
-
-### Design credits
-
-Icons and visual design inherited from exteraGram are the work of its designer,
-[@the8055u](https://t.me/the8055u), and the [@BlueprintDsgn](https://t.me/BlueprintDsgn)
-studio. Rights to those materials belong to their authors.
+- **Base clients**: [Telegram for Android](https://github.com/DrKLO/Telegram), [NagramX](https://github.com/risin42/NagramX), [Nagram](https://github.com/NextAlone/Nagram)
+- **Design credits**: icons and visual assets inherited from exteraGram were created by [@the8055u](https://t.me/the8055u) and [@BlueprintDsgn](https://t.me/BlueprintDsgn) (rights remain with their respective authors)
+- **Ecosystem inspiration & components**:
+  - [exteraGram](https://github.com/exteraSquad/exteraGram)
+  - [AyuGram](https://github.com/AyuGram/AyuGram4A)
+  - [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
+  - [Dr4iv3rNope](https://github.com/Dr4iv3rNope/NotSoAndroidAyuGram)
+  - [Inugram](https://github.com/teidesu/inugram)
+  - [Nekogram](https://github.com/Nekogram/Nekogram)
+  - [OctoGram](https://github.com/OctoGramApp/OctoGram)

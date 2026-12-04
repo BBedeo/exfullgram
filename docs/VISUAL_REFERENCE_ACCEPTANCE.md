@@ -7,7 +7,7 @@ identically. It is not a global rule for unrelated engineering tasks.
 ## Default interpretation
 
 If the user supplies a screenshot, video frame, Figma mockup, presentation
-image, or similar visual and says "хочу вот так", "как на скрине", "1:1", or an
+image, or similar visual and asks to match it ("make it like this", "as in the screenshot", "1:1", or an
 equivalent phrase, treat the reference as the acceptance target unless the user
 explicitly asks for an approximation.
 

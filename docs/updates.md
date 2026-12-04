@@ -1,66 +1,62 @@
-# Обновления ExFullGram
+# ExFullGram Updates
 
-Как устроены обновления, что реально работает на телефоне, и что нужно, чтобы выложить
-новую сборку.
+How in-app updates work, what actually runs on the device, and how to publish a new build.
 
-## Что происходит на телефоне
+## On-Device Flow
 
-1. При каждом `onResume` `LaunchActivity.checkAppUpdate(false, null)` проверяет
-   `BaseRemoteHelper.hasMetadataChannel()`. В форке метаданных канала нет, поэтому
-   управление всегда уходит в `app.exteraless.updater.GitHubUpdater`.
-2. `GitHubUpdater.check(false)` уважает канал из настроек (`NaConfig.autoUpdateChannel`:
-   `Off` / `Releases` / `Beta`), троттлинг 6 часов и «Пропустить версию» (`skipped_tag`).
-3. Стабильный канал спрашивает `GET /repos/BBedeo/exfullgram/releases/latest`, бета —
-   список релизов. В обоих случаях берутся **только теги вида `vX.Y.Z`**: CI публикует по
-   пре-релизу `ci-<sha>` на каждый коммит, а его APK собран на раннере и подписан чужим
-   ключом — ставить его поверх локальной сборки нельзя.
-4. Если релиз новее (`BuildVars.BUILD_VERSION_STRING`, дальше — `/compare`, затем
-   `published_at`), снизу выезжает `UpdateSheet`: имя приложения и версия собираются
-   локально, текст релиза чистится от имени апстрима.
-5. «Обновить» качает APK в `cacheDir/updates`, затем отдаёт его системному установщику
-   (`ACTION_VIEW` + `FileProvider ${applicationId}.provider`). Перед этим проверяется
-   `canRequestPackageInstalls()`, иначе Android молча отказывает.
-6. После замены пакета приходит `ACTION_MY_PACKAGE_REPLACED`, `AppUpdateReceiver`
-   перезапускает приложение — пользователь возвращается уже в новую версию. Начиная с
-   Android 10 система может заблокировать запуск активности из фона
-   (`Background activity launch blocked`), тогда остаётся кнопка «Открыть» в системном
-   установщике: исключения не будет, след останется только в logcat. Перезапуск
-   выполняется лишь для установки, начатой из приложения: `GitHubUpdater.install()`
-   ставит флаг `relaunch_after_update`, а receiver без него молчит — при ручной установке
-   APK из файлового менеджера пользователь занят другим делом.
+1. On every `onResume`, `LaunchActivity.checkAppUpdate(false, null)` checks
+   `BaseRemoteHelper.hasMetadataChannel()`. This fork has no metadata channel, so
+   control always routes to `app.exteraless.updater.GitHubUpdater`.
+2. `GitHubUpdater.check(false)` respects the configured channel (`NaConfig.autoUpdateChannel`:
+   `Off` / `Releases` / `Beta`), a 6-hour throttle, and "Skip version" (`skipped_tag`).
+3. The stable channel queries `GET /repos/BBedeo/exfullgram/releases/latest`, while beta
+   queries the releases list. In both modes, **only tags formatted as `vX.Y.Z`** are considered:
+   CI publishes a `ci-<sha>` prerelease on every commit using the runner's signing key,
+   so it cannot be installed over a local/release build.
+4. If the release is newer (`BuildVars.BUILD_VERSION_STRING`, then `/compare`, then
+   `published_at`), `UpdateSheet` slides up from the bottom: the app name and version are
+   assembled locally, and release notes are stripped of upstream branding.
+5. Tapping "Update" downloads the APK into `cacheDir/updates` and hands it to the system
+   package installer (`ACTION_VIEW` + `FileProvider ${applicationId}.provider`), after verifying
+   `canRequestPackageInstalls()` so Android does not silently reject the prompt.
+6. Once the package is replaced, Android broadcasts `ACTION_MY_PACKAGE_REPLACED` and
+   `AppUpdateReceiver` relaunches the app into the new version. Starting with Android 10,
+   the OS may block background activity launches (`Background activity launch blocked`),
+   leaving the user on the system installer's "Open" button without throwing an exception
+   (logged to logcat only). Relaunch is triggered only for updates initiated inside the app:
+   `GitHubUpdater.install()` sets the `relaunch_after_update` flag, whereas manual APK
+   installs from a file manager do not auto-relaunch.
 
-## «Применить на лету» невозможно — почему
+## Why "Apply on the Fly" Is Not Possible
 
-Android не переопределяет загруженные классы: ART держит `base.apk` в памяти процесса,
-новый код вступает в силу только после переустановки пакета и старта процесса заново.
-Плюс подпись пакета проверяется установщиком, а `resources.arsc`/нативные библиотеки
-не подменяются на ходу. Поэтому единственный путь — системный установщик; всё, что можно
-сделать «на лету», это перезапустить приложение сразу после установки (и это сделано).
-Живая перезагрузка **настроек** (без нового кода) по-прежнему работает через `NaConfig`,
-`AppearancePresets.applyPreset()` и `PluginsController.restart()`.
+Android does not hot-swap loaded classes: ART holds `base.apk` in process memory, so new code
+takes effect only after reinstalling the package and restarting the process. In addition, the
+package signature is verified by the installer, and `resources.arsc` or native libraries cannot
+be swapped live. Therefore, the system installer is required; the closest thing to an in-place update is auto-relaunching immediately after install (which is implemented). Live reloading
+of **settings** (without new code) continues to work via `NaConfig`, `AppearancePresets.applyPreset()`,
+and `PluginsController.restart()`.
 
-## Оформление под пресет
+## Preset-Aware Styling
 
-`UpdateSheet` наследует фон от `BottomSheet`, который выбирает один из трёх режимов
-(`LiquidGlassTuning.isActive()` → стекло, `SheetSurfaceMode.isM3()` → Material 3,
-иначе классика). Контент листа берёт те же режимы через
-`app.exteraless.appearance.SheetSurfaceMode`: акцент (M3 — синий токен Material),
-радиус карточки (M3 — `AppearanceConfig.sectionRadius()`), обводку
-(`outlineVariant` в M3, блик 0.6dp в стекле), радиусы кнопок 20/22/10dp и дорожку
-прогресса. Пресет Material 3 раньше вообще не включал M3-хром, потому что
-`BottomSheet` требовал `GlassOutlineStyle.SOLID`, а пресет ставит `HIDDEN`.
+`UpdateSheet` inherits its backdrop from `BottomSheet`, which selects one of three surface modes
+(`LiquidGlassTuning.isActive()` -> Liquid Glass, `SheetSurfaceMode.isM3()` -> Material 3,
+otherwise classic). Sheet contents read the same modes through `app.exteraless.appearance.SheetSurfaceMode`:
+accent color (Material blue token in M3), card corner radius (`AppearanceConfig.sectionRadius()` in M3),
+stroke (`outlineVariant` in M3, 0.6dp specular rim in Glass), 20/22/10dp button radii, and
+progress track styling. Previously, the Material 3 preset did not enable M3 chrome because
+`BottomSheet` required `GlassOutlineStyle.SOLID` while the preset sets `HIDDEN`.
 
-## Как выложить релиз
+## Publishing a Release
 
-1. Собрать APK: `./gradlew :TMessagesProj:assembleRelease -x lint`
+1. Build the release APK: `./gradlew :TMessagesProj:assembleRelease -x lint`
    (`TMessagesProj/build/outputs/apk/release/`).
-2. Тег обязан содержать `X.Y.Z` — из него считается версия релиза. Версия в APK —
-   `1.<commits/100>.<commits%100>` из `git rev-list --count 6ba4739f1^..HEAD` (до 376 коммитов). С 377-го идёт линия **1.4**: `1.4.<commits-377>`, константа
-   `exFullNewLineBaseCommits` в `TMessagesProj/build.gradle`), и при
-   сборке с `COMMIT_ID` к ней добавляется суффикс (`1.3.70-3f99855`). Сравниваются только
-   первые три числа, поэтому тег должен совпадать с этим `X.Y.Z`: иначе приложение будет
-   вечно предлагать «обновление» само себе либо не предложит его вовсе.
-3. Создать релиз **не** `prerelease` и **не** `draft`, приложив ассет с `.apk` в имени:
+2. The git tag must contain `X.Y.Z` — the release version is parsed from it. The APK version
+   string is `1.<commits/100>.<commits%100>` from `git rev-list --count 6ba4739f1^..HEAD` (up to
+   commit 376). Starting from commit 377, the **1.4** line uses `1.4.<commits-377>` via
+   `exFullNewLineBaseCommits` in `TMessagesProj/build.gradle`; building with `COMMIT_ID` appends
+   a commit suffix (`1.3.70-3f99855`). Only the first three numeric components are compared, so the
+   tag must match `X.Y.Z` to avoid self-update loops or missed updates.
+3. Create a non-`prerelease`, non-`draft` GitHub release and attach the `.apk` asset:
 
    ```bash
    curl -sS -X POST -H "Authorization: token $GITHUB_TOKEN" \
@@ -73,27 +69,24 @@ Android не переопределяет загруженные классы: A
         --data-binary @'ExFullGram-v1.3.70(1631).apk'
    ```
 
-   Имя ассета повторяет вывод Gradle (`ExFullGram-v<version>(<code>).apk`, ABI в имени нет,
-   поэтому `pickAsset()` идёт по ветке «любой `.apk`»). Затем `PATCH /releases/<id>` с
-   `{"draft":false}` — до этого шага релиз не виден приложению (`draft` отфильтрован).
-4. Проверить: `GET /repos/BBedeo/exfullgram/releases/latest` отдаёт нужный тег и ассет
-   `.apk`. На телефоне: «Проверить обновления» в настройках (или пункт в профиле) →
-   лист обновления → «Обновить» → установщик → приложение возвращается в себя
-   (если система не заблокировала фоновый запуск — тогда кнопка «Открыть» в установщике).
+   The asset filename mirrors Gradle's output (`ExFullGram-v<version>(<code>).apk`, with no ABI
+   tag in the filename, so `pickAsset()` matches any `.apk`). Then `PATCH /releases/<id>` with
+   `{"draft":false}` — drafts remain hidden from the in-app updater.
+4. Verify: `GET /repos/BBedeo/exfullgram/releases/latest` returns the new tag and `.apk` asset.
+   On-device: Settings -> Check for updates (or profile menu item) -> Update sheet -> Update ->
+   installer -> app relaunches into the new version (unless blocked by OS background-launch policy).
 
-CI (`.github/workflows/release.yml`) собирает APK на каждый пуш и публикует пре-релиз
-`ci-<sha>`. Приложению он не предлагается никогда: это сборочный артефакт, а не релиз.
-`fetch-depth: 0` в workflow обязателен — без полной истории `git rev-list` падает и APK
-уезжает с базовой версией Telegram (13.2.1/1261), которая выглядит новее форка.
+CI (`.github/workflows/release.yml`) builds an APK on every push and publishes a `ci-<sha>`
+prerelease. It is never offered to the app as an update — it exists strictly as a build artifact.
+`fetch-depth: 0` is required in the workflow; without full history `git rev-list` fails and the
+APK falls back to the base Telegram version (`13.2.1/1261`), which appears newer than the fork.
 
-## Проверено на устройстве
+## Device Verification Notes
 
-- 23.11.2026, `ASER026102012465`, Android 14: сборка `1.3.71 (1632)` установлена через
-  системный установщик, `dumpsys package com.exfullgram.app` подтверждает
-  `versionName=1.3.71` и зарегистрированный приёмник
-  `app.exteraless.updater.AppUpdateReceiver` с фильтром `MY_PACKAGE_REPLACED`;
-  холодный старт без записей в `logcat -b crash`.
-- Релиз `v1.3.71` опубликован как обычный (не `draft`, не `prerelease`), и
-  `GET /releases/latest` отдаёт именно его с ассетом
-  `ExFullGram-v1.3.71.1632.apk` (GitHub нормализует скобки в имени ассета, `.apk`
-  сохраняется — `pickAsset()` находит файл по расширению).
+- 2026-11-23, `ASER026102012465`, Android 14: build `1.3.71 (1632)` installed via the system
+  installer; `dumpsys package com.exfullgram.app` confirms `versionName=1.3.71` and registered
+  receiver `app.exteraless.updater.AppUpdateReceiver` with `MY_PACKAGE_REPLACED`; cold start
+  completed with zero entries in `logcat -b crash`.
+- Release `v1.3.71` published as standard release (non-`draft`, non-`prerelease`), and
+  `GET /releases/latest` returns it with asset `ExFullGram-v1.3.71.1632.apk` (GitHub normalizes
+  parentheses in asset names while preserving `.apk`, so `pickAsset()` resolves it by extension).

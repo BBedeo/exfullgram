@@ -1,17 +1,18 @@
-# Живое превью печати (live typing drafts)
+# Live Typing Preview (Live Typing Drafts)
 
-Настройка: **ExFullGram → Чаты → Поле ввода → «Живое превью печати»** (`OEChatsLiveTypingPreview`, по умолчанию **выключено**).
-Участвует в поаккаунтных профилях (`ConfigItem` в `ChatsConfig`), ищется по строке «печати / typing / draft».
+Setting: **ExFullGram -> Chats -> Input field -> Live typing preview** (`OEChatsLiveTypingPreview`, disabled by default).
+Tracked in per-account profiles (`ConfigItem` in `ChatsConfig`), searchable by `typing` / `draft`.
 
-## Что делает
+## Behavior
 
-Пока вы печатаете в личном чате, собеседник видит **реальный текст** вашего черновика в пузыре над полем ввода, а не только
-анимированные точки. Когда печатает он — вы видите его текст так же: новые символы дорисовываются «печатной машинкой»,
-пузырь растёт на глазах, при отправке сообщения — превращается в него (`morphIntoMessage()`), при остановке — уезжает вниз и гаснет.
+While typing in a private chat, the peer sees the **live text** of your draft in a bubble above the
+input bar rather than just animated dots. When the peer types, their incoming characters appear
+typewriter-style as the bubble grows in real time; sending the message morphs the bubble into the
+delivered message (`morphIntoMessage()`), and stopping typing slides it down and fades it out.
 
-## Транспорт
+## Transport
 
-Используется официальный механизм **live drafts**:
+Uses Telegram's official **live drafts** constructors:
 
 ```
 sendMessageTextDraftAction#3630b85a flags:# can_stop:flags.0?true keep_on_stop:flags.1?true
@@ -20,98 +21,79 @@ messages.setTyping peer:InputPeer top_msg_id:flags.0?int action:SendMessageActio
 updateUserTyping flags:# user_id:long top_msg_id:flags.0?int action:SendMessageAction = Update;
 ```
 
-- Отправка: `LiveTypingDraftManager.sendDraft()` → `messages.setTyping` c `sendMessageTextDraftAction`.
-- Приём: `MessagesController.processUpdateArray()` → `LiveTypingDraftManager.onIncomingDraft()` (до bot-forum-пайплайна,
-  чтобы не ломать стриминговые черновики ботов).
-- Жизнь превью: `message_typing_draft_ttl` из `AppGlobalConfig` (минус 400 мс запаса), плюс мгновенное удаление
-  по `sendMessageCancelAction` от собеседника и по любому новому сообщению в чате.
+- Outgoing: `LiveTypingDraftManager.sendDraft()` -> `messages.setTyping` with `sendMessageTextDraftAction`.
+- Incoming: `MessagesController.processUpdateArray()` -> `LiveTypingDraftManager.onIncomingDraft()` (runs before the bot-forum pipeline so streaming bot drafts remain intact).
+- Draft TTL: `message_typing_draft_ttl` from `AppGlobalConfig` (minus a 400 ms safety margin), plus immediate removal on `sendMessageCancelAction` from the peer or any new message in the chat.
 
-## Лимиты
+## Rate Limits
 
-Сервер режет `messages.setTyping` на **20 вызовов / 5 с** и **40 / 30 с** на peer (`FLOOD_WAIT_%d`).
-Поэтому в менеджере: дебаунс 260 мс после последнего нажатия, не чаще одного апдейта в **1.2 с** на диалог,
-не больше **16** апдейтов за 30 секунд, текст обрезается до 800 символов, повтор одного и того же текста не отправляется.
+The server enforces `messages.setTyping` at **20 calls / 5 s** and **40 / 30 s** per peer (`FLOOD_WAIT_%d`).
+To stay safely below those limits, `LiveTypingDraftManager` applies a 260 ms keystroke debounce,
+at most one update every **1.2 s** per dialog, at most **16** updates per 30 s window, truncates
+drafts at 800 characters, and skips identical consecutive payloads.
 
-Ghost Mode (`NekoConfig.sendUploadProgress == false`) блокирует `messages.setTyping` на уровне `ConnectionsManager`,
-поэтому живые черновики автоматически не уходят в призрачном режиме — отдельной проверки не требуется.
+Ghost Mode (`NekoConfig.sendUploadProgress == false`) blocks `messages.setTyping` inside
+`ConnectionsManager`, so live drafts are automatically suppressed in Ghost Mode without extra checks.
 
-## Ограничения
+## Limitations
 
-- Только личные чаты с пользователями. Группы/каналы — нет: сервер принимает live drafts только для юзеров.
-- Секретные чаты — нет: там `messages.setEncryptedTyping` с булевым флагом, payload не ходит.
-- Собеседник увидит текст, только если его клиент умеет рендерить `sendMessageTextDraftAction`
-  (ExFullGram, официальные tdesktop/iOS/Android поддерживают этот конструктор).
-- Время жизни превью задаёт сервер (`message_typing_draft_ttl`), клиент его не продлевает.
+- Private 1:1 user chats only. Groups and channels are excluded because the server only accepts live drafts for user peers.
+- Secret chats are excluded (`messages.setEncryptedTyping` takes a boolean flag and carries no text payload).
+- The peer only sees live text if their client supports `sendMessageTextDraftAction` (ExFullGram and official tdesktop/iOS/Android clients support this constructor).
+- Preview lifetime is dictated by the server (`message_typing_draft_ttl`) and is not extended client-side.
 
 ## Test Mode
 
-Серверного транспорта в Test Mode нет, поэтому `DemoBackend.sendLocalDraft()` заворачивает текст в тот же
-`TL_sendMessageTextDraftAction` и прогоняет через тот же `MessagesController.processUpdateArray()` —
-рендер, TTL и анимации те же, что в live-аккаунте. Чтобы фичу было видно на одном устройстве,
-Test-«собеседник» повторяет текст, который вы печатаете: это демонстрация рендера, а не чужой черновик.
-Отдельного Test-UI нет.
+Because Test Mode has no server transport, `DemoBackend.sendLocalDraft()` wraps the typed text into
+the same `TL_sendMessageTextDraftAction` and dispatches it through `MessagesController.processUpdateArray()`,
+exercising the identical renderer, TTL logic, and animations as a live account. To make the preview
+visible on a single device, the test peer echoes your own typed text as a rendering demo. There is no separate Test UI.
 
-## Проверено
+## Verification
 
-- `scripts/check_*.py` — все 9 скриптов, код 0.
-- Сборка `:TMessagesProj:assembleRelease` и установка на устройство.
-- Визуальная проверка на живом чате — за пользователем (второй клиент с этой же сборкой).
+- `scripts/check_*.py` — all 9 scripts pass with exit code 0.
+- Built `:TMessagesProj:assembleRelease` and verified on-device installation.
 
-## Связанная настройка оформления
+## Related Appearance Setting
 
-Индикатор «печатает» внизу — это отдельная, уже существующая опция
-**Оформление → «Печатает» пузырём у клавиатуры** (`OEAppearanceTypingBubbleAtBottom`).
-Она отвечает за *место* индикатора, живое превью — за *содержимое*; при включённой опции
-верхний подзаголовок «печатает…» скрывается (`ChatAvatarContainer`), дублирования нет.
-Пузырь перекрашивается под текущую тему: Liquid Glass (нативная рефракция), Material 3
-(`M3SurfaceHelper.getCardColor` + `getOutlineVariantColor`) или классическая тема
-(`chat_inBubble` / `chat_messageTextIn` / `chat_inTimeText`).
+The bottom typing indicator itself is controlled by the separate **Appearance -> Typing bubble above keyboard**
+option (`OEAppearanceTypingBubbleAtBottom`), which picks the indicator *location* while live preview supplies
+its *content*. When enabled, the header subtitle ("typing...") in `ChatAvatarContainer` is suppressed to prevent duplication.
+The bubble adapts to the active surface theme: Liquid Glass (native refraction), Material 3
+(`M3SurfaceHelper.getCardColor` + `getOutlineVariantColor`), or classic (`chat_inBubble` / `chat_messageTextIn` / `chat_inTimeText`).
 
-## Анимация и место пузыря
+## Bubble Animation & List Spacing
 
-- Появление: 200 мс, `OvershootInterpolator(0.85f)`, scale 0.86 → 1, сдвиг 9dp → 0.
-- Приход сообщения: `morphIntoMessage()` — 140 мс `EASE_IN`: пузырь «стекает» вниз
-  (translateY +6dp, scale 0.55/0.72) и схлопывается до того, как нарисуется новый бабл.
-  Обычное скрытие (сменился статус на «онлайн», ушёл из чата) — `hideTyping()`, 160 мс `EASE_OUT`.
-- `ChatActivity.updateTypingBubblePadding()` добавляет `typingBubbleExtraPadding` к нижнему
-  паддингу `chatListView` (180 мс, `CubicBezierInterpolator.EASE_OUT`), поэтому последнее
-  сообщение не перекрывается: список плавно поднимается на высоту пузыря и опускается,
-  когда `onHiddenListener` сообщает о завершении схлопывания. Если список уже прижат к низу,
-  скролл компенсируется, чтобы контент не дёргался.
+- Entrance: 200 ms, `OvershootInterpolator(0.85f)`, scale 0.86 -> 1, translateY 9dp -> 0.
+- Message arrival: `morphIntoMessage()` — 140 ms `EASE_IN`: the bubble collapses downward
+  (translateY +6dp, scale 0.55/0.72) before the incoming message bubble renders. Standard dismissal
+  (status changes to online or leaving the chat) uses `hideTyping()`, 160 ms `EASE_OUT`.
+- `ChatActivity.updateTypingBubblePadding()` adds `typingBubbleExtraPadding` to the bottom padding
+  of `chatListView` (180 ms, `CubicBezierInterpolator.EASE_OUT`) so the latest message stays uncovered:
+  the list shifts smoothly up by the bubble height and settles back when `onHiddenListener` fires.
+  When scrolled to the bottom, scroll offset is compensated to avoid visual jitter.
 
-## Поиск в настройках ExFullGram
+## Settings Search Bar Morph
 
-Пилюля в шапке — это `ActionBar` в glass-режиме, а поле поиска живёт внутри
-`ActionBarMenuItem.getSearchContainer()`. Пока поле открыто, пункты меню скрыты,
-поэтому `menu.getItemsWidth()` возвращает 0 и пилюля схлопывалась в ничто: поле
-висело без фона. Теперь `ActionBarMenu.getSearchItemWidth()` отдаёт ширину самого
-контейнера поиска, а `ActionBar.checkMenuItemsWidth()` тянет пилюлю пружиной от
-иконки (46dp) до ширины поля — на экранах без аватара в шапке (в чатах поведение
-не менялось, чтобы пилюля не наезжала на аватар).
+The header pill is `ActionBar` in glass mode, and the search input lives inside `ActionBarMenuItem.getSearchContainer()`.
+While search is open, regular menu items are hidden, so `menu.getItemsWidth()` returned 0 and collapsed
+the pill behind an unbacked search field. `ActionBarMenu.getSearchItemWidth()` now reports the search
+container width, and `ActionBar.checkMenuItemsWidth()` spring-animates the pill from icon width (46dp)
+to the input width on screens without a chat avatar in the header (chat headers remain unchanged to avoid overlapping the avatar).
 
-Индекс настроек больше не строится в кадре анимации раскрытия: он прогревается
-заранее (`scheduleSearchIndexBuild(600)` из `createView`), поэтому тап по иконке
-раскрывает поле мгновенно, а результаты появляются без задержки. Верхний спейсер
-списка результатов уменьшен до 40dp — раньше он складывался с отступом
-`BaseFragmentSimpleGlass.setListViewParams()` и первая строка уезжала под шапку.
+The settings search index is warmed asynchronously (`scheduleSearchIndexBuild(600)` from `createView`)
+instead of running on the expansion animation frame, eliminating first-tap jank. The top spacer in the
+results list was reduced to 40dp so it no longer stacks excessively with `BaseFragmentSimpleGlass.setListViewParams()`.
 
-Раскрытие — один непрерывный морф стекла, а не два отдельных элемента:
+The search expansion runs as a single continuous glass morph rather than two disjoint layers:
 
-- альфа пилюли больше не умножается на alpha детей меню. С открытым поиском в меню
-  остаётся один видимый ребёнок — контейнер поиска, и его alpha идёт 0→1; из-за этого
-  стекло гасло на весь морф, поле висело без фона, а пилюля появлялась уже растянутой
-  (`ActionBar.dispatchDraw`, гейт `hasSearchItemInMenu()`);
-- цель пружины ширины не падает до 46dp, пока контейнер поиска не измерен: пилюля
-  растёт от ширины иконок, а не сжимается и потом прыгает (`checkMenuItemsWidth()`);
-- пока пружина бежит, меню подрезается по пилюле и подтягивается к её левому краю
-  (`drawChild()` + `ActionBarMenu.getSearchItemLeft()`), поэтому поле раскрывается
-  вместе со стеклом, а не вылезает за него на кадр раньше. В чатах
-  (`chatAvatarContainer != null`) поведение прежнее;
-- желейный толчок пилюли считается в долях её размера — абсолютные dp на капсуле
-  шириной в поле не читаются.
+- Pill alpha is no longer multiplied by menu child alpha; because the search container is the only
+  visible child during expansion (`alpha` 0 -> 1), multiplying previously faded out the glass backdrop
+  throughout the morph (`ActionBar.dispatchDraw`, `hasSearchItemInMenu()` gate).
+- Spring width target never drops to 46dp while the search container is unmeasured.
+- During the spring transition, the menu is clipped to the pill bounds and shifted to its left edge
+  (`drawChild()` + `ActionBarMenu.getSearchItemLeft()`), revealing the input field synchronously with the glass capsule.
+- Jelly overshoot on the pill is computed proportionally to its width rather than fixed dp.
 
-Подпись результатов поиска: `SettingsHelper.parentPath()` не повторяет название
-раздела («ExFullGram > ExFullGram»), а пункт «История сообщений» резолвится через
-алиас `OpenExtera:messageHistory → OEGeneralAyuMoments` — до этого строка называлась
-«Message History», потому что ключ `messageHistory` не имя ресурса и попадал в
-`humanize()`.
+Search result breadcrumbs (`SettingsHelper.parentPath()`) avoid repeating the root section title
+(`ExFullGram > ExFullGram`), and "Message History" resolves cleanly via the `OpenExtera:messageHistory -> OEGeneralAyuMoments` alias.
