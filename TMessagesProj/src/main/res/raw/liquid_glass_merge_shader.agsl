@@ -1,0 +1,218 @@
+uniform shader img;
+
+// liquid_glass_engine_shader.agsl with its one rounded rect replaced by a smooth union of up to 6 of them:
+// the chat's bottom panels flow into each other as one drop. The optics below are the engine's, line for line,
+// so the first and the last frame of the morph match the panels drawn the usual way.
+
+uniform float2 center;
+uniform float2 size;
+uniform float4 radius;
+uniform float thickness;
+uniform float refract_intensity;
+uniform float glass_press;
+uniform float glass_highlight;
+uniform float glass_light_angle;
+uniform float glass_motion;
+uniform float glass_adaptive;
+uniform float4 foreground_color_premultiplied;
+// pixels of the node in a dp, saturation
+uniform float2 optics;
+// antialiasing of the edge, the bottom capsule's tide
+uniform float2 shape;
+// unused here, set by the same code as the engine's
+uniform float4 arrow;
+uniform float4 arrow_axis;
+
+// the shapes in the pixels of the node: left, top, right, bottom
+uniform float4 shapes[6];
+// radius, colour fill 0..1, the point the colour enters from
+uniform float4 shapeExtra[6];
+// the coloured rect inside the shape: horizontal and vertical inset, radius
+uniform float4 fillShape[6];
+uniform float shapeCount;
+// the smooth union's radius, 0 for apart drops
+uniform float mergeK;
+// the colour of the filled shapes, premultiplied
+uniform float4 fillColor;
+
+float sdRoundBox(float2 f, float4 s, float r) {
+  float2 c = (s.xy + s.zw) * 0.5;
+  float2 h = max((s.zw - s.xy) * 0.5, float2(0.0));
+  r = min(r, min(h.x, h.y));
+  float2 q = abs(f - c) - h + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float smin(float a, float b, float k) {
+  if (k <= 0.0) {
+    return min(a, b);
+  }
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+
+// arrays are indexed by the loops' own counters only (SkSL), so the shape comes in as a value
+bool isShape(float4 s, int i) {
+  return float(i) < shapeCount && s.z - s.x > 0.5 && s.w - s.y > 0.5;
+}
+
+// rs widens the radii, for the direction only, as the engine's turn does
+float sdUnion(float2 f, float rs) {
+  float d = 100000.0;
+  for (int i = 0; i < 6; i++) {
+    if (isShape(shapes[i], i)) {
+      float4 s = shapes[i];
+      float2 h = (s.zw - s.xy) * 0.5;
+      d = smin(d, sdRoundBox(f, s, min(shapeExtra[i].x * rs, min(h.x, h.y))), mergeK);
+    }
+  }
+  return d;
+}
+
+// the half of the smaller side of the shape nearest to f: the lens' band and lip scale with it
+float nearestHalf(float2 f) {
+  float best = 100000.0;
+  float halfSide = 1.0;
+  for (int i = 0; i < 6; i++) {
+    if (isShape(shapes[i], i)) {
+      float4 s = shapes[i];
+      float d = sdRoundBox(f, s, shapeExtra[i].x);
+      if (d < best) {
+        best = d;
+        halfSide = min(s.z - s.x, s.w - s.y) * 0.5;
+      }
+    }
+  }
+  return max(halfSide, 1.0);
+}
+
+float2 outward(float2 f, float rs) {
+  float2 g = float2(
+      sdUnion(f + float2(0.5, 0.0), rs) - sdUnion(f - float2(0.5, 0.0), rs),
+      sdUnion(f + float2(0.0, 0.5), rs) - sdUnion(f - float2(0.0, 0.5), rs));
+  float len = length(g);
+  return len > 0.001 ? g / len : float2(0.0, -1.0);
+}
+
+half4 srcOver(half4 src, half4 dst) {
+  half3 outRGB = src.rgb + dst.rgb * (1.0 - src.a);
+  float outA = src.a + (1.0 - src.a) * dst.a;
+  return half4(outRGB, outA);
+}
+
+float gaussian(float x) {
+  return exp(-x * x);
+}
+
+float circleMap(float x) {
+  return 1.0 - sqrt(max(0.0, 1.0 - x * x));
+}
+
+// the colour poured into the filled shapes: a round front out of the entry point, a soft meniscus edge
+float fillMask(float2 f, float dpUnit) {
+  float mask = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float4 e = shapeExtra[i];
+    if (isShape(shapes[i], i) && e.y > 0.001) {
+      float4 fs = fillShape[i];
+      float4 s = shapes[i] + float4(fs.xy, -fs.xy);
+      float2 c = (s.xy + s.zw) * 0.5;
+      float2 h = max((s.zw - s.xy) * 0.5, float2(0.0));
+      float reach = length(abs(e.zw - c) + h);
+      float soft = 7.0 * dpUnit;
+      float2 q = f - e.zw;
+      // the front sways as it pours: a few waves, gone when the pour starts and ends
+      float sway = sin(atan(q.y, q.x) * 5.0 + e.y * 9.0) * 8.0 * dpUnit * e.y * (1.0 - e.y);
+      float front = e.y * (reach + soft) + sway;
+      float m = smoothstep(front, front - soft, length(q));
+      // the coloured rect, and its half of a neck while the drop is still joined
+      float own = smoothstep(0.6, -0.85, sdRoundBox(f, s, fs.z > 0.0 ? fs.z : e.x) - mergeK * 0.5);
+      mask = max(mask, m * own);
+    }
+  }
+  return mask;
+}
+
+half4 main(in float2 fragCoord) {
+  float2 p = fragCoord - center;
+  float sdRaw = sdUnion(fragCoord, 1.0);
+  // past the edge the lens goes on as at the edge: the coverage below cuts it
+  float depth = -min(sdRaw, 0.0);
+  float minHalf = nearestHalf(fragCoord);
+  float lift = clamp(glass_press, 0.0, 1.0);
+  float move = clamp(glass_motion, -1.0, 1.0);
+
+  float dpUnit = max(optics.x, 0.001);
+  float dDp = depth / dpUnit;
+  float band = max(thickness * (1.0 + 0.15 * lift), 0.001);
+  float insetPx = shape.y > 0.5
+      ? min(1.2 * dpUnit, band * 0.25)
+      : min(2.0 * dpUnit, band * 0.35);
+  float dEff = max(depth - insetPx, 0.0);
+  float insetFade = smoothstep(0.15 * dpUnit, insetPx + 0.65 * dpUnit, depth);
+  float bend = circleMap(clamp(1.0 - dEff / band, 0.0, 1.0)) * (0.35 + 0.65 * insetFade);
+  float shift = min(bend * band * refract_intensity * (1.0 + 0.30 * lift), 2.0 * minHalf);
+  float2 uv = fragCoord - outward(fragCoord, 1.5) * shift - p * (0.04 * lift);
+
+  float2 edge = outward(fragCoord, 1.0);
+  float tideDp = max(minHalf / 24.0, 1.0);
+  if (shape.y > 0.5) {
+    float2 rel = clamp(p / max(size, float2(1.0)), float2(-1.0), float2(1.0));
+    uv.y += sin(rel.y * 2.6 - move * 2.2) * smoothstep(-0.05, 0.90, rel.x)
+        * bend * tideDp * (0.35 + 0.85 * lift) * 0.28 * min(refract_intensity, 1.0);
+  }
+  float2 bMin = min(center - size + 0.5, center);
+  float2 bMax = max(center + size - 0.5, center);
+  uv = bMin + abs(uv - bMin);
+  uv = bMax - abs(bMax - uv);
+  uv = clamp(uv, bMin, bMax);
+  half4 backdrop = img.eval(uv);
+
+  float luma = dot(float3(backdrop.rgb), float3(0.2126, 0.7152, 0.0722));
+  backdrop.rgb = clamp(mix(half3(luma), backdrop.rgb, half(optics.y)), half3(0.0), half3(1.0));
+
+  float tintAlpha = clamp(foreground_color_premultiplied.a, 0.001, 1.0);
+  float3 tintRgb = foreground_color_premultiplied.rgb / tintAlpha;
+  float tintLuma = dot(tintRgb, float3(0.2126, 0.7152, 0.0722));
+  float darkTint = 1.0 - smoothstep(0.38, 0.65, tintLuma);
+  float innerInsetPx = min(3.0 * dpUnit, minHalf * 0.45);
+  float rimClear = mix(0.45, 1.0, smoothstep(0.4 * dpUnit, max(innerInsetPx, 0.5 * dpUnit), depth));
+  half4 surface = srcOver(half4(foreground_color_premultiplied * ((1.0 - 0.5 * lift) * rimClear)), backdrop);
+  float surfA = float(surface.a);
+
+  if (glass_adaptive > 0.5) {
+    float veil = smoothstep(0.45, 0.96, luma) * darkTint * 0.22 * rimClear * (1.0 - lift * 0.35);
+    surface.rgb *= half(1.0 - veil);
+    float oledFloor = (1.0 - smoothstep(0.0, 0.08, luma)) * darkTint * 0.015 * tintAlpha * rimClear * surfA;
+    surface.rgb = min(half3(surface.a), surface.rgb + half3(tintRgb * oledFloor));
+  }
+  float lightContact = (1.0 - darkTint) * gaussian((dDp - 0.9) / 0.7) * 0.045;
+  surface.rgb *= half(1.0 - lightContact);
+
+  float angle = -2.356 + (glass_light_angle - 5.4978) + 0.42 * move;
+  float facing = abs(dot(edge, float2(cos(angle), sin(angle))));
+  float diagGlint = gaussian((dDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
+  float baseHairline = gaussian((dDp - 0.65) / 0.65) * 0.15;
+  float lipGlow = gaussian((dDp - 1.55) / 0.85) * 0.07 * darkTint;
+  float skySheen = smoothstep(0.6, -0.8, p.y / max(size.y, 1.0)) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
+  float glint = diagGlint + baseHairline + lipGlow + skySheen;
+  if (shape.y > 0.5) {
+    float pillDp = depth / tideDp;
+    float arcs = smoothstep(-0.05, 0.85, edge.x) * smoothstep(-0.75, 0.92, edge.y + move * 0.42)
+        + smoothstep(-0.05, 0.85, -edge.x) * smoothstep(-0.75, 0.92, edge.y - move * 0.42) * (0.55 + 0.45 * lift);
+    float rim = gaussian((pillDp - 0.70) / 0.58) * 0.90 + gaussian((pillDp - 1.75) / 0.90) * 0.10;
+    float tide = gaussian((pillDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
+    glint += arcs * (rim * (0.32 + 0.30 * lift) * (0.22 + 0.28 * lift) + tide * (0.12 + 0.20 * lift));
+  }
+  surface.rgb = min(half3(surface.a), surface.rgb + half3(glint * glass_highlight * surfA));
+
+  // the colour lies over the glass as a coloured button's paint does, inset from the rim
+  float poured = fillMask(fragCoord, dpUnit);
+  if (poured > 0.0) {
+    surface = srcOver(half4(fillColor * poured), surface);
+  }
+
+  // no outline clips the drop: the shader cuts it, always antialiased
+  surface *= half(smoothstep(0.6, -0.85, sdRaw) + 0.0 * (radius.x + arrow.x + arrow_axis.x));
+  return surface;
+}

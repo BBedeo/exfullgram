@@ -26,6 +26,7 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.ui.Components.chat.GlassShapeSource;
 import org.telegram.ui.Components.chat.buttons.ChatActivityBlurredRoundButton;
 
 import java.util.HashSet;
@@ -34,7 +35,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
 @SuppressLint("ViewConstructor")
-public class ChatActivityChannelButtonsLayout extends FrameLayout implements FactorAnimator.Target, Theme.Colorable {
+public class ChatActivityChannelButtonsLayout extends FrameLayout implements FactorAnimator.Target, Theme.Colorable, GlassShapeSource {
     public static final int BUTTON_SEARCH = 0;
     public static final int BUTTON_GIFT = 1;
     public static final int BUTTON_DIRECT = 2;
@@ -415,7 +416,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
-        if (child == container && containerDrawable != null) {
+        if (child == container && containerDrawable != null && !glassSuppressed) {
             tmpRect.set(
                 totalWidthLeft + dp(1), 0,
                 getMeasuredWidth() - dp(1) - totalWidthRight,
@@ -432,7 +433,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final int accentAlpha = (int) (255 * totalVisibilityFactor * animatorCenterAccentBackground.getFloatValue());
-        if (accentAlpha > 0) {
+        if (accentAlpha > 0 && !glassSuppressed) {
             tmpRect.set(
                 totalWidthLeft + dp(10),
                 dp(9),
@@ -451,6 +452,54 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     public void setAccentColor(int accentColor) {
         this.accentColor = accentColor;
+    }
+
+    /* The liquid glass morph of the chat's bottom panels: the side buttons' circles, the accent poured into the field */
+
+    private boolean glassSuppressed;
+    private final RectF glassRect = new RectF();
+
+    @Override
+    public int fillGlassShapes(View container, float[] out) {
+        int count = 0;
+        for (final ButtonHolder holder : buttonHolders) {
+            if (holder != null && holder.visibilityAnimator.getValue()
+                    && GlassShapeSource.boundsIn(holder.button, container, dp(ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN), glassRect)) {
+                count = GlassShapeSource.put(out, count, glassRect, dp(ChatActivityBlurredRoundButton.BUTTON_SIZE / 2f), 0f);
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public void setGlassSuppressed(boolean suppressed) {
+        if (glassSuppressed != suppressed) {
+            glassSuppressed = suppressed;
+            for (final ButtonHolder holder : buttonHolders) {
+                if (holder != null) {
+                    holder.button.setGlassSuppressed(suppressed);
+                }
+            }
+            invalidate();
+        }
+    }
+
+    @Override
+    public int getFillColor() {
+        return animatorCenterAccentBackground.getValue() ? accentColor : 0;
+    }
+
+    /** The accent's rounded rect in the container's coordinates, as drawn in {@link #dispatchDraw}; false without one. */
+    public boolean getAccentRect(View container, RectF out) {
+        if (!animatorCenterAccentBackground.getValue() || !GlassShapeSource.boundsIn(this, container, 0, out)) {
+            return false;
+        }
+        out.set(out.left + totalWidthLeft + dp(10), out.top + dp(9), out.right - dp(10) - totalWidthRight, out.bottom - dp(9));
+        return out.width() > 0 && out.height() > 0;
+    }
+
+    public static float getAccentRadius() {
+        return dp(19);
     }
 
     private static class ButtonHolder {

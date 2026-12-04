@@ -176,6 +176,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         getViewTreeObserver().removeOnPreDrawListener(splitPreDraw);
+        if (glassMorph != null) {
+            glassMorph.cancel();
+        }
         if (pillRightSpring != null) {
             pillRightSpring.cancel();
         }
@@ -423,10 +426,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
         blurredBackgroundDrawable.setBounds(tmpRect);
-        if (drawInputBackground)
+        final boolean morphing = glassMorph != null && glassMorph.isRunning();
+        if (morphing) {
+            // the bottom panels flow into each other: one drop instead of the bubble, the circles and the panels' glass
+            glassMorph.draw(canvas);
+        } else if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
 
-        if (splitActive && drawInputBackground) {
+        if (splitActive && drawInputBackground && !morphing) {
             final float bubbleAlpha = blurredBackgroundDrawable.getAlpha() / 255f;
             final boolean motion = LiquidGlassTuning.motionEnabled();
             drawSplitGlass(canvas, attachGlass, split.attach, split.attachAlpha * bubbleAlpha,
@@ -440,6 +447,66 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
 
         super.dispatchDraw(canvas);
+    }
+
+    /* The liquid glass morph of the bottom panels */
+
+    private GlassMorphController glassMorph;
+
+    public void setGlassMorph(GlassMorphController glassMorph) {
+        this.glassMorph = glassMorph;
+    }
+
+    /**
+     * The input bubble's glass as shapes, at rest (no slide down), in this container's coordinates; with
+     * {@code circles}, the split glass circles too. Writes from shape {@code count} on, returns the new count.
+     */
+    public int fillBubbleShapes(float[] out, int count, boolean circles, float fill) {
+        if (blurredBackgroundDrawable == null || !drawInputBackground || inputBubbleHeight <= 0) {
+            return count;
+        }
+        final float top = getMeasuredHeight() - currentBlurredHeight;
+        float right = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - dp(7);
+        if (splitActive) {
+            right = Math.min(right, pillRightHolder.getValue());
+        }
+        tmpRectF.set(Math.round(inputBubbleOffsetLeft) + dp(7), top, right, top + inputBubbleHeightRound);
+        if (tmpRectF.width() <= 0 || count >= app.exteraless.appearance.GlassMorph.MAX) {
+            return count;
+        }
+        count = GlassShapeSource.put(out, count, tmpRectF, dp(INPUT_BUBBLE_RADIUS), fill);
+        if (circles && splitActive) {
+            if (split.attachAlpha > 0.5f && count < app.exteraless.appearance.GlassMorph.MAX) {
+                count = GlassShapeSource.put(out, count, split.attach, split.attach.height() / 2f, 0f);
+            }
+            if (split.slotAlpha > 0.5f && count < app.exteraless.appearance.GlassMorph.MAX) {
+                count = GlassShapeSource.put(out, count, split.slot, split.slot.height() / 2f, 0f);
+            }
+        }
+        return count;
+    }
+
+    /** The bubble as a panel's glass (the input, the search and the bottom text share it); the morph draws in its place. */
+    public GlassShapeSource bubbleGlassSource(boolean circles) {
+        return new GlassShapeSource() {
+            @Override
+            public int fillGlassShapes(View container, float[] out) {
+                return fillBubbleShapes(out, 0, circles, 0f);
+            }
+
+            @Override
+            public void setGlassSuppressed(boolean suppressed) {
+                // dispatchDraw skips the bubble and the circles while the morph runs
+            }
+        };
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (glassMorph != null && glassMorph.blocksTouch(ev)) {
+            return true; // the old panel no longer takes touches, the new one not yet
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override

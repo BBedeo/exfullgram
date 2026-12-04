@@ -32,8 +32,22 @@ public class ChatActivityBottomViewsVisibilityController implements ReplaceAnima
 
         final int newPriorityContainerId = getCurrentPriorityContainerId();
         if (oldPriorityContainerId != newPriorityContainerId) {
+            if (onPriorityChanged != null) {
+                onPriorityChanged.onPriorityChanged(oldPriorityContainerId, newPriorityContainerId, animated);
+            }
             replaceAnimator.replace(newPriorityContainerId, animated);
         }
+    }
+
+    public interface OnPriorityChanged {
+        /** The panel shown at the bottom changes from one container to another. */
+        void onPriorityChanged(int fromContainerId, int toContainerId, boolean animated);
+    }
+
+    private OnPriorityChanged onPriorityChanged;
+
+    public void setOnPriorityChangedListener(OnPriorityChanged listener) {
+        onPriorityChanged = listener;
     }
 
     public int getCurrentPriorityContainerId() {

@@ -78,6 +78,69 @@ public class LiquidGlassEffect {
         return engineCompiles;
     }
 
+    private static Boolean mergeCompiles;
+    private RuntimeShader mergeShader;
+    private boolean merge, mergeChanged;
+    private int mergeCount, mergeFillColor;
+    private float mergeK;
+    private final float[] mergeRects = new float[MERGE_MAX * 4];
+    private final float[] mergeExtra = new float[MERGE_MAX * 4];
+    private final float[] mergeFill = new float[MERGE_MAX * 4];
+
+    /** The most shapes {@link #setMergeShapes} takes, as the merge shader's arrays. */
+    public static final int MERGE_MAX = 6;
+    /**
+     * Floats per shape in {@link #setMergeShapes}: left, top, right, bottom, radius, fill, fill entry x, y,
+     * then the coloured rect inside the shape: its horizontal and vertical inset and its radius.
+     */
+    public static final int MERGE_STRIDE = 11;
+
+    /** The engine's optics over several shapes flowing into each other: the chat's bottom panels morph with it. */
+    public static boolean mergeActive() {
+        if (!engineActive()) {
+            return false;
+        }
+        if (mergeCompiles == null) {
+            try {
+                new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_merge_shader));
+                mergeCompiles = true;
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+                mergeCompiles = false;
+            }
+        }
+        return mergeCompiles;
+    }
+
+    /**
+     * Draws a smooth union of the shapes instead of the one rounded rect, in the pixels of the node:
+     * {@link #MERGE_STRIDE} floats each. {@code mergeK} is the radius of the union, 0 for apart drops;
+     * filled shapes get {@code fillColor} poured in from their entry point.
+     */
+    public void setMergeShapes(float[] shapes, int count, float mergeK, int fillColor) {
+        count = Math.min(count, MERGE_MAX);
+        Arrays.fill(mergeRects, 0f);
+        Arrays.fill(mergeExtra, 0f);
+        Arrays.fill(mergeFill, 0f);
+        for (int i = 0; i < count; i++) {
+            System.arraycopy(shapes, i * MERGE_STRIDE, mergeRects, i * 4, 4);
+            System.arraycopy(shapes, i * MERGE_STRIDE + 4, mergeExtra, i * 4, 4);
+            System.arraycopy(shapes, i * MERGE_STRIDE + 8, mergeFill, i * 4, 3);
+        }
+        merge = true;
+        mergeChanged = true;
+        mergeCount = count;
+        this.mergeK = mergeK;
+        mergeFillColor = fillColor;
+    }
+
+    public void clearMergeShapes() {
+        if (merge) {
+            merge = false;
+            mergeChanged = true;
+        }
+    }
+
     private int downsample;
     private float width, height;
     private float radiusLeftTop;
@@ -149,9 +212,11 @@ public class LiquidGlassEffect {
         }
 
         final boolean engine = engineActive();
+        final boolean merging = merge && engine && mergeActive();
 
         if (
-            engine != (shader == engineShader) ||
+            mergeChanged ||
+            engine != (shader == engineShader || shader == mergeShader) ||
             this.downsample != downsample ||
             Math.abs(this.width - width) > 0.1f ||
             Math.abs(this.height - height) > 0.1f ||
@@ -171,7 +236,13 @@ public class LiquidGlassEffect {
             arrowChanged
         ) {
             arrowChanged = false;
-            if (engine) {
+            mergeChanged = false;
+            if (merging) {
+                if (mergeShader == null) {
+                    mergeShader = new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_merge_shader));
+                }
+                shader = mergeShader;
+            } else if (engine) {
                 if (engineShader == null) {
                     engineShader = new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_engine_shader));
                 }
@@ -221,6 +292,16 @@ public class LiquidGlassEffect {
             if (engine || shader == arrowShader) {
                 shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
                 shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
+            }
+            if (merging) {
+                final float fa = Color.alpha(mergeFillColor) / 255f;
+                shader.setFloatUniform("shapes", mergeRects);
+                shader.setFloatUniform("shapeExtra", mergeExtra);
+                shader.setFloatUniform("fillShape", mergeFill);
+                shader.setFloatUniform("shapeCount", mergeCount);
+                shader.setFloatUniform("mergeK", mergeK);
+                shader.setFloatUniform("fillColor",
+                    Color.red(mergeFillColor) / 255f * fa, Color.green(mergeFillColor) / 255f * fa, Color.blue(mergeFillColor) / 255f * fa, fa);
             }
 
             // and the last one for a node off the grid of the screen, e.g. a view on its way
