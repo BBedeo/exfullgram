@@ -7080,7 +7080,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 topBubblesFadeView.setTranslationY(fadeViewT - searchOffset);
                 final float s = lerp(dp(7), dp(50), Math.min(topPanelsVisibility, filtersTabVisibility));
                 topBubblesFadeView.setPosition(s, Math.min(dp(40), topPanelsHeight + filtersTabHeight - s));
-                topBubblesFadeView.setAlpha(Math.max(filtersTabVisibility, topPanelsVisibility));
+                // Liquid Glass: the panels (mini player, call, hints) are glass pills over the list, an opaque band
+                // under them cut the chats above; only the folder tabs keep their backdrop
+                final boolean glassPanels = app.exteraless.appearance.LiquidGlassTuning.isActive();
+                topBubblesFadeView.setAlpha(glassPanels ? filtersTabVisibility : Math.max(filtersTabVisibility, topPanelsVisibility));
             }
         }
     }

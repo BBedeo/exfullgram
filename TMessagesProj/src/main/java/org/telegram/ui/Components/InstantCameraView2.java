@@ -725,6 +725,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             zoomSlider.setTextureViewSize(newSize);
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        // with the keyboard up the circle reaches the bottom bar: the zoom pill stays above the FPS pill
+        zoomSlider.setMaxControlBottom((getMeasuredHeight() - getPaddingBottom()) / 2f - dp(56));
         int width = MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY);
         int height = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY);
         flashViews.backgroundView.measure(width, height);
@@ -833,9 +835,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                         || app.exteraless.chats.ChatsConfig.startWithWideAngleCamera.Bool()) {
                     initialZoom = cameraCapabilities.getMinimumZoomRatio();
                 }
-                if (Math.abs(initialZoom - currentZoomRatio) > 1.0E-3f && session != null) {
+                // the slider shows currentZoomRatio: keep it only if the camera took the zoom
+                if (Math.abs(initialZoom - currentZoomRatio) > 1.0E-3f && session != null
+                        && session.setZoomRatio(initialZoom)) {
                     currentZoomRatio = initialZoom;
-                    session.setZoomRatio(initialZoom);
                 }
             }
             bindZoomSlider();
@@ -847,6 +850,16 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             if (fpsPillView.getVisibility() == VISIBLE) {
                 fpsPillView.setText(fps + " FPS");
             }
+        }
+
+        // the send button swells with the voice, as while recording a voice message
+        @Override
+        public void onAmplitude(double amplitude) {
+            NotificationCenter.getInstance(currentAccount).postNotificationName(
+                    NotificationCenter.recordProgressChanged,
+                    recordingGuid,
+                    amplitude
+            );
         }
 
         @Override

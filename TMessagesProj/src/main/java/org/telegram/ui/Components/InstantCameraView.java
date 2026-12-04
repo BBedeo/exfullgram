@@ -668,6 +668,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         }
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        // with the keyboard up the circle reaches the bottom bar: the zoom pill stays above the FPS pill
+        zoomSlider.setMaxControlBottom((getMeasuredHeight() - getPaddingBottom()) / 2f - dp(56));
 
         final int flashWidthSpec = MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY);
         final int flashHeightSpec = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY);

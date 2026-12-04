@@ -160,6 +160,9 @@ public final class RoundVideoSession {
 
         default void onLiveFpsUpdated(int fps) {}
 
+        /** Microphone RMS amplitude while recording, at most every 32 ms. */
+        default void onAmplitude(double amplitude) {}
+
         /** Called before the active Camera2 device starts changing. */
         default void onCameraSwitchStarted(@NonNull CameraFacing facing) {}
 
@@ -981,6 +984,13 @@ public final class RoundVideoSession {
                 }
 
                 @Override
+                public void onAmplitude(double amplitude) {
+                    mainHandler.post(() -> {
+                        if (!isTerminalState()) listener.onAmplitude(amplitude);
+                    });
+                }
+
+                @Override
                 public void onRecordingStopped() {
                     mainHandler.post(RoundVideoSession.this::handleRecordingStopped);
                 }
@@ -1011,6 +1021,9 @@ public final class RoundVideoSession {
         flashType = info.facing == CameraFacing.FRONT
                 ? screenFlashController == null ? FlashType.NONE : FlashType.SCREEN
                 : info.torchAvailable ? FlashType.TORCH : FlashType.NONE;
+        final boolean switched = cameraSwitch || cameraSwitching;
+        // the UI sets the start zoom (the wide lens) from this callback: setZoomRatio refuses while switching
+        cameraSwitching = false;
         notifyCapabilities();
         diagnostics.log("camera configured: facing=" + info.facing
                 + ", mode=" + info.cameraResolution
@@ -1022,8 +1035,7 @@ public final class RoundVideoSession {
                 + ", ultrawide=" + ultrawideAvailable
                 + ", flash=" + flashType
                 + ", switch=" + cameraSwitch);
-        if (cameraSwitch || cameraSwitching) {
-            cameraSwitching = false;
+        if (switched) {
             listener.onCameraSwitchCompleted(info.facing);
             notifyState();
         }

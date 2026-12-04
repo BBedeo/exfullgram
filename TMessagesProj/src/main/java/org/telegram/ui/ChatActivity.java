@@ -487,6 +487,8 @@ public class ChatActivity extends BaseFragment implements
     // buttons by Neko
     private final static int nkactionbarbtn_reply = 2000;
     private final static int nkactionbarbtn_selectBetween = 2001;
+    private final static int nkactionbarbtn_snapshot = 2060; // «Снимок» icon in the selection bar
+    private final static int nkbtn_snapshot = 2061; // the same in ⋮ when the bar is full
     private final static int nkactionbarbtn_action_mode_other = 2002;
 
     private final static int nkheaderbtn_show_pinned = 2003;
@@ -11870,6 +11872,7 @@ public class ChatActivity extends BaseFragment implements
         actionModeViews.add(actionMode.addItemWithWidth(nkactionbarbtn_selectBetween, R.drawable.ic_select_between, dp(54), LocaleController.getString(R.string.SelectBetween)));
         actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(54), LocaleController.getString(R.string.AddToFavorites)));
         actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(54), LocaleController.getString(R.string.Copy)));
+        actionModeViews.add(actionMode.addItemWithWidth(nkactionbarbtn_snapshot, R.drawable.msg_photos, dp(54), LocaleController.getString(R.string.OEMessagesSnapshot)));
         actionModeViews.add(actionMode.addItemWithWidth(combine_message, R.drawable.msg_replace, dp(54), LocaleController.getString(R.string.CombineMessage)));
         if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getActionBarButtonForward().Bool()) {
             actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward_noquote, dp(54), LocaleController.getString(R.string.Forward)));
@@ -11901,6 +11904,7 @@ public class ChatActivity extends BaseFragment implements
         }
         actionModeTranslateSubItem = actionModeOtherItem.addSubItem(nkbtn_translate, translateIcon, LocaleController.getString(R.string.Translate));
         actionModeOtherItem.addSubItem(nkbtn_sharemessage, R.drawable.msg_shareout, LocaleController.getString(R.string.ShareMessages));
+        actionModeOtherItem.addSubItem(nkbtn_snapshot, R.drawable.msg_photos, LocaleController.getString(R.string.OEMessagesSnapshot));
         actionModeOtherItem.addSubItem(nkbtn_unpin, R.drawable.msg_unpin, LocaleController.getString(R.string.UnpinMessage));
         if (!noforward) {
             actionModeOtherItem.addSubItem(nkbtn_savemessage, R.drawable.menu_saved, LocaleController.getString(R.string.AddToSavedMessages));
@@ -11933,6 +11937,44 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    // «Снимок» is an icon in the selection bar while it fits, otherwise an item in ⋮
+    private void updateActionModeSnapshotButton() {
+        final ActionBarMenu actionMode = actionBar.createActionMode();
+        final View icon = actionMode.getItem(nkactionbarbtn_snapshot);
+        if (icon == null) {
+            return;
+        }
+        int visible = 0;
+        for (int i = 0; i < actionModeViews.size(); i++) {
+            final View v = actionModeViews.get(i);
+            if (v != icon && v != actionModeOtherItem && v != actionMode.getItem(nkbtn_translate) && v.getVisibility() == View.VISIBLE) {
+                visible++;
+            }
+        }
+        final int barWidth = actionBar.getMeasuredWidth() > 0 ? actionBar.getMeasuredWidth() : AndroidUtilities.displaySize.x;
+        final int maxItems = (barWidth - dp(140)) / dp(54); // back arrow + selected count keep their room
+        final boolean fits = visible + 2 <= maxItems; // +1 snapshot, +1 slot kept for ⋮
+        actionMode.setItemVisibility(nkactionbarbtn_snapshot, fits ? View.VISIBLE : View.GONE);
+        actionModeOtherItem.setSubItemVisibility(nkbtn_snapshot, !fits);
+    }
+
+    private void openSelectionSnapshot() {
+        if (getParentActivity() == null || chatListView == null) {
+            return;
+        }
+        ChatMessageCell paramsSource = null;
+        for (int i = 0; i < chatListView.getChildCount(); i++) {
+            if (chatListView.getChildAt(i) instanceof ChatMessageCell) {
+                paramsSource = (ChatMessageCell) chatListView.getChildAt(i);
+                break;
+            }
+        }
+        final Drawable wallpaper = contentView != null ? contentView.getBackgroundImage() : null;
+        final int width = chatListView.getMeasuredWidth();
+        final int height = contentView != null ? contentView.getMeasuredHeight() : chatListView.getMeasuredHeight();
+        app.exteraless.chats.SelectionSnapshotSheet.show(this, getSelectedMessages(), paramsSource, width, height, wallpaper, themeDelegate);
+    }
+
     private void updateActionModeMenuItems() {
         if (actionModeOtherItem == null) {
             return;
@@ -11954,6 +11996,7 @@ public class ChatActivity extends BaseFragment implements
         if (actionModeOtherItem == null) {
             return;
         }
+        updateActionModeSnapshotButton();
         final int count = actionModeOtherItem.getVisibleSubItemsCount();
         final boolean onlyTranslate = count == 1 && actionModeOtherItem.isSubItemVisible(nkbtn_translate);
         actionBar.createActionMode().setItemVisibility(nkbtn_translate, onlyTranslate ? View.VISIBLE : View.GONE);
@@ -49327,6 +49370,8 @@ public class ChatActivity extends BaseFragment implements
                 MessageObject.GroupedMessages messageGroup = getValidGroupedMessage(messageObjects.get(0));
                 presentFragment(new MessageDetailsActivity(messageObjects.get(0), messageGroup));
             }
+        } else if (id == nkactionbarbtn_snapshot || id == nkbtn_snapshot) {
+            openSelectionSnapshot();
         } else if (id == nkbtn_sharemessage) {
             var selected = getSelectedMessages();
             if (selected.isEmpty()) return;
