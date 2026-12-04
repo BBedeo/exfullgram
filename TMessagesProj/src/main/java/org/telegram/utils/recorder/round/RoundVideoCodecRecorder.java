@@ -24,6 +24,18 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         void onError(@NonNull Exception error);
     }
 
+    /** Raw microphone RMS amplitude, at most every 32 ms, on the audio thread. */
+    interface AmplitudeListener {
+        void onAmplitude(double amplitude);
+    }
+
+    private volatile AmplitudeListener amplitudeListener;
+    private long lastAmplitudeMs;
+
+    void setAmplitudeListener(AmplitudeListener listener) {
+        amplitudeListener = listener;
+    }
+
     private static final int AUDIO_SAMPLE_RATE = 48_000;
     private static final int AUDIO_BIT_RATE = 64_000;
     private static final int AUDIO_BYTES_PER_FRAME = 2;
@@ -438,6 +450,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                     continue;
                 }
                 int framesRead = bytesRead / AUDIO_BYTES_PER_FRAME;
+                reportAmplitude(buffer, framesRead);
                 if (audioBasePtsUs == Long.MIN_VALUE) {
                     audioBasePtsUs = resolveAudioBasePtsUs(framesRead);
                     diagnostics.log("first audio input: basePtsUs=" + audioBasePtsUs
@@ -457,6 +470,24 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         } finally {
             onWorkerExited();
         }
+    }
+
+    // 16-bit mono PCM, little-endian; the same RMS the voice recorder gives the send button
+    private void reportAmplitude(ByteBuffer pcm, int frames) {
+        final AmplitudeListener listener = amplitudeListener;
+        final long now = SystemClock.elapsedRealtime();
+        if (listener == null || frames <= 0 || now - lastAmplitudeMs < 32) {
+            return;
+        }
+        lastAmplitudeMs = now;
+        final ByteBuffer samples = pcm.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        final int start = samples.position();
+        double sum = 0;
+        for (int i = 0; i < frames; i++) {
+            final short s = samples.getShort(start + i * AUDIO_BYTES_PER_FRAME);
+            sum += s * s;
+        }
+        listener.onAmplitude(Math.sqrt(sum / frames));
     }
 
     private void onWorkerExited() {

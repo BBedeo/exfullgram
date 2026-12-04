@@ -56,6 +56,8 @@ final class RoundVideoCameraController {
         void onError(@NonNull Exception error);
 
         default void onLiveFpsUpdated(int fps) {}
+
+        default void onAmplitude(double amplitude) {}
     }
 
     static final class CameraInfo {
@@ -658,6 +660,7 @@ final class RoundVideoCameraController {
                 callback::onError,
                 callback::onSegmentInterrupted
         );
+        recorder.setAmplitudeListener(callback::onAmplitude);
         Surface encoderSurface = recorder.prepare();
         glProcessor = new RoundVideoGlProcessor(
                 recordingSize,

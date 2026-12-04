@@ -257,9 +257,12 @@ class ButtonGrowPopup extends ActionBarPopupWindow implements MenuOverlayHost {
             return;
         }
         button.setAlpha(alpha);
-        final ViewParent parent = button.getParent();
-        if (parent != null && parent.getParent() instanceof ActionBar) {
-            ((ActionBar) parent.getParent()).invalidate();
+        // the chat title sits right in the bar, a menu button one level deeper: both pills are drawn by the bar
+        for (ViewParent parent = button.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof ActionBar) {
+                ((ActionBar) parent).invalidate();
+                break;
+            }
         }
     }
 

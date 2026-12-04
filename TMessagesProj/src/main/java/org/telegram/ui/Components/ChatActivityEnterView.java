@@ -11600,7 +11600,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             openKeyboard();
             if (messageEditText != null) {
                 FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
-                layoutParams.rightMargin = dp(4);
+                // the glass pill ends a gap before the send circle: keep the edited text inside it, as updateFieldRight does
+                layoutParams.rightMargin = dp(4) + (liquidSplitButtons ? dp(2 * LIQUID_SPLIT_GAP) : 0);
                 messageEditText.setLayoutParams(layoutParams);
             }
             if (recordedAudioPanel != null) {

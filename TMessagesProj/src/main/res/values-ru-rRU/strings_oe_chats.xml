@@ -211,4 +211,7 @@
     <string name="OEArchiveFolderRename">Переименовать</string>
     <string name="OEArchiveFolderMoveTo">Переместить в папку</string>
     <string name="OEArchiveFolderNone">Без папки</string>
+    <string name="OEMessagesSnapshot">Снимок</string>
+    <string name="OEMessagesSnapshotCopied">Снимок скопирован</string>
+    <string name="OEMessagesSnapshotFailed">Не удалось создать снимок</string>
 </resources>

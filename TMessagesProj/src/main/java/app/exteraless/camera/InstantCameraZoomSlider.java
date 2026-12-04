@@ -819,7 +819,20 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     }
 
     private void applyPosition() {
-        setTranslationY(baseTranslationY + textureViewSize / 2f + AndroidUtilities.dp(80f) - getMeasuredHeight() / 2f);
+        final float y = baseTranslationY + textureViewSize / 2f + AndroidUtilities.dp(80f) - getMeasuredHeight() / 2f;
+        // the control sits 64dp above the view's bottom and is 48dp tall: its bottom never goes below the bar
+        final float controlBottom = getMeasuredHeight() / 2f - AndroidUtilities.dp(64f - 48f);
+        setTranslationY(Math.min(y, maxControlBottom - controlBottom));
+    }
+
+    private float maxControlBottom = Float.MAX_VALUE;
+
+    /** Lowest point for the bottom of the control, from the parent's centre: the top of the buttons under it. */
+    public void setMaxControlBottom(float value) {
+        if (maxControlBottom != value) {
+            maxControlBottom = value;
+            applyPosition();
+        }
     }
 
     public void setBaseTranslationY(float value) {
