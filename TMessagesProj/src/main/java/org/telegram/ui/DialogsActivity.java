@@ -4932,6 +4932,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 if (changed && scrollUpdated && (goingDown || scrollingManually)) {
                                     hideFloatingButton(goingDown, true);
                                 }
+                                if (mainTabsHiddenByScroll && ((changed && scrollUpdated && !goingDown) || !recyclerView.canScrollVertically(-1))) {
+                                    showMainTabsAfterScroll();
+                                }
                                 prevPosition = firstVisiblePosition;
                                 prevTop = firstViewTop;
                                 scrollUpdated = true;
@@ -11939,6 +11942,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     boolean floatingButtonHidden;
     private boolean mainTabsHiddenByScroll;
 
+    public void showMainTabsAfterScroll() {
+        if (mainTabsHiddenByScroll) {
+            mainTabsHiddenByScroll = false;
+            checkUi_mainTabsVisible();
+        }
+    }
+
     private void hideFloatingButton(boolean hide) {
         hideFloatingButton(hide, false);
     }
@@ -11960,6 +11970,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         floatingButtonHidden = hide;
         if (byScroll) {
             mainTabsHiddenByScroll = MainTabsLayout.isBottomNavigationFloating() && hideByScroll;
+        } else if (!hideByScroll) {
+            mainTabsHiddenByScroll = false;
         }
         updateFloatingButtonVisibility(true);
         checkUi_mainTabsVisible();
