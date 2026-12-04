@@ -16907,7 +16907,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (slowAlpha > 0f && out.slot.width() > 0f && slotWidth > out.slot.width()) {
                 out.slot.left = Math.min(out.slot.left, barRight - slotWidth);
             }
-            slotAlpha = Math.max(slotAlpha, slowAlpha * (glassMorphReturning ? 1f : getAlpha()));
+            slotAlpha = Math.max(slotAlpha, slowAlpha * getAlpha());
             slotRestAlpha = Math.max(slotRestAlpha, slowAlpha);
         }
         out.slotAlpha = slotAlpha;
