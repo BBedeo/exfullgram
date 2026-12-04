@@ -9582,7 +9582,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             boolean captionNearAttach = isCaptionNearAttach();
             // a recording (paused too) has its own panel in the input: the attach button is neither in it nor over it
             final boolean recordShown = recordInterfaceState != 0 || audioToSend != null || videoToSendMessageObject != null;
-            final boolean attachInInput = !captionNearAttach && !recordShown;
+            final boolean attachInInput = !captionNearAttach && !recordShown && keepsAttachWhileTyping();
 
             if (color != sendButtonBackgroundColor) {
                 sendButtonBackgroundColor = color;
@@ -16810,6 +16810,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    /**
+     * Upstream keeps the attach button in the input while there is text. Split into its own glass circle it
+     * reads as a stuck button, so with Liquid Glass it leaves with the text unless "keep the attach button" is on.
+     */
+    private boolean keepsAttachWhileTyping() {
+        return !liquidSplitButtons || app.exteraless.chats.ChatsConfig.keepAttachButton.Bool();
+    }
+
     private static void setRightMargin(View view, int margin) {
         if (view == null || !(view.getLayoutParams() instanceof MarginLayoutParams)) {
             return;
@@ -17702,7 +17710,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         // the attach layout is hidden by the text: move its button into (or out of) the input
         final boolean captionNearAttach = sideButtons != null && isCaptionNearAttach();
-        final boolean inInput = sideButtons != null && !captionNearAttach;
+        final boolean inInput = sideButtons != null && !captionNearAttach && keepsAttachWhileTyping();
         if (sideButtons != null) {
             sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach, true);
         }

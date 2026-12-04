@@ -30,6 +30,8 @@ need(enter, "public boolean fillLiquidSplit(", "ChatActivityEnterView: fillLiqui
 need(enter, "public void setLiquidSplitButtons(", "ChatActivityEnterView: setLiquidSplitButtons is missing")
 need(enter, "!audioVideoButtonContainerForbidden && !isMenuState && !liquidSplitButtons",
      "ChatActivityEnterView: the mic must not draw its blue disc on the glass circle")
+need(enter, "!captionNearAttach && !recordShown && keepsAttachWhileTyping()",
+     "ChatActivityEnterView: the attach circle must leave with the text unless 'keep the attach button' is on")
 need(enter, "if (liquidSplitButtons) {\n            layoutParams.rightMargin += dp(",
      "ChatActivityEnterView: the text must stay inside the shorter pill")
 
