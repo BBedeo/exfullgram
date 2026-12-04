@@ -330,6 +330,8 @@ import org.telegram.utils.glass.source.GlassSourceCrossfade;
 import org.telegram.utils.twidget.WidgetMedia;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.ChatActivityBottomViewsVisibilityController;
+import org.telegram.ui.Components.chat.GlassMorphController;
+import org.telegram.ui.Components.chat.GlassShapeSource;
 import org.telegram.ui.Components.chat.ChatActivityDraftMessageMeasureController;
 import org.telegram.ui.Components.chat.ChatActivityMessageMetricsView;
 import org.telegram.ui.Components.chat.ChatActivitySearchContainer;
@@ -9000,6 +9002,26 @@ public class ChatActivity extends BaseFragment implements
             chatInputViewsContainer.setSplitButtons(chatActivityEnterView::fillLiquidSplit,
                 glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)).setHeaderGlassLens(true),
                 glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)).setHeaderGlassLens(true));
+            // the bottom panels flow into each other as one drop, drawn with the input pill's glass
+            glassMorph = new GlassMorphController(chatInputViewsContainer,
+                glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)).setHeaderGlassLens(true).setPadding(dp(7)),
+                new GlassMorphController.Listener() {
+                    @Override
+                    public void onMorphFrame() {
+                        onBottomItemsVisibilityChanged();
+                    }
+
+                    @Override
+                    public void onMorphEnd() {
+                        onBottomItemsVisibilityChanged();
+                    }
+                });
+            chatInputViewsContainer.setGlassMorph(glassMorph);
+            bottomViewsVisibilityController.setOnPriorityChangedListener((fromId, toId, animated) -> {
+                if (animated && glassMorph != null && !paused && fragmentView != null) {
+                    glassMorph.start(fromId, glassSourceFor(fromId), toId, glassSourceFor(toId));
+                }
+            });
         }
 
         int chatListIndex = contentView.indexOfChild(chatListView);
@@ -12679,6 +12701,10 @@ public class ChatActivity extends BaseFragment implements
         if (sideControlsButtonsLayout != null) {
             float baseTranslationY2 = getTypingBubbleBaseY();
             sideControlsButtonsLayout.setTranslationY(baseTranslationY2);
+            // glass bar: the attach circle sits a gap over the send circle, not over the top of a tall field
+            // (the column ends 4dp over the bar, the send circle is 48dp, the gap 6dp)
+            sideControlsButtonsLayout.setAttachDrop(liquidInputSplit
+                    ? Math.max(0f, chatInputViewsContainer.getInputBubbleHeight() - dp(50)) : 0f);
         }
         if (typingBubbleView != null) {
             typingBubbleView.setBaseTranslationY(getTypingBubbleBaseY());
@@ -33410,6 +33436,9 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         super.onPause();
+        if (glassMorph != null) {
+            glassMorph.cancel();
+        }
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
@@ -52828,15 +52857,104 @@ public class ChatActivity extends BaseFragment implements
     private final ChatActivityBottomViewsVisibilityController bottomViewsVisibilityController =
             new ChatActivityBottomViewsVisibilityController(this::onBottomItemsVisibilityChanged);
 
+    /* The liquid glass morph of the bottom panels (Liquid Glass, Android 13+) */
+
+    private GlassMorphController glassMorph;
+    private GlassShapeSource inputGlassShapes, bubbleGlassShapes, channelGlassShapes;
+    private final float[] channelGlassShapesTmp = new float[app.exteraless.appearance.GlassMorph.MAX * app.exteraless.appearance.GlassMorph.STRIDE];
+    private final RectF channelAccentRect = new RectF();
+
+    private boolean isGlassMorphing(int containerId) {
+        return glassMorph != null && glassMorph.isRunning() && (glassMorph.getFromId() == containerId || glassMorph.getToId() == containerId);
+    }
+
+    /** A panel's visibility: the morph's content alpha while the panel flows, the visibility controller's otherwise. */
+    private float getBottomPanelVisibility(int containerId) {
+        if (glassMorph != null && glassMorph.isRunning()) {
+            if (glassMorph.getToId() == containerId) {
+                return glassMorph.contentAlphaNew();
+            }
+            if (glassMorph.getFromId() == containerId) {
+                return glassMorph.contentAlphaOld();
+            }
+        }
+        return bottomViewsVisibilityController.getVisibility(containerId);
+    }
+
+    private GlassShapeSource glassSourceFor(int containerId) {
+        if (chatInputViewsContainer == null) {
+            return null;
+        }
+        switch (containerId) {
+            case MESSAGE_INPUT_CONTAINER:
+                if (inputGlassShapes == null) {
+                    inputGlassShapes = chatInputViewsContainer.bubbleGlassSource(true);
+                }
+                return inputGlassShapes;
+            case MESSAGE_SEARCH_CONTAINER:
+            case BOTTOM_OVERLAY_TEXT_CONTAINER:
+                // no glass of their own: the input bubble behind them
+                if (bubbleGlassShapes == null) {
+                    bubbleGlassShapes = chatInputViewsContainer.bubbleGlassSource(false);
+                }
+                return bubbleGlassShapes;
+            case MESSAGE_ACTION_CONTAINER:
+                return actionsButtonsLayout;
+            case BOTTOM_OVERLAY_CHAT_CONTAINER:
+                if (bottomChannelButtonsLayout == null) {
+                    return null;
+                }
+                if (channelGlassShapes == null) {
+                    channelGlassShapes = new GlassShapeSource() {
+                        @Override
+                        public int fillGlassShapes(View container, float[] out) {
+                            final int stride = app.exteraless.appearance.GlassMorph.STRIDE;
+                            int count = chatInputViewsContainer.fillBubbleShapes(out, 0, false, getFillColor() != 0 ? 1f : 0f);
+                            final int buttons = bottomChannelButtonsLayout.fillGlassShapes(container, channelGlassShapesTmp);
+                            for (int i = 0; i < buttons && count < app.exteraless.appearance.GlassMorph.MAX; i++) {
+                                System.arraycopy(channelGlassShapesTmp, i * stride, out, count++ * stride, stride);
+                            }
+                            return count;
+                        }
+
+                        @Override
+                        public void setGlassSuppressed(boolean suppressed) {
+                            bottomChannelButtonsLayout.setGlassSuppressed(suppressed);
+                        }
+
+                        @Override
+                        public int getFillColor() {
+                            return bottomChannelButtonsLayout.getFillColor();
+                        }
+
+                        @Override
+                        public void getFillInset(float[] out) {
+                            out[0] = out[1] = out[2] = 0f;
+                            if (chatInputViewsContainer.fillBubbleShapes(channelGlassShapesTmp, 0, false, 0f) > 0
+                                    && bottomChannelButtonsLayout.getAccentRect(chatInputViewsContainer, channelAccentRect)) {
+                                // the accent lies inside the field pill: the colour fills that rect, not the whole drop
+                                out[0] = Math.max(0f, channelAccentRect.left - channelGlassShapesTmp[0]);
+                                out[1] = Math.max(0f, channelAccentRect.top - channelGlassShapesTmp[1]);
+                                out[2] = ChatActivityChannelButtonsLayout.getAccentRadius();
+                            }
+                        }
+                    };
+                }
+                return channelGlassShapes;
+        }
+        return null;
+    }
+
     private void checkBottomViewVisibility(View view, int containerId, boolean allowVisibilityChange) {
         if (view != null) {
-            final float alpha = bottomViewsVisibilityController.getVisibility(containerId)
+            final float alpha = getBottomPanelVisibility(containerId)
                 * (1f - animatorPullingDownContainerVisibility.getFloatValue())
                 * (1f - animatorPollAddAnswerVisibility.getFloatValue());
 
             view.setAlpha(alpha);
             if (allowVisibilityChange) {
-                final int visibility = alpha > 0 ? View.VISIBLE : View.GONE;
+                // a flowing panel stays laid out until the morph ends
+                final int visibility = alpha > 0 || isGlassMorphing(containerId) ? View.VISIBLE : View.GONE;
                 if (view.getVisibility() != visibility) {
                     view.setVisibility(visibility);
                 }
@@ -52852,12 +52970,14 @@ public class ChatActivity extends BaseFragment implements
         checkBottomViewVisibility(bottomOverlay, BOTTOM_OVERLAY_TEXT_CONTAINER, false);
 
         final float pollAddOptionVisibility = animatorPollAddAnswerVisibility.getFloatValue();
-        final float actionFactor = bottomViewsVisibilityController.getVisibility(MESSAGE_ACTION_CONTAINER);
+        // while the selection buttons flow in or out, nothing slides: the buttons stand in place, the morph moves the glass
+        final boolean actionMorph = isGlassMorphing(MESSAGE_ACTION_CONTAINER);
+        final float actionFactor = actionMorph ? 0f : bottomViewsVisibilityController.getVisibility(MESSAGE_ACTION_CONTAINER);
 
         final float hideFactor = 1f - ((1f - actionFactor) * (1f - pollAddOptionVisibility));
 
         if (actionsButtonsLayout != null) {
-            actionsButtonsLayout.setTotalVisibilityFactor(hideFactor);
+            actionsButtonsLayout.setTotalVisibilityFactor(actionMorph ? 1f - pollAddOptionVisibility : hideFactor);
         }
         if (chatActivityEnterView != null) {
             chatActivityEnterView.setTranslationY(dp(54) * hideFactor);
@@ -52878,10 +52998,17 @@ public class ChatActivity extends BaseFragment implements
 
 
         if (bottomChannelButtonsLayout != null) {
+            // flowing in, the channel buttons stand at their places at once: the drop flows into them
+            final boolean channelMorphIn = glassMorph != null && glassMorph.isRunning() && glassMorph.getToId() == BOTTOM_OVERLAY_CHAT_CONTAINER;
             bottomChannelButtonsLayout.setTotalVisibilityFactor(
-                bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER) *
+                (channelMorphIn ? 1f : bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER)) *
                 (1f - animatorPullingDownContainerVisibility.getFloatValue())
             );
+            if (glassMorph != null) {
+                // a coloured button's label comes once its colour has poured in
+                bottomChannelButtonsLayout.getContainer().setAlpha(channelMorphIn && bottomChannelButtonsLayout.getFillColor() != 0
+                    ? glassMorph.labelAlpha() : 1f);
+            }
         }
 
         if (pullingDownDrawable != null) {
@@ -53554,6 +53681,9 @@ public class ChatActivity extends BaseFragment implements
         }
         if (avatarContainer != null && avatarContainer.getTimeItem() != null) {
             avatarContainer.getTimeItem().invalidate();
+        }
+        if (glassMorph != null) {
+            glassMorph.cancel(); // the drop keeps the old colours otherwise
         }
         if (chatInputViewsContainer != null) {
             chatInputViewsContainer.updateColors();

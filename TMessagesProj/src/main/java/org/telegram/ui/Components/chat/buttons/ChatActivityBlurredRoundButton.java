@@ -59,8 +59,20 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        backgroundDrawable.draw(canvas);
+        if (!glassSuppressed) {
+            backgroundDrawable.draw(canvas);
+        }
         super.draw(canvas);
+    }
+
+    private boolean glassSuppressed;
+
+    /** The liquid glass morph draws this button's glass for a while: only the icon and the text stay. */
+    public void setGlassSuppressed(boolean suppressed) {
+        if (glassSuppressed != suppressed) {
+            glassSuppressed = suppressed;
+            invalidate();
+        }
     }
 
     @Override

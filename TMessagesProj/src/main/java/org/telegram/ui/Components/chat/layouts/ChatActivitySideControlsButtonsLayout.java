@@ -163,6 +163,16 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         }
     }
 
+    private float attachDrop;
+
+    /** Moves the attach button down from above the input bar, to sit right over the send button of a tall glass field. */
+    public void setAttachDrop(float drop) {
+        if (attachDrop != drop) {
+            attachDrop = drop;
+            checkButtonsPositionsAndVisibility();
+        }
+    }
+
     private void checkButtonsPositionsAndVisibility() {
         float totalHeight = 0;
 
@@ -182,6 +192,11 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
             holder.button.setScaleY(lerp(0.7f, 1f, visibility));
             if (buttonId != BUTTON_ATTACH) {
                 holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight);
+            } else {
+                holder.button.setTranslationY(attachDrop);
+                if (attachDrop > 0f) {
+                    continue; // it sits down by the send button, the other buttons keep their places
+                }
             }
 
             final int height = dp(44);

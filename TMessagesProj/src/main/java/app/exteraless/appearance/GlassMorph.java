@@ -1,0 +1,175 @@
+package app.exteraless.appearance;
+
+/**
+ * Shape math of the liquid glass morph between the chat bottom panels, free of Android.
+ * A shape is {@link #STRIDE} floats: left, top, right, bottom, radius, fill (0 clear glass, 1 filled with colour).
+ */
+public final class GlassMorph {
+
+    public static final int STRIDE = 6;
+    public static final int MAX = 6;
+
+    /** The pair moves one shape into the other. */
+    public static final int KIND_MATCH = 0;
+    /** The "from" shape has no pair and flows into its "to" neighbour. */
+    public static final int KIND_COLLAPSE = 1;
+    /** The "to" shape has no pair and grows out of its "from" neighbour. */
+    public static final int KIND_GROW = 2;
+
+    private static final float FILL_START = 0.66f;
+    private static final float DRAIN_END = 0.34f;
+
+    private GlassMorph() {
+    }
+
+    private static float centerX(float[] s, int i) {
+        return (s[i * STRIDE] + s[i * STRIDE + 2]) / 2f;
+    }
+
+    /**
+     * Pairs the shapes: one to one by the nearest centre X first, then every unpaired "from" shape collapses into
+     * the nearest "to" shape and every unpaired "to" shape grows out of the nearest "from" shape.
+     * Returns the pair count, at most {@link #MAX}; matched pairs come first.
+     */
+    public static int pair(float[] from, int fromCount, float[] to, int toCount, int[] outFromIndex, int[] outToIndex, int[] outKind) {
+        final boolean[] fromUsed = new boolean[fromCount], toUsed = new boolean[toCount];
+        int count = 0;
+        while (count < MAX) {
+            int bestFrom = -1, bestTo = -1;
+            float best = Float.MAX_VALUE;
+            for (int i = 0; i < fromCount; i++) {
+                if (fromUsed[i]) continue;
+                for (int j = 0; j < toCount; j++) {
+                    if (toUsed[j]) continue;
+                    final float d = Math.abs(centerX(from, i) - centerX(to, j));
+                    if (d < best) {
+                        best = d;
+                        bestFrom = i;
+                        bestTo = j;
+                    }
+                }
+            }
+            if (bestFrom < 0) break;
+            fromUsed[bestFrom] = toUsed[bestTo] = true;
+            outFromIndex[count] = bestFrom;
+            outToIndex[count] = bestTo;
+            outKind[count++] = KIND_MATCH;
+        }
+        for (int j = 0; j < toCount && count < MAX && fromCount > 0; j++) {
+            if (!toUsed[j]) {
+                outFromIndex[count] = nearest(to, j, from, fromCount);
+                outToIndex[count] = j;
+                outKind[count++] = KIND_GROW;
+            }
+        }
+        for (int i = 0; i < fromCount && count < MAX && toCount > 0; i++) {
+            if (!fromUsed[i]) {
+                outFromIndex[count] = i;
+                outToIndex[count] = nearest(from, i, to, toCount);
+                outKind[count++] = KIND_COLLAPSE;
+            }
+        }
+        return count;
+    }
+
+    private static int nearest(float[] own, int i, float[] others, int othersCount) {
+        int best = 0;
+        float bestDistance = Float.MAX_VALUE;
+        for (int j = 0; j < othersCount; j++) {
+            final float d = Math.abs(centerX(own, i) - centerX(others, j));
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = j;
+            }
+        }
+        return best;
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    private static float clamp01(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    /**
+     * Shapes of the frame at {@code progress} (may overshoot past 1). Progress 0 gives the "from" shapes, 1 the "to"
+     * shapes; collapsed and not yet grown shapes are points. Returns the shape count written to {@code out}.
+     */
+    public static int frame(float[] from, int fromCount, float[] to, int toCount, float progress, float density, float[] out) {
+        final int[] fromIndex = new int[MAX], toIndex = new int[MAX], kind = new int[MAX];
+        final int count = pair(from, fromCount, to, toCount, fromIndex, toIndex, kind);
+        for (int n = 0; n < count; n++) {
+            final int f = fromIndex[n] * STRIDE, t = toIndex[n] * STRIDE, o = n * STRIDE;
+            final float fromFill = kind[n] == KIND_GROW ? to[t + 5] : from[f + 5];
+            final float toFill = kind[n] == KIND_COLLAPSE ? 0f : to[t + 5];
+            if (kind[n] == KIND_MATCH) {
+                for (int k = 0; k < 5; k++) {
+                    out[o + k] = lerp(from[f + k], to[t + k], progress);
+                }
+            } else {
+                // the point where the drop leaves its neighbour or enters it: the own centre held inside the neighbour
+                final boolean collapse = kind[n] == KIND_COLLAPSE;
+                final float[] own = collapse ? from : to, other = collapse ? to : from;
+                final int a = collapse ? f : t, b = collapse ? t : f;
+                final float cx = (own[a] + own[a + 2]) / 2f, cy = (own[a + 1] + own[a + 3]) / 2f;
+                final float ax = Math.max(other[b], Math.min(other[b + 2], cx));
+                final float ay = Math.max(other[b + 1], Math.min(other[b + 3], cy));
+                final float s = collapse ? clamp01(progress) : 1f - clamp01(progress);
+                final float w = (own[a + 2] - own[a]) * (1f - s);
+                final float h = (own[a + 3] - own[a + 1]) * (1f - clamp01(s * 2f - 1f)); // the height goes in the second half
+                final float x = lerp(cx, ax, s), y = lerp(cy, ay, s);
+                out[o] = x - w / 2f;
+                out[o + 1] = y - h / 2f;
+                out[o + 2] = x + w / 2f;
+                out[o + 3] = y + h / 2f;
+                out[o + 4] = own[a + 4];
+            }
+            if (out[o] > out[o + 2]) out[o] = out[o + 2] = (out[o] + out[o + 2]) / 2f;
+            if (out[o + 1] > out[o + 3]) out[o + 1] = out[o + 3] = (out[o + 1] + out[o + 3]) / 2f;
+            out[o + 4] = Math.max(0f, Math.min(out[o + 4], Math.min(out[o + 2] - out[o], out[o + 3] - out[o + 1]) / 2f));
+            final float g = toFill > fromFill ? fillProgress(progress) : drainProgress(progress);
+            out[o + 5] = lerp(fromFill, toFill, g);
+        }
+        return count;
+    }
+
+    /**
+     * Smooth union radius: full (14dp) while some two shapes touch or overlap, none from a 12dp gap on.
+     * Points (collapsed shapes) are skipped.
+     */
+    public static float mergeRadius(float[] shapes, int count, float density) {
+        float gap = Float.MAX_VALUE;
+        for (int i = 0; i < count; i++) {
+            if (isPoint(shapes, i)) continue;
+            for (int j = i + 1; j < count; j++) {
+                if (isPoint(shapes, j)) continue;
+                final int a = i * STRIDE, b = j * STRIDE;
+                final float dx = Math.max(shapes[b] - shapes[a + 2], shapes[a] - shapes[b + 2]);
+                final float dy = Math.max(shapes[b + 1] - shapes[a + 3], shapes[a + 1] - shapes[b + 3]);
+                gap = Math.min(gap, Math.max(dx, dy));
+            }
+        }
+        if (gap == Float.MAX_VALUE) {
+            return 0f;
+        }
+        return 14f * density * (1f - clamp01(gap / (12f * density)));
+    }
+
+    private static boolean isPoint(float[] s, int i) {
+        return s[i * STRIDE + 2] - s[i * STRIDE] < 0.5f || s[i * STRIDE + 3] - s[i * STRIDE + 1] < 0.5f;
+    }
+
+    /** Colour fill of a shape that gets coloured: none until 0.66, then ease-out to full at 1. */
+    public static float fillProgress(float progress) {
+        final float t = clamp01((progress - FILL_START) / (1f - FILL_START));
+        return 1f - (1f - t) * (1f - t);
+    }
+
+    /** Colour of a shape that loses it drains first, on 0..0.34, before the drop starts to stretch. */
+    public static float drainProgress(float progress) {
+        final float t = clamp01(progress / DRAIN_END);
+        return t * t;
+    }
+}

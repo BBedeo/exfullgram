@@ -7,6 +7,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -28,6 +29,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.ui.Components.chat.GlassShapeSource;
 import org.telegram.ui.Components.chat.buttons.ChatActivityBlurredRoundButton;
 
 import me.vkryl.android.AnimatorUtils;
@@ -35,7 +37,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
 @SuppressLint("ViewConstructor")
-public class ChatActivityActionsButtonsLayout extends LinearLayout {
+public class ChatActivityActionsButtonsLayout extends LinearLayout implements GlassShapeSource {
     private final Theme.ResourcesProvider resourcesProvider;
 
     private final ButtonHolder replyButton = new ButtonHolder();
@@ -220,6 +222,28 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
             textView.setAlpha(lerp(0.5f, 1, enabledAnimator.getFloatValue()));
             checkHolderPositionsAndVisibility(this);
         }
+    }
+
+    private final RectF glassRect = new RectF();
+
+    @Override
+    public int fillGlassShapes(View container, float[] out) {
+        int count = 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            final View child = getChildAt(i);
+            final ButtonHolder holder = child == replyButton.button ? replyButton : forwardButton;
+            if (holder.visibilityAnimator.getValue()
+                    && GlassShapeSource.boundsIn(child, container, dp(ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN), glassRect)) {
+                count = GlassShapeSource.put(out, count, glassRect, dp(ChatActivityBlurredRoundButton.BUTTON_SIZE / 2f), 0f);
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public void setGlassSuppressed(boolean suppressed) {
+        replyButton.button.setGlassSuppressed(suppressed);
+        forwardButton.button.setGlassSuppressed(suppressed);
     }
 
     public void setReplyButtonOnLongClickListener(View.OnLongClickListener listener) {

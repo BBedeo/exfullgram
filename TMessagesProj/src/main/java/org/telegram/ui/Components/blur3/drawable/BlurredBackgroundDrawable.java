@@ -398,6 +398,76 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
     }
 
+    /* Several shapes flowing into each other (the chat's bottom panels morphing), Android 13+ liquid glass only */
+
+    private boolean merging;
+    private float[] mergeShapes = new float[0];
+    private int mergeCount, mergeFillColor;
+    private float mergeK, mergeMinSide;
+    private final Path mergePath = new Path();
+    private final RectF mergeRect = new RectF();
+
+    /**
+     * Draws the smooth union of the shapes instead of the rounded rect, in the canvas' coordinates:
+     * {@link LiquidGlassEffect#MERGE_STRIDE} floats each. The bounds follow the shapes; the shader draws the
+     * outline, the rim and the colour, no outline clips it.
+     */
+    public BlurredBackgroundDrawable setMergeShapes(float[] shapes, int count, float mergeK, int fillColor) {
+        final int stride = LiquidGlassEffect.MERGE_STRIDE;
+        count = Math.min(count, LiquidGlassEffect.MERGE_MAX);
+        if (mergeShapes.length < count * stride) {
+            mergeShapes = new float[LiquidGlassEffect.MERGE_MAX * stride];
+        }
+        System.arraycopy(shapes, 0, mergeShapes, 0, count * stride);
+        mergeCount = count;
+        this.mergeK = mergeK;
+        mergeFillColor = fillColor;
+
+        mergePath.rewind();
+        float left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+        // shortcut: one band for all drops, from the smallest (the circles and buttons); a tall field gets their band
+        float minSide = Float.MAX_VALUE;
+        for (int i = 0; i < count; i++) {
+            final int o = i * stride;
+            if (shapes[o + 2] - shapes[o] < 0.5f || shapes[o + 3] - shapes[o + 1] < 0.5f) {
+                continue;
+            }
+            left = Math.min(left, shapes[o]);
+            top = Math.min(top, shapes[o + 1]);
+            right = Math.max(right, shapes[o + 2]);
+            bottom = Math.max(bottom, shapes[o + 3]);
+            minSide = Math.min(minSide, Math.min(shapes[o + 2] - shapes[o], shapes[o + 3] - shapes[o + 1]));
+            mergeRect.set(shapes[o], shapes[o + 1], shapes[o + 2], shapes[o + 3]);
+            mergePath.addRoundRect(mergeRect, shapes[o + 4], shapes[o + 4], Path.Direction.CW);
+        }
+        if (left > right) {
+            left = right = top = bottom = 0;
+            minSide = 1f;
+        }
+        mergeMinSide = minSide;
+        final boolean wasMerging = merging;
+        merging = true;
+        if (!wasMerging && renderNodeImpl != null) {
+            renderNodeImpl.setClipToOutline(clipToOutline);
+        }
+        final int padding = boundProps.padding;
+        setBounds((int) Math.floor(left) - padding, (int) Math.floor(top) - padding,
+            (int) Math.ceil(right) + padding, (int) Math.ceil(bottom) + padding);
+        invalidateDisplayList();
+        return this;
+    }
+
+    public void clearMergeShapes() {
+        if (merging) {
+            merging = false;
+            mergeCount = 0;
+            if (renderNodeImpl != null) {
+                renderNodeImpl.setClipToOutline(clipToOutline);
+            }
+            invalidateDisplayList();
+        }
+    }
+
     @Override
     protected void onSourceOffsetChange(float sourceOffsetX, float sourceOffsetY) {
         if (renderNodeImpl != null) {
@@ -1041,6 +1111,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
+        if (merging && (impl != renderNodeImpl || !isLiquidGlassEffectEnabled())) {
+            // shortcut: a software capture skips the merged drop for the few frames of a morph, draw the shapes there if it shows
+            return;
+        }
         impl.draw(canvas, drawn);
         if (!(elasticPillLens || headerGlassLens) || !isLiquidGlassEffectEnabled()) {
             drawRim(canvas, getAlpha() / 255f);
@@ -1371,6 +1445,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private boolean invalidated = true;
         private boolean clipToOutline = true;
         private final RectF sourceBounds = new RectF();
+        private float[] nodeShapes = new float[0];
 
         /** How much the lens is downsampled: as the source is. */
         private int getLensDownsample() {
@@ -1398,8 +1473,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         @Override
         void setClipToOutline(boolean clipToOutline) {
             this.clipToOutline = clipToOutline;
-            // the arrow's path is not an outline every Android clips by: the canvas clips it
-            renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow());
+            // the arrow's path is not an outline every Android clips by: the canvas clips it; merged shapes cut themselves
+            renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow() && !merging);
         }
 
         @Override
@@ -1444,7 +1519,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 renderNodeFill.setPosition(0, 0, b.width(), b.height());
                 renderNode.setPosition(0, 0, b.width(), b.height());
                 renderNode.setOutline(outline);
-                renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow());
+                renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow() && !merging);
                 invalidated = true;
             }
         }
@@ -1500,7 +1575,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 // the single lens takes its numbers from the shape's size, the same for every call site
                 final boolean engine = LiquidGlassEffect.engineActive();
                 final float lensThickness = engine
-                        ? LiquidGlassOptics.bevel(Math.min(body.width(), body.height()), AndroidUtilities.density,
+                        // merged: the drops' own size, as each panel's glass takes it, not the box around them
+                        ? LiquidGlassOptics.bevel(merging ? mergeMinSide : Math.min(body.width(), body.height()), AndroidUtilities.density,
                                 LiquidGlassTuning.thicknessDp())
                         : thickness;
 
@@ -1515,6 +1591,26 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         stripe);
                 } else {
                     liquidGlassEffect.clearArrow();
+                }
+                if (merging) {
+                    // the shapes into the node's pixels: it starts at the padded bounds, the engine does not downsample it
+                    final int stride = LiquidGlassEffect.MERGE_STRIDE;
+                    if (nodeShapes.length < mergeCount * stride) {
+                        nodeShapes = new float[LiquidGlassEffect.MERGE_MAX * stride];
+                    }
+                    for (int i = 0; i < mergeCount; i++) {
+                        final int o = i * stride;
+                        System.arraycopy(mergeShapes, o, nodeShapes, o, stride);
+                        nodeShapes[o] -= b.left;
+                        nodeShapes[o + 1] -= b.top;
+                        nodeShapes[o + 2] -= b.left;
+                        nodeShapes[o + 3] -= b.top;
+                        nodeShapes[o + 6] -= b.left;
+                        nodeShapes[o + 7] -= b.top;
+                    }
+                    liquidGlassEffect.setMergeShapes(nodeShapes, mergeCount, mergeK, mergeFillColor);
+                } else {
+                    liquidGlassEffect.clearMergeShapes();
                 }
                 final float refractionMult = headerGlassLens
                         ? LiquidGlassTuning.headerRefractionScale()
@@ -1584,12 +1680,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final int color = Theme.multAlpha(shadowColor, renderNode.getAlpha() * shadowAlpha);
             if (Color.alpha(color) != 0) {
                 paintShadow.setShadowLayer(shadowLayerRadius, shadowLayerDx, shadowLayerDy, color);
-                boundProps.drawShadows(canvas, paintShadow, inAppKeyboardOptimization);
+                drawShadows(canvas);
             }
             final int outlineShadow = Theme.multAlpha(outlineShadowColor, renderNode.getAlpha() * shadowAlpha);
             if (Color.alpha(outlineShadow) != 0) {
                 paintShadow.setShadowLayer(OUTLINE_SHADOW_RADIUS, 0, 0, outlineShadow);
-                boundProps.drawShadows(canvas, paintShadow, inAppKeyboardOptimization);
+                drawShadows(canvas);
             }
 
             final Rect b = boundProps.boundsWithPadding;
@@ -1600,6 +1696,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             canvas.translate(b.left, b.top);
             canvas.drawRenderNode(renderNode);
             canvas.restore();
+        }
+
+        /** The shadow of the shape, or of every merged shape at once, so their overlap does not darken twice. */
+        private void drawShadows(Canvas canvas) {
+            if (merging) {
+                canvas.drawPath(mergePath, paintShadow);
+            } else {
+                boundProps.drawShadows(canvas, paintShadow, inAppKeyboardOptimization);
+            }
         }
 
         @Override
