@@ -12706,11 +12706,11 @@ public class ChatActivity extends BaseFragment implements
     private void updatePagedownButtonsPosition() {
         if (sideControlsButtonsLayout != null) {
             float baseTranslationY2 = getTypingBubbleBaseY();
-            sideControlsButtonsLayout.setTranslationY(baseTranslationY2);
-            // glass bar: the attach circle sits a gap over the send circle, not over the top of a tall field
-            // (the column ends 4dp over the bar, the send circle is 48dp, the gap 6dp)
-            sideControlsButtonsLayout.setAttachDrop(liquidInputSplit
-                    ? Math.max(0f, chatInputViewsContainer.getInputBubbleHeight() - dp(50)) : 0f);
+            // glass bar: keep the container anchored just above the 44dp send button so floating attach stays inside clip & touch bounds
+            final float attachDrop = liquidInputSplit
+                    ? Math.max(0f, chatInputViewsContainer.getInputBubbleHeight() - dp(44)) : 0f;
+            sideControlsButtonsLayout.setTranslationY(baseTranslationY2 + attachDrop);
+            sideControlsButtonsLayout.setAttachDrop(attachDrop);
         }
         if (typingBubbleView != null) {
             typingBubbleView.setBaseTranslationY(getTypingBubbleBaseY());

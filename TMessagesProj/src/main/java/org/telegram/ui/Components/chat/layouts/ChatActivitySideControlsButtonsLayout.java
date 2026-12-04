@@ -77,6 +77,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         this.blurredBackgroundDrawableViewFactory = blurredBackgroundDrawableViewFactory;
         this.colorProvider = colorProvider;
         this.resourcesProvider = resourcesProvider;
+        setClipChildren(false);
+        setClipToPadding(false);
     }
 
     private int gravity = Gravity.LEFT | Gravity.BOTTOM;
@@ -191,11 +193,11 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
             holder.button.setScaleX(lerp(0.7f, 1f, visibility));
             holder.button.setScaleY(lerp(0.7f, 1f, visibility));
             if (buttonId != BUTTON_ATTACH) {
-                holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight);
+                holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight - attachDrop);
             } else {
-                holder.button.setTranslationY(attachDrop);
+                holder.button.setTranslationY(0f);
                 if (attachDrop > 0f) {
-                    continue; // it sits down by the send button, the other buttons keep their places
+                    continue; // it sits down by the send button, the other buttons keep their places above the input bar
                 }
             }
 
