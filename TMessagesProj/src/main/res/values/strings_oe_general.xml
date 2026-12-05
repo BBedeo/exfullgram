@@ -97,6 +97,11 @@
     <string name="OEGeneralBatteryOptimizationOn">Enabled — pushes may be delayed</string>
     <string name="OEGeneralBatteryOptimizationOff">Disabled</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Battery settings are unavailable on this device</string>
+    <string name="OEGeneralBgKeepAlive">Low-power background mode</string>
+    <string name="OEGeneralBgKeepAliveInfo">Keeps a silent push connection alive on HyperOS, MIUI, ColorOS, OriginOS and EMUI with minimal battery use</string>
+    <string name="OEGeneralBgKeepAliveNotif">Background message delivery</string>
+    <string name="OEGeneralBgKeepAliveBatteryHint">Disable battery optimization below so the system does not kill the service</string>
+    <string name="OEGeneralRomAutostart">ROM autostart &amp; background</string>
     <string name="OEGeneralNotificationsInfo">Tap the push status to copy diagnostics to the clipboard — attach it when reporting a notification problem. If battery optimization is enabled, Android may delay or drop pushes while the app is in the background.</string>
     <string name="OEGeneralGoogleHeader">Google</string>
     <string name="OEGeneralCrashReports">Crash reports</string>
