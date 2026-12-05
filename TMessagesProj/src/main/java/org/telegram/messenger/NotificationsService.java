@@ -14,7 +14,6 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
@@ -37,20 +36,28 @@ public class NotificationsService extends Service {
     }
 
     private void goForeground() {
-        final boolean visible = NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool();
+        final boolean lowPowerBg = app.exteraless.general.GeneralConfig.backgroundKeepAlive();
+        final boolean visible = !lowPowerBg && NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool();
         final String channelId = visible ? CHANNEL_ID : CHANNEL_ID_QUIET;
         NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel channel = new NotificationChannel(channelId,
-                LocaleController.getString(R.string.NagramXPushService),
-                visible ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_MIN);
-        channel.setShowBadge(false);
-        notificationManager.createNotificationChannel(channel);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
+            NotificationChannel channel = new NotificationChannel(channelId,
+                    LocaleController.getString(R.string.NagramXPushService),
+                    visible ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_MIN);
+            channel.setShowBadge(false);
+            if (!visible) {
+                channel.setSound(null, null);
+                channel.enableVibration(false);
+            }
+            notificationManager.createNotificationChannel(channel);
+        }
         Notification notification = new NotificationCompat.Builder(this, channelId)
                 .setShowWhen(false)
                 .setOngoing(true)
+                .setSilent(!visible)
                 .setPriority(visible ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_MIN)
                 .setSmallIcon(app.exteraless.appicons.NotificationIconHelper.currentSmallIcon())
-                .setContentText(LocaleController.getString(R.string.NagramXPushService))
+                .setContentText(LocaleController.getString(lowPowerBg ? R.string.OEGeneralBgKeepAliveNotif : R.string.NagramXPushService))
                 .build();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -59,7 +66,8 @@ public class NotificationsService extends Service {
                 startForeground(9999, notification);
             }
         } catch (Throwable e) {
-            Log.e("TFOSS", "Failed to start push service");
+            Log.e("TFOSS", "Failed to start push service", e);
+            stopSelf();
         }
     }
 
@@ -90,11 +98,7 @@ public class NotificationsService extends Service {
     }
 
     private void requestRestart() {
-        SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
-        if (!preferences.contains("pushService")) {
-            preferences = MessagesController.getGlobalNotificationsSettings();
-        }
-        if (preferences.getBoolean("pushService", true)) {
+        if (ApplicationLoader.shouldRunPushService()) {
             Intent intent = new Intent("org.telegram.start");
             intent.setPackage(getPackageName());
             try {

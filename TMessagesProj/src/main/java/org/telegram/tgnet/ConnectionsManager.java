@@ -312,6 +312,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public boolean isPushConnectionEnabled() {
+        if (app.exteraless.general.GeneralConfig.backgroundKeepAlive()) {
+            return true;
+        }
         // Переключатель в настройках уведомлений пишет в хранилище аккаунта
         // (NotificationsSettingsActivity), а читалось глобальное — значение
         // не находилось никогда, и постоянное подключение оставалось выключенным
@@ -757,7 +760,7 @@ public class ConnectionsManager extends BaseController {
      * Java уже посреди разборки — на Pixel это кончалось SIGSEGV в
      * getHostByName.
      */
-    private Boolean pushConnectionEnabled;
+    private volatile Boolean pushConnectionEnabled;
 
     public void setPushConnectionEnabled(boolean value) {
         if (pushConnectionEnabled != null && pushConnectionEnabled == value) {
