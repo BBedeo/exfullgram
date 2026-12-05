@@ -450,7 +450,10 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         Utilities.stageQueue.postRunnable(ApplicationLoader::startPushServiceInternal);
     }
 
-    private static void startPushServiceInternal() {
+    static boolean shouldRunPushService() {
+        if (app.exteraless.general.GeneralConfig.backgroundKeepAlive()) {
+            return true;
+        }
         SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
         final int pushServiceType = NaConfig.INSTANCE.getPushServiceType().Int();
         final boolean remoteFailed = TextUtils.isEmpty(SharedConfig.pushString)
@@ -458,8 +461,41 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
                 || UnifiedPushService.UP_FAILED.equals(SharedConfig.pushStringStatus));
         final boolean remotePush = pushServiceType != 0 && !remoteFailed
                 && PushListenerController.getProvider().hasServices();
-        boolean enabled;
         if (remotePush) {
+            return false;
+        } else if (preferences.contains("pushService")) {
+            return preferences.getBoolean("pushService", true);
+        } else if (!remoteFailed && PushListenerController.getProvider().hasServices()) {
+            return false;
+        }
+        return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+    }
+
+    public static void syncPushConnections() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            UserConfig config = UserConfig.getInstance(a);
+            config.loadConfig();
+            if (config.isClientActivated()) {
+                ConnectionsManager connectionsManager = ConnectionsManager.getInstance(a);
+                connectionsManager.setPushConnectionEnabled(connectionsManager.isPushConnectionEnabled());
+            }
+        }
+    }
+
+    private static void startPushServiceInternal() {
+        SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
+        final boolean lowPowerBg = app.exteraless.general.GeneralConfig.backgroundKeepAlive();
+        final int pushServiceType = NaConfig.INSTANCE.getPushServiceType().Int();
+        final boolean remoteFailed = TextUtils.isEmpty(SharedConfig.pushString)
+                && ("__FIREBASE_FAILED__".equals(SharedConfig.pushStringStatus)
+                || UnifiedPushService.UP_FAILED.equals(SharedConfig.pushStringStatus));
+        final boolean remotePush = pushServiceType != 0 && !remoteFailed
+                && PushListenerController.getProvider().hasServices();
+        boolean enabled;
+        if (lowPowerBg) {
+            enabled = true;
+            syncPushConnections();
+        } else if (remotePush) {
             enabled = false;
         } else if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
@@ -477,16 +513,34 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             AndroidUtilities.runOnUIThread(() -> {
                 try {
                     Log.d("TFOSS", "Starting push service...");
-                    applicationContext.startForegroundService(new Intent(applicationContext, NotificationsService.class));
+                    Intent serviceIntent = new Intent(applicationContext, NotificationsService.class);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        applicationContext.startForegroundService(serviceIntent);
+                    } else {
+                        applicationContext.startService(serviceIntent);
+                    }
 
-                    Log.d("TFOSS", "Trying to start push service every 10 minutes");
-                    // Telegram-FOSS: unconditionally enable push service
                     AlarmManager am = (AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
                     Intent i = new Intent(applicationContext, NotificationsService.class);
-                    pendingIntent = PendingIntent.getForegroundService(applicationContext, 0, i, PendingIntent.FLAG_IMMUTABLE);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        pendingIntent = PendingIntent.getForegroundService(applicationContext, 0, i, PendingIntent.FLAG_IMMUTABLE);
+                    } else {
+                        pendingIntent = PendingIntent.getService(applicationContext, 0, i, PendingIntent.FLAG_IMMUTABLE);
+                    }
 
-                    am.cancel(pendingIntent);
-                    am.setInexactRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis(), 10 * 60 * 1000, pendingIntent);
+                    if (am != null) {
+                        am.cancel(pendingIntent);
+                        if (lowPowerBg) {
+                            am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME,
+                                    SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_HALF_HOUR,
+                                    AlarmManager.INTERVAL_HALF_HOUR,
+                                    pendingIntent);
+                        } else {
+                            Log.d("TFOSS", "Trying to start push service every 10 minutes");
+                            // Telegram-FOSS: unconditionally enable push service
+                            am.setInexactRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis(), 10 * 60 * 1000, pendingIntent);
+                        }
+                    }
                 } catch (Throwable e) {
                     Log.e("TFOSS", "Failed to start push service");
                 }
@@ -495,11 +549,23 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         } else AndroidUtilities.runOnUIThread(() -> {
             applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
 
-            PendingIntent pintent = PendingIntent.getService(applicationContext, 0, new Intent(applicationContext, NotificationsService.class), PendingIntent.FLAG_MUTABLE);
-            AlarmManager alarm = (AlarmManager)applicationContext.getSystemService(Context.ALARM_SERVICE);
-            alarm.cancel(pintent);
-            if (pendingIntent != null) {
-                alarm.cancel(pendingIntent);
+            AlarmManager alarm = (AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
+            if (alarm != null) {
+                Intent serviceIntent = new Intent(applicationContext, NotificationsService.class);
+                PendingIntent pintent = PendingIntent.getService(applicationContext, 0, serviceIntent, PendingIntent.FLAG_MUTABLE);
+                if (pintent != null) {
+                    alarm.cancel(pintent);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    PendingIntent fgIntent = PendingIntent.getForegroundService(
+                            applicationContext, 0, serviceIntent, PendingIntent.FLAG_IMMUTABLE);
+                    if (fgIntent != null) {
+                        alarm.cancel(fgIntent);
+                    }
+                }
+                if (pendingIntent != null) {
+                    alarm.cancel(pendingIntent);
+                }
             }
         });
     }
