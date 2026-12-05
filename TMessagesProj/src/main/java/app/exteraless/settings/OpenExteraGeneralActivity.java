@@ -141,6 +141,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
     private int pushServiceTypeRow;
     private int pushGatewayRow;
     private int residentNotificationRow;
+    private int bgKeepAliveRow;
+    private int romAutostartRow;
     private int notificationBubblesRow;
     private int pushStatusRow;
     private int batteryOptimizationRow;
@@ -159,6 +161,19 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         GeneralConfig.init();
         fiveMinutesAgo = getConnectionsManager().getCurrentTime() - 300;
         return super.onFragmentCreate();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (listAdapter != null) {
+            if (pushStatusRow >= 0) {
+                listAdapter.notifyItemChanged(pushStatusRow);
+            }
+            if (batteryOptimizationRow >= 0) {
+                listAdapter.notifyItemChanged(batteryOptimizationRow);
+            }
+        }
     }
 
     @Override
@@ -225,6 +240,9 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                 ? addRow("pushServiceTypeUnifiedGateway", "PushServiceTypeUnifiedGateway") : -1;
         residentNotificationRow = pushServiceType == PUSH_SERVICE_IN_APP
                 ? addRow("pushServiceTypeInAppDialog", "PushServiceTypeInAppDialog") : -1;
+        bgKeepAliveRow = addRow("backgroundKeepAlive");
+        romAutostartRow = (GeneralConfig.backgroundKeepAlive() || app.exteraless.general.RomBackgroundHelper.isChineseOem())
+                ? addRow("romAutostart") : -1;
         notificationBubblesRow = addRow("disableNotificationBubbles");
         pushStatusRow = addRow("pushStatus");
         batteryOptimizationRow = addRow("batteryOptimization");
@@ -388,6 +406,11 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             return;
         }
 
+        if (position == romAutostartRow) {
+            app.exteraless.general.RomBackgroundHelper.openAutostartSettings(getParentActivity());
+            return;
+        }
+
         if (position == savePathRow) {
             showCustomSavePathDialog();
             return;
@@ -451,6 +474,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
             item = NaConfig.INSTANCE.getSortByUnread();
         } else if (position == residentNotificationRow) {
             item = NaConfig.INSTANCE.getPushServiceTypeInAppDialog();
+        } else if (position == bgKeepAliveRow) {
+            item = GeneralConfig.backgroundKeepAlive;
         } else if (position == notificationBubblesRow) {
             item = NekoConfig.disableNotificationBubbles;
         } else if (position == translateInSheetRow) {
@@ -500,6 +525,24 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         }
         if (position == residentNotificationRow) {
             showRestartHint();
+        }
+        if (position == bgKeepAliveRow) {
+            ApplicationLoader.syncPushConnections();
+            ApplicationLoader.startPushService();
+            final boolean wasRomRowVisible = romAutostartRow != -1;
+            final int prevRomRow = romAutostartRow;
+            updateRows();
+            if (listAdapter != null) {
+                if (!wasRomRowVisible && romAutostartRow != -1) {
+                    listAdapter.notifyItemInserted(romAutostartRow);
+                } else if (wasRomRowVisible && romAutostartRow == -1) {
+                    listAdapter.notifyItemRemoved(prevRomRow);
+                }
+            }
+            if (shown && !batteryUnrestricted()) {
+                BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.info, getString(R.string.OEGeneralBgKeepAliveBatteryHint)).show();
+            }
         }
         if (position == hideArchiveRow) {
             // Папка архива пересобирается сразу.
@@ -887,6 +930,8 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         text.append("keep alive: ").append(MessagesController
                 .getNotificationsSettings(UserConfig.selectedAccount)
                 .getBoolean("pushService", false)).append('\n');
+        text.append("bg keep-alive: ").append(GeneralConfig.backgroundKeepAlive()).append('\n');
+        text.append("oem: ").append(Build.MANUFACTURER).append('\n');
         text.append("push connection: ").append(ConnectionsManager
                 .getInstance(UserConfig.selectedAccount).isPushConnectionEnabled()).append('\n');
         text.append("os notifications: ").append(osNotificationsEnabled()).append('\n');
@@ -1032,6 +1077,10 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                     } else if (position == residentNotificationRow) {
                         cell.setTextAndCheck(getString(R.string.PushServiceTypeInAppDialog),
                                 NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool(), true);
+                    } else if (position == bgKeepAliveRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OEGeneralBgKeepAlive),
+                                getString(R.string.OEGeneralBgKeepAliveInfo),
+                                GeneralConfig.backgroundKeepAlive(), true, true);
                     } else if (position == notificationBubblesRow) {
                         cell.setTextAndCheck(getString(R.string.disableNotificationBubbles),
                                 NekoConfig.disableNotificationBubbles.Bool(), true);
@@ -1052,6 +1101,9 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                                 getString(batteryUnrestricted()
                                         ? R.string.OEGeneralBatteryOptimizationOff
                                         : R.string.OEGeneralBatteryOptimizationOn), glyphRow != -1);
+                    } else if (position == romAutostartRow) {
+                        cell.setTextAndValue(getString(R.string.OEGeneralRomAutostart),
+                                app.exteraless.general.RomBackgroundHelper.oemDisplayName(), true);
                     } else if (position == savePathRow) {
                         String path = NekoConfig.customSavePath.String();
                         cell.setTextAndValue(getString(R.string.OEGeneralSavePath),
@@ -1149,6 +1201,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                 return TYPE_SETTINGS;
             } else if (position == mapProviderRow || position == mapPreviewRow
                     || position == pushStatusRow || position == batteryOptimizationRow
+                    || position == romAutostartRow
                     || position == savePathRow
                     || position == showIdAndDcRow
                     || position == translatorRow || position == glyphRow) {
