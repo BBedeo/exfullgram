@@ -101,6 +101,16 @@ object GeneralConfig {
         return crashReports.Bool()
     }
 
+    /** Low-power foreground keep-alive for aggressive Chinese OEM ROMs (default off). */
+    @JvmField
+    val backgroundKeepAlive = addConfig("OEGeneralBackgroundKeepAlive", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun backgroundKeepAlive(): Boolean {
+        loadConfig(false)
+        return backgroundKeepAlive.Bool()
+    }
+
     private fun addConfig(key: String, type: Int, defaultValue: Any?): ConfigItem {
         val item = ConfigItem(key, type, defaultValue)
         configs.add(item)
