@@ -7,6 +7,8 @@ uniform float thickness;
 uniform float refract_intensity;
 uniform float glass_press;
 uniform float glass_highlight;
+// the rim glint's width against stock, 1 when unset
+uniform float glass_soft;
 uniform float glass_light_angle;
 uniform float glass_motion;
 uniform float glass_adaptive;
@@ -110,6 +112,9 @@ half4 main(in float2 fragCoord) {
   // only the band at the edge bends, shifted inward by B1 optical inset to avoid edge streak bands
   float dpUnit = max(optics.x, 0.001);
   float dDp = depth / dpUnit;
+  // the rim glints stretch with the softness setting, the bevel and refraction stay
+  float softK = glass_soft > 0.0 ? glass_soft : 1.0;
+  float gDp = dDp / softK;
   float band = max(thickness * (1.0 + 0.15 * lift), 0.001);
   float insetPx = shape.y > 0.5
       ? min(1.2 * dpUnit, band * 0.25)
@@ -168,13 +173,13 @@ half4 main(in float2 fragCoord) {
   // diagonal Fresnel catchlights + delicate continuous OLED hairline + soft innerInset lip & overhead lens volume
   float angle = -2.356 + (glass_light_angle - 5.4978) + 0.42 * move;
   float facing = abs(dot(edge, float2(cos(angle), sin(angle))));
-  float diagGlint = gaussian((dDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
-  float baseHairline = gaussian((dDp - 0.65) / 0.65) * 0.15;
-  float lipGlow = gaussian((dDp - 1.55) / 0.85) * 0.07 * darkTint;
+  float diagGlint = gaussian((gDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
+  float baseHairline = gaussian((gDp - 0.65) / 0.65) * 0.15;
+  float lipGlow = gaussian((gDp - 1.55) / 0.85) * 0.07 * darkTint;
   float skySheen = smoothstep(0.6, -0.8, p.y / max(size.y, 1.0)) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
   float glint = diagGlint + baseHairline + lipGlow + skySheen;
   if (shape.y > 0.5) {
-    float pillDp = depth / tideDp;
+    float pillDp = depth / (tideDp * softK);
     float arcs = smoothstep(-0.05, 0.85, edge.x) * smoothstep(-0.75, 0.92, edge.y + move * 0.42)
         + smoothstep(-0.05, 0.85, -edge.x) * smoothstep(-0.75, 0.92, edge.y - move * 0.42) * (0.55 + 0.45 * lift);
     float rim = gaussian((pillDp - 0.70) / 0.58) * 0.90 + gaussian((pillDp - 1.75) / 0.90) * 0.10;

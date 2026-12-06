@@ -73,6 +73,13 @@ public final class LiquidGlassTuning {
         return clamp(AppearanceConfig.liquidGlassHighlight.Int() / 100f, 0f, 1f);
     }
 
+    /** How much wider the rim glint is than stock: 0.45 at 0, 1 at 50, 2.2 at 100. */
+    public static float glintSoftness() {
+        if (!isActive()) return 1f;
+        final int v = Math.max(0, Math.min(100, AppearanceConfig.liquidGlassSoftness.Int()));
+        return (float) Math.pow(2.2, (v - 50) / 50.0);
+    }
+
     /** Stronger passive rim specular for floating header pills, scaling with material and Highlight. */
     public static float headerShine() {
         if (!isActive()) return 0.72f;
@@ -154,6 +161,7 @@ public final class LiquidGlassTuning {
         v |= (AppearanceConfig.liquidGlassLightAngle.Int() & 511L) << 34;
         v |= (AppearanceConfig.liquidGlassMotion.Bool() ? 1L : 0L) << 43;
         v |= (AppearanceConfig.liquidGlassAdaptive.Bool() ? 1L : 0L) << 44;
+        v |= (AppearanceConfig.liquidGlassSoftness.Int() & 127L) << 45;
         return v;
     }
 
