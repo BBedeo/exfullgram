@@ -85,7 +85,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     /** Две карточки-превью формы плавающей кнопки. */
     private static final int TYPE_FAB_SHAPE = 106;
     private static final int TYPE_GLASS_SLIDER_BASE = 107;
-    private static final int GLASS_SLIDER_COUNT = 6;
+    private static final int GLASS_SLIDER_COUNT = 7;
 
     // Design presets
     private int presetsHeaderRow;
@@ -1423,10 +1423,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             R.string.OEAppearanceGlassTransparency,
             R.string.OEAppearanceGlassThickness,
             R.string.OEAppearanceGlassHighlight,
-            R.string.OEAppearanceGlassLightAngle
+            R.string.OEAppearanceGlassLightAngle,
+            R.string.OEAppearanceGlassSoftness
     };
-    private static final int[] GLASS_SLIDER_MAX = {150, 100, 100, 24, 100, 360};
-    private static final int[] GLASS_SLIDER_MIN = {0, 0, 0, 3, 0, 0};
+    private static final int[] GLASS_SLIDER_MAX = {150, 100, 100, 24, 100, 360, 100};
+    private static final int[] GLASS_SLIDER_MIN = {0, 0, 0, 3, 0, 0, 0};
 
     private ConfigItem glassSliderConfig(int i) {
         switch (i) {
@@ -1435,7 +1436,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             case 2: return AppearanceConfig.liquidGlassTransparency;
             case 3: return AppearanceConfig.liquidGlassThickness;
             case 4: return AppearanceConfig.liquidGlassHighlight;
-            default: return AppearanceConfig.liquidGlassLightAngle;
+            case 5: return AppearanceConfig.liquidGlassLightAngle;
+            default: return AppearanceConfig.liquidGlassSoftness;
         }
     }
 
@@ -1507,7 +1509,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 case TYPE_GLASS_SLIDER_BASE + 2:
                 case TYPE_GLASS_SLIDER_BASE + 3:
                 case TYPE_GLASS_SLIDER_BASE + 4:
-                case TYPE_GLASS_SLIDER_BASE + 5: {
+                case TYPE_GLASS_SLIDER_BASE + 5:
+                case TYPE_GLASS_SLIDER_BASE + 6: {
                     final int which = viewType - TYPE_GLASS_SLIDER_BASE;
                     final AvatarCornersSeekBar slider = new AvatarCornersSeekBar(
                             mContext, value -> onGlassSliderChanged(which, value),
@@ -1831,7 +1834,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 case TYPE_GLASS_SLIDER_BASE + 2:
                 case TYPE_GLASS_SLIDER_BASE + 3:
                 case TYPE_GLASS_SLIDER_BASE + 4:
-                case TYPE_GLASS_SLIDER_BASE + 5: {
+                case TYPE_GLASS_SLIDER_BASE + 5:
+                case TYPE_GLASS_SLIDER_BASE + 6: {
                     int which = holder.getItemViewType() - TYPE_GLASS_SLIDER_BASE;
                     ((AvatarCornersSeekBar) holder.itemView).setValue(glassSliderConfig(which).Int());
                     break;

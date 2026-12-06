@@ -244,6 +244,10 @@ object AppearanceConfig {
     @JvmField
     val liquidGlassHighlight = addConfig("OEAppearanceGlassHighlight", ConfigItem.configTypeInt, 55)
 
+    /** Softness of the rim glint: 50 is the stock edge, lower is crisper, higher is wider and softer. */
+    @JvmField
+    val liquidGlassSoftness = addConfig("OEAppearanceGlassSoftness", ConfigItem.configTypeInt, 50)
+
     /** Direction of the virtual light source. */
     @JvmField
     val liquidGlassLightAngle = addConfig("OEAppearanceGlassLightAngle", ConfigItem.configTypeInt, 315)

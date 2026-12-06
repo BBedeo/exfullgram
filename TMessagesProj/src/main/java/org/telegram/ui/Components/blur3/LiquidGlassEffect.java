@@ -22,6 +22,7 @@ public class LiquidGlassEffect {
     private final RenderNode node;
     // the arrow costs the shader a lot: a shape without it keeps the plain one
     private final RuntimeShader plainShader;
+    private final boolean plainSoft;
     private RuntimeShader arrowShader;
     private RuntimeShader engineShader;
     private RuntimeShader shader;
@@ -53,6 +54,8 @@ public class LiquidGlassEffect {
         final int shaderRes = elasticPillLens
                 ? R.raw.liquid_glass_pill_shader
                 : (headerGlassLens ? R.raw.liquid_glass_header_shader : R.raw.liquid_glass_shader);
+        // the plain lens has no glint to soften
+        plainSoft = shaderRes != R.raw.liquid_glass_shader;
         final String code = AndroidUtilities.readRes(shaderRes);
         shader = plainShader = new RuntimeShader(code);
         node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));
@@ -150,7 +153,7 @@ public class LiquidGlassEffect {
     private float thickness;
     private float intensity;
     private float index;
-    private float glassPress, glassHighlight, glassLightAngle, glassMotion, glassAdaptive;
+    private float glassPress, glassHighlight, glassLightAngle, glassMotion, glassAdaptive, glassSoft;
     private int foregroundColor;
 
     private float arrowHeight, arrowTipRadius, arrowFilletRadius, arrowStripe;
@@ -213,8 +216,10 @@ public class LiquidGlassEffect {
 
         final boolean engine = engineActive();
         final boolean merging = merge && engine && mergeActive();
+        final float soft = app.exteraless.appearance.LiquidGlassTuning.glintSoftness();
 
         if (
+            Math.abs(this.glassSoft - soft) > .015f ||
             mergeChanged ||
             engine != (shader == engineShader || shader == mergeShader) ||
             this.downsample != downsample ||
@@ -285,6 +290,10 @@ public class LiquidGlassEffect {
             }
             shader.setFloatUniform("glass_press", this.glassPress = press);
             shader.setFloatUniform("glass_highlight", this.glassHighlight = highlight);
+            this.glassSoft = soft;
+            if (shader == engineShader || shader == mergeShader || (shader == plainShader && plainSoft)) {
+                shader.setFloatUniform("glass_soft", soft);
+            }
             shader.setFloatUniform("glass_light_angle", this.glassLightAngle = lightAngle);
             shader.setFloatUniform("glass_motion", this.glassMotion = motion);
             shader.setFloatUniform("glass_adaptive", this.glassAdaptive = adaptive);

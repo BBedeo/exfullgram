@@ -8,6 +8,8 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float glass_press;
 uniform float glass_highlight;
+// the rim glint's width against stock, 1 when unset
+uniform float glass_soft;
 uniform float glass_light_angle;
 uniform float glass_motion;
 uniform float glass_adaptive;
@@ -48,6 +50,9 @@ half4 main(in float2 fragCoord) {
   float minHalf = max(min(size.x, size.y), 4.0);
   float uDp = max(minHalf / 24.0, 1.0);
   float dDp = -sd / uDp;
+  // the rim glints stretch with the softness setting, the bevel and refraction stay
+  float softK = glass_soft > 0.0 ? glass_soft : 1.0;
+  float gDp = dDp / softK;
   float t = clamp(thickness, 2.0, minHalf * 0.92);
   float press = clamp(glass_press, 0.0, 1.0);
   float move = clamp(glass_motion, -1.0, 1.0);
@@ -136,9 +141,9 @@ half4 main(in float2 fragCoord) {
   float capBoost = (rightFlowArc + leftFlowArc * farEnd) * (0.32 + 0.30 * lift) + pow(abs(edgeDir.x), 3.2) * (0.08 + 0.14 * lift);
   float fresnelSide = 0.0;
 
-  float rimCore = gaussian((dDp - 0.70) / 0.58);
-  float innerRidge = gaussian((dDp - 1.75) / 0.90);
-  float rightTideBand = gaussian((dDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
+  float rimCore = gaussian((gDp - 0.70) / 0.58);
+  float innerRidge = gaussian((gDp - 1.75) / 0.90);
+  float rightTideBand = gaussian((gDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
   float rimSpec = (keyArc + catchArc + capBoost + fresnelSide)
           * (rimCore * 0.90 + innerRidge * 0.10) * (0.22 + 0.28 * lift)
       + (rightFlowArc + leftFlowArc * farEnd) * rightTideBand * (0.12 + 0.20 * lift);
