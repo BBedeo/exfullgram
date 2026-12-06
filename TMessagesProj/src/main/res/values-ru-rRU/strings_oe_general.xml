@@ -99,6 +99,7 @@
     <string name="OEGeneralBgKeepAliveInfo">Держит тихий фоновый сервис для доставки сообщений на HyperOS, MIUI, ColorOS, OriginOS и EMUI с минимальным расходом батареи</string>
     <string name="OEGeneralBgKeepAliveNotif">Фоновая доставка сообщений</string>
     <string name="OEGeneralBgKeepAliveBatteryHint">Отключите оптимизацию батареи ниже, чтобы прошивка не закрывала сервис</string>
+    <string name="OEGeneralBgKeepAliveHide">Скрыть</string>
     <string name="OEGeneralRomAutostart">Автозапуск и фон в прошивке</string>
     <string name="OEGeneralNotificationsInfo">Нажмите на состояние пушей, чтобы скопировать диагностику в буфер — прикладывайте её к сообщению о проблеме с уведомлениями. Если оптимизация батареи включена, Android может задерживать или терять пуши, пока приложение в фоне.</string>
     <string name="OEGeneralGoogleHeader">Google</string>

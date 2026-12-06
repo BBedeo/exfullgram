@@ -11,12 +11,14 @@ package org.telegram.messenger;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.provider.Settings;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -51,14 +53,26 @@ public class NotificationsService extends Service {
             }
             notificationManager.createNotificationChannel(channel);
         }
-        Notification notification = new NotificationCompat.Builder(this, channelId)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, channelId)
                 .setShowWhen(false)
-                .setOngoing(true)
+                // Android 14+ lets a non-ongoing service notification be swiped away; the service keeps running
+                .setOngoing(visible)
                 .setSilent(!visible)
                 .setPriority(visible ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_MIN)
                 .setSmallIcon(app.exteraless.appicons.NotificationIconHelper.currentSmallIcon())
-                .setContentText(LocaleController.getString(lowPowerBg ? R.string.OEGeneralBgKeepAliveNotif : R.string.NagramXPushService))
-                .build();
+                .setContentText(LocaleController.getString(lowPowerBg ? R.string.OEGeneralBgKeepAliveNotif : R.string.NagramXPushService));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // the app may not drop a foreground service's notification, the user may turn its channel off
+            Intent channelSettings = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent hide = PendingIntent.getActivity(this, 9999, channelSettings,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            builder.setContentIntent(hide)
+                    .addAction(0, LocaleController.getString(R.string.OEGeneralBgKeepAliveHide), hide);
+        }
+        Notification notification = builder.build();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(9999, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
