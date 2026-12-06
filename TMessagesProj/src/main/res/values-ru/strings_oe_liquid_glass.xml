@@ -14,6 +14,7 @@
     <string name="OEAppearanceGlassTransparency">Прозрачность</string>
     <string name="OEAppearanceGlassThickness">Толщина линзы</string>
     <string name="OEAppearanceGlassHighlight">Яркость бликов</string>
+    <string name="OEAppearanceGlassSoftness">Мягкость бликов</string>
     <string name="OEAppearanceGlassLightAngle">Направление света</string>
     <string name="OEAppearanceGlassMin">Мин.</string>
     <string name="OEAppearanceGlassMax">Макс.</string>

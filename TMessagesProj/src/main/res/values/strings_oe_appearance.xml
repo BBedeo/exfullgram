@@ -87,6 +87,7 @@
     <string name="OEAppearanceGlassThickness">Lens thickness</string>
     <string name="OEAppearanceGlassHighlight">Highlights</string>
     <string name="OEAppearanceGlassLightAngle">Light angle</string>
+    <string name="OEAppearanceGlassSoftness">Highlight softness</string>
     <string name="OEAppearanceGlassMin">Min</string>
     <string name="OEAppearanceGlassMax">Max</string>
     <string name="OEAppearanceElasticDragPills">Elastic drag controls</string>

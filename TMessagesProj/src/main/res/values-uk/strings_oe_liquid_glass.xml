@@ -14,6 +14,7 @@
     <string name="OEAppearanceGlassTransparency">Прозорість</string>
     <string name="OEAppearanceGlassThickness">Товщина лінзи</string>
     <string name="OEAppearanceGlassHighlight">Яскравість відблисків</string>
+    <string name="OEAppearanceGlassSoftness">М'якість відблисків</string>
     <string name="OEAppearanceGlassLightAngle">Напрямок світла</string>
     <string name="OEAppearanceGlassMin">Мін.</string>
     <string name="OEAppearanceGlassMax">Макс.</string>

@@ -8,6 +8,8 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float glass_press;
 uniform float glass_highlight;
+// the rim glint's width against stock, 1 when unset
+uniform float glass_soft;
 uniform float glass_light_angle;
 uniform float glass_motion;
 uniform float glass_adaptive;
@@ -51,6 +53,9 @@ half4 main(in float2 fragCoord) {
   float uDp = clamp(optHalf / 23.0, 1.0, 3.6);
   float cardWeight = smoothstep(1.12, 2.25, minHalf / max(maxR, 1.0));
   float dDp = -sd / uDp;
+  // the rim glints stretch with the softness setting, the bevel and refraction stay
+  float softK = glass_soft > 0.0 ? glass_soft : 1.0;
+  float gDp = dDp / softK;
   float t = clamp(thickness, 2.0, minHalf * 0.92);
   float press = clamp(glass_press, 0.0, 1.0);
   float move = clamp(glass_motion, -1.0, 1.0);
@@ -160,8 +165,8 @@ half4 main(in float2 fragCoord) {
   float offDiagTopRight = pow(max(perpDot, 0.0), 4.6) * (0.20 * pillWeight);
   float offDiagBotLeft = pow(max(-perpDot, 0.0), 4.6) * (0.24 * pillWeight);
   float capBoost = pow(abs(edgeDir.x), 3.8) * (0.06 + 0.08 * lift) * (1.0 - 0.35 * pillWeight) * (1.0 - 0.72 * cardWeight);
-  float rimCore = gaussian((dDp - 0.95) / 0.62);
-  float innerRidge = gaussian((dDp - 1.75) / 0.85);
+  float rimCore = gaussian((gDp - 0.95) / 0.62);
+  float innerRidge = gaussian((gDp - 1.75) / 0.85);
   float darkGlintScale = mix(0.92, mix(0.74, 0.88, cardWeight), darkCrystalTint);
   float rimProfile = rimCore * mix(0.90, 0.94, cardWeight) + innerRidge * mix(0.10, 0.06, cardWeight);
   float rimSpec = (keyArc + catchArc + offDiagTopRight + offDiagBotLeft + capBoost)
