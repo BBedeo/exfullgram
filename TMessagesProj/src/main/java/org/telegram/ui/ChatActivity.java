@@ -6670,7 +6670,13 @@ public class ChatActivity extends BaseFragment implements
                                         backgroundDrawable.setTouchCoordsOverride(touchX, touchY - y);
                                         height -= y;
                                     }
-                                    canvas.clipRect(0, y, getMeasuredWidth(), y + height);
+                                    final float ribbonT = selectionZoomRibbonT();
+                                    float ribbonRim = 0f;
+                                    if (ribbonT <= 0f) {
+                                        canvas.clipRect(0, y, getMeasuredWidth(), y + height);
+                                    } else {
+                                        ribbonRim = clipZoomRibbon(canvas, cell, group, y, height, getMeasuredWidth(), ribbonT);
+                                    }
                                     Paint selectedBackgroundPaint = getThemedPaint(Theme.key_paint_chatMessageBackgroundSelected);
                                     if (themeDelegate != null && !themeDelegate.isDark && selectedBackgroundPaint != null) {
                                         backgroundDrawable.setCustomPaint(selectedBackgroundPaint);
@@ -6687,6 +6693,9 @@ public class ChatActivity extends BaseFragment implements
                                     }
                                     backgroundDrawable.setBounds(0, y, getMeasuredWidth(), y + height);
                                     backgroundDrawable.draw(canvas);
+                                    if (ribbonRim > 0f) {
+                                        drawZoomRibbonRim(canvas, ribbonRim);
+                                    }
                                     canvas.restore();
                                 }
                             }
@@ -38940,6 +38949,94 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         selectionZoomAnimator.start();
+    }
+
+    /** How far the chat is zoomed out for selection: 0 at scale 1, 1 at the configured zoom. */
+    private float selectionZoomRibbonT() {
+        final float factor = app.exteraless.chats.ChatsConfig.selectionZoomScaleFactor();
+        if (factor >= 1f || selectionZoomScale >= 1f) {
+            return 0f;
+        }
+        return Math.max(0f, Math.min(1f, (1f - selectionZoomScale) / (1f - factor)));
+    }
+
+    private final Path zoomRibbonPath = new Path();
+    private final RectF zoomRibbonRect = new RectF();
+    private final float[] zoomRibbonRadii = new float[8];
+    private Paint zoomRibbonRimPaint;
+    private final Runnable zoomRibbonInvalidate = () -> {
+        if (chatListView != null) {
+            chatListView.invalidate();
+        }
+    };
+    // per message (or album): top corner roundness, bottom corner roundness, rim presence
+    private final java.util.WeakHashMap<Object, AnimatedFloat[]> zoomRibbonCorners = new java.util.WeakHashMap<>();
+
+    /**
+     * Clips one selected cell (or album) to its piece of a rounded ribbon: selected neighbours join it,
+     * so a run of selected messages reads as one capsule. Returns the rim alpha factor.
+     */
+    private float clipZoomRibbon(Canvas canvas, ChatMessageCell cell, MessageObject.GroupedMessages group, int y, int height, int width, float t) {
+        final boolean joinedAbove = zoomRibbonNeighborSelected(cell, group, y, true);
+        final boolean joinedBelow = zoomRibbonNeighborSelected(cell, group, y + height, false);
+        final Object key = group != null ? group : cell.getMessageObject(); // not the cell: cells are recycled to other messages
+        AnimatedFloat[] state = zoomRibbonCorners.get(key);
+        if (state == null) {
+            state = new AnimatedFloat[]{
+                new AnimatedFloat(joinedAbove ? 0f : 1f, zoomRibbonInvalidate, 0, 250, CubicBezierInterpolator.EASE_OUT_QUINT),
+                new AnimatedFloat(joinedBelow ? 0f : 1f, zoomRibbonInvalidate, 0, 250, CubicBezierInterpolator.EASE_OUT_QUINT),
+                new AnimatedFloat(0f, zoomRibbonInvalidate, 0, 250, CubicBezierInterpolator.EASE_OUT_QUINT)
+            };
+            zoomRibbonCorners.put(key, state);
+        }
+        final float top = state[0].set(joinedAbove ? 0f : 1f);
+        final float bottom = state[1].set(joinedBelow ? 0f : 1f);
+        final float presence = state[2].set(cell.isDrawingSelectionBackground() ? 1f : 0f);
+        final float r = dp(16) * t;
+        final float inset = dp(8) * t;
+        // a joined end is pushed past the cell edge, so the clip below cuts it off: no seam, no rim line
+        zoomRibbonRect.set(inset, y - r * (1f - top), width - inset, y + height + r * (1f - bottom));
+        zoomRibbonRadii[0] = zoomRibbonRadii[1] = zoomRibbonRadii[2] = zoomRibbonRadii[3] = r * top;
+        zoomRibbonRadii[4] = zoomRibbonRadii[5] = zoomRibbonRadii[6] = zoomRibbonRadii[7] = r * bottom;
+        zoomRibbonPath.rewind();
+        zoomRibbonPath.addRoundRect(zoomRibbonRect, zoomRibbonRadii, Path.Direction.CW);
+        canvas.clipRect(0, y, width, y + height);
+        canvas.clipPath(zoomRibbonPath);
+        return t * presence;
+    }
+
+    private boolean zoomRibbonNeighborSelected(ChatMessageCell cell, MessageObject.GroupedMessages group, int edgeY, boolean above) {
+        for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
+            final View child = chatListView.getChildAt(i);
+            if (!(child instanceof ChatMessageCell) || child == cell) {
+                continue;
+            }
+            final ChatMessageCell other = (ChatMessageCell) child;
+            if (group != null && other.getCurrentMessagesGroup() == group) {
+                continue;
+            }
+            if (!other.isDrawingSelectionBackground() || other.isHighlighted() || other.isHighlightedAnimated()) {
+                continue;
+            }
+            final float edge = above ? other.getY() + other.getMeasuredHeight() : other.getY();
+            if (Math.abs(edge - edgeY) <= dp(2)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Thin rim along the ribbon; the clip is still set, so only the visible half of the stroke shows. */
+    private void drawZoomRibbonRim(Canvas canvas, float alpha) {
+        if (zoomRibbonRimPaint == null) {
+            zoomRibbonRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            zoomRibbonRimPaint.setStyle(Paint.Style.STROKE);
+        }
+        final boolean dark = themeDelegate != null ? themeDelegate.isDark : Theme.isCurrentThemeDark();
+        zoomRibbonRimPaint.setColor(dark ? 0x2EFFFFFF : 0x1A000000);
+        zoomRibbonRimPaint.setAlpha((int) (zoomRibbonRimPaint.getAlpha() * Math.min(1f, alpha)));
+        zoomRibbonRimPaint.setStrokeWidth(2 * AndroidUtilities.dpf2(0.66f));
+        canvas.drawPath(zoomRibbonPath, zoomRibbonRimPaint);
     }
 
     private void applySelectionZoomTransform() {
