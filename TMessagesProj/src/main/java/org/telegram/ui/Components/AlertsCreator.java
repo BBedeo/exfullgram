@@ -8335,7 +8335,6 @@ public class AlertsCreator {
         }
 
         boolean partialDelete = false; // the text says only some of the messages will go
-        CharSequence forEveryone = null; // a supergroup deletes for everyone and only the question says so
         if (isSavedMessages) {
             if (count == 1) {
                 builder.setMessage(LocaleController.getString(R.string.AreYouSureUnsaveSingleMessage));
@@ -8364,9 +8363,6 @@ public class AlertsCreator {
                         : selectedMessage != null && selectedMessage.isEphemeral() ? R.string.AreYouSureDeleteSingleMessage
                         : R.string.AreYouSureDeleteSingleMessageMega;
                 builder.setMessage(LocaleController.getString(question));
-                if (question != R.string.AreYouSureDeleteSingleMessage) {
-                    forEveryone = LocaleController.getString(question);
-                }
             } else {
                 if (count == 1) {
                     builder.setMessage(LocaleController.getString(R.string.AreYouSureDeleteSingleMessage));
@@ -8425,7 +8421,7 @@ public class AlertsCreator {
                 return;
             }
             if (selectedMessage != null && !partialDelete && fragment instanceof ChatActivity
-                    && ((ChatActivity) fragment).askDeleteInMenu(selectedMessage, forEveryone, ayuFrameLayout, deleteText,
+                    && ((ChatActivity) fragment).askDeleteInMenu(selectedMessage, builder.getTitle(), builder.getMessage(), ayuFrameLayout, deleteText,
                     () -> deleteAction.onClick(null, DialogInterface.BUTTON_POSITIVE))) {
                 return;
             }
