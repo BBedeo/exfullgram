@@ -2176,6 +2176,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     invalidateIndicatorRect(prevPage != realPosition);
                     prevPage = realPosition;
                     updateAvatarItems();
+                    if (fragmentView != null) {
+                        fragmentView.invalidate(); // the page takes the colour of the photo shown
+                    }
                 }
 
                 @Override
@@ -11681,7 +11684,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             // Material 3: the page is tinted with the theme's primary colour, not the photo's
             return ColorUtils.blendARGB(getThemedColor(Theme.key_windowBackgroundGray), getThemedColor(Theme.key_featuredStickers_addButton), 0.16f) | 0xFF000000;
         }
-        final ImageReceiver receiver = avatarImage.getImageReceiver();
+        final ImageReceiver receiver = auraReceiver();
         final Object source = receiver.getDrawable() instanceof VectorAvatarThumbDrawable ? receiver.getDrawable() : receiver.getBitmap();
         if (source == null) {
             return 0;
@@ -11702,14 +11705,37 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 auraColor = ColorUtils.blendARGB(page, Color.HSVToColor(hsv), dark ? 0.62f : 0.5f) | 0xFF000000;
             }
         }
-        return auraColor;
+        if (auraColor == 0 || fragmentView == null) {
+            return auraColor;
+        }
+        // another photo of the gallery: the page flows into its colour instead of jumping
+        if (auraColorAnimated == null) {
+            auraColorAnimated = new AnimatedColor(fragmentView, 420, CubicBezierInterpolator.EASE_OUT_QUINT);
+        }
+        return auraColorAnimated.set(auraColor);
+    }
+
+    private AnimatedColor auraColorAnimated;
+
+    /** The photo shown: the gallery's page once it has loaded, the avatar before that. */
+    private ImageReceiver auraReceiver() {
+        if (avatarsViewPager != null) {
+            final BackupImageView shown = avatarsViewPager.getCurrentItemView();
+            if (shown != null) {
+                final ImageReceiver receiver = shown.getImageReceiver();
+                if (receiver.getBitmap() != null || receiver.getDrawable() instanceof VectorAvatarThumbDrawable) {
+                    return receiver;
+                }
+            }
+        }
+        return avatarImage.getImageReceiver();
     }
 
     private int getAverageColor(ImageReceiver imageReceiver) {
         if (imageReceiver.getDrawable() instanceof VectorAvatarThumbDrawable) {
             return ((VectorAvatarThumbDrawable) imageReceiver.getDrawable()).gradientTools.getAverageColor();
         }
-        return AndroidUtilities.calcBitmapColor(avatarImage.getImageReceiver().getBitmap());
+        return AndroidUtilities.calcBitmapColor(imageReceiver.getBitmap());
     }
 
     private void updateOnlineCount(boolean notify) {
