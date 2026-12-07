@@ -29,6 +29,8 @@ public class NotificationsService extends Service {
 
     private static final String CHANNEL_ID = "push_service_channel";
     private static final String CHANNEL_ID_QUIET = "push_service_channel_min";
+    // the quiet notification's channel is made switched off: it never shows, the service keeps running
+    private static final String CHANNEL_ID_HIDDEN = "push_service_channel_off";
 
     @Override
     public void onCreate() {
@@ -40,12 +42,21 @@ public class NotificationsService extends Service {
     private void goForeground() {
         final boolean lowPowerBg = app.exteraless.general.GeneralConfig.backgroundKeepAlive();
         final boolean visible = !lowPowerBg && NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool();
-        final String channelId = visible ? CHANNEL_ID : CHANNEL_ID_QUIET;
+        if (visible) {
+            goForeground(CHANNEL_ID, true, lowPowerBg);
+        } else if (!goForeground(CHANNEL_ID_HIDDEN, false, lowPowerBg)) {
+            // a firmware that refuses a service with its notification off still gets the quiet one
+            goForeground(CHANNEL_ID_QUIET, false, lowPowerBg);
+        }
+    }
+
+    private boolean goForeground(String channelId, boolean visible, boolean lowPowerBg) {
         NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
             NotificationChannel channel = new NotificationChannel(channelId,
                     LocaleController.getString(R.string.NagramXPushService),
-                    visible ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_MIN);
+                    visible ? NotificationManager.IMPORTANCE_DEFAULT
+                            : CHANNEL_ID_HIDDEN.equals(channelId) ? NotificationManager.IMPORTANCE_NONE : NotificationManager.IMPORTANCE_MIN);
             channel.setShowBadge(false);
             if (!visible) {
                 channel.setSound(null, null);
@@ -79,9 +90,13 @@ public class NotificationsService extends Service {
             } else {
                 startForeground(9999, notification);
             }
+            return true;
         } catch (Throwable e) {
             Log.e("TFOSS", "Failed to start push service", e);
-            stopSelf();
+            if (!CHANNEL_ID_HIDDEN.equals(channelId)) {
+                stopSelf();
+            }
+            return false;
         }
     }
 
