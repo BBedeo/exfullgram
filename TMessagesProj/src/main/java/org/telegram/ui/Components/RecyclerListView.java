@@ -3026,9 +3026,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (multiSelectionGesture && e.getAction() != MotionEvent.ACTION_DOWN && e.getAction() != MotionEvent.ACTION_UP && e.getAction() != MotionEvent.ACTION_CANCEL) {
             if (lastX == Float.MAX_VALUE && lastY == Float.MAX_VALUE) {
                 lastX = e.getX();
-                lastY = e.getY();
+                lastY = e.getRawY();
             }
-            if (!multiSelectionGestureStarted && Math.abs(e.getY() - lastY) > touchSlop) {
+            // screen Y: a zoom animation moves the list under a still finger, local Y would start a drag
+            if (!multiSelectionGestureStarted && Math.abs(e.getRawY() - lastY) > touchSlop) {
                 multiSelectionGestureStarted = true;
                 requestDisallowInterceptTouchEvent(this, true);
             }
