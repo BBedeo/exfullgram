@@ -53,7 +53,7 @@ public final class MenuDeleteCard {
     private boolean answered;
 
     /** False when the menu cannot hold the question; nothing has changed then and the caller shows the dialog. */
-    public static boolean show(ChatScrimPopupContainerLayout menu, @Nullable CharSequence warning, @Nullable View checks,
+    public static boolean show(ChatScrimPopupContainerLayout menu, @Nullable CharSequence title, @Nullable CharSequence warning, @Nullable View checks,
                                CharSequence action, Theme.ResourcesProvider resourcesProvider, Runnable onOutside,
                                Runnable onDelete) {
         final ActionBarPopupWindow.ActionBarPopupWindowLayout popup = menu.getPopupWindowLayout();
@@ -63,7 +63,7 @@ public final class MenuDeleteCard {
         if (popup.hasBottomCard()) {
             return true; // two fingers pressed two ways to delete: the question is already there
         }
-        final MenuDeleteCard question = new MenuDeleteCard(menu.getContext(), popup, warning, checks, action, resourcesProvider,
+        final MenuDeleteCard question = new MenuDeleteCard(menu.getContext(), popup, title, warning, checks, action, resourcesProvider,
                 onOutside, onDelete);
         question.cut = popup.addBottomCard(question.card);
         if (question.cut < 0) {
@@ -85,7 +85,7 @@ public final class MenuDeleteCard {
         return true;
     }
 
-    private MenuDeleteCard(Context context, ActionBarPopupWindow.ActionBarPopupWindowLayout popup, @Nullable CharSequence warning,
+    private MenuDeleteCard(Context context, ActionBarPopupWindow.ActionBarPopupWindowLayout popup, @Nullable CharSequence title, @Nullable CharSequence warning,
                            @Nullable View checks, CharSequence action, Theme.ResourcesProvider resourcesProvider,
                            Runnable onOutside, Runnable onDelete) {
         this.popup = popup;
@@ -102,6 +102,14 @@ public final class MenuDeleteCard {
         panel.setClickable(true);
         card.addView(panel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
+        // the dialog's title and question, as the dialog asks them
+        if (title != null) {
+            final TextView titleView = warning(context, title, resourcesProvider);
+            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            titleView.setPadding(dp(18), dp(14), dp(18), 0);
+            panel.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
         if (warning != null) {
             panel.addView(warning(context, warning, resourcesProvider),
                     LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -176,7 +184,7 @@ public final class MenuDeleteCard {
         view.setText(text);
         view.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));
         view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        view.setPadding(dp(18), dp(12), dp(18), dp(10));
+        view.setPadding(dp(18), dp(6), dp(18), dp(10));
         return view;
     }
 
