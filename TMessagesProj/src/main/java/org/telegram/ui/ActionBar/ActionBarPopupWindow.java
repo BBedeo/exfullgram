@@ -543,7 +543,8 @@ public class ActionBarPopupWindow extends PopupWindow {
          * only it; -1, with nothing added, when it can't.
          */
         public int addBottomCard(View card) {
-            final int width = getMeasuredWidth() - getPaddingLeft() - getPaddingRight();
+            // as wide as the background is drawn: a wider swipe-back page makes the layout wider than the menu shown
+            final int width = (int) (getMeasuredWidth() * backScaleX) - getPaddingLeft() - getPaddingRight();
             if (width <= 0 || gapStartY != -1000000) {
                 return -1;
             }
