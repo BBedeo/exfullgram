@@ -376,7 +376,7 @@ public class UpdaterSheet extends BottomSheet {
         if (!checking) {
             boolean hasNotes = value == STATE_AVAILABLE && release != null && !TextUtils.isEmpty(release.body);
             if (hasNotes) {
-                notesView.setText(Emoji.replaceEmoji(UpdateSheet.format(release.body), notesView.getPaint().getFontMetricsInt(), false));
+                notesView.setText(Emoji.replaceEmoji(UpdateSheet.format(GitHubUpdater.notesOf(release)), notesView.getPaint().getFontMetricsInt(), false));
                 notesScroll.scrollTo(0, 0);
             }
             notesScroll.setVisibility(hasNotes ? View.VISIBLE : View.GONE);

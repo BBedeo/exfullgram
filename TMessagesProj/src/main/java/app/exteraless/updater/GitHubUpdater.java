@@ -262,13 +262,57 @@ public final class GitHubUpdater {
         }, "gh-releases").start();
     }
 
-    /** Release notes as people read them: no app markers, no foreign brand, bounded length. */
+    /** Release notes as people read them: the app language's part, no app markers, no foreign brand, bounded length. */
     public static String notesOf(Release release) {
-        String body = release.body == null ? "" : release.body.replaceAll("(?s)<!--.*?(-->|$)", "").trim();
-        if (body.length() > NOTES_LIMIT) {
-            body = body.substring(0, NOTES_LIMIT) + "…";
-        }
+        String body = visibleBody(release);
         return body.isEmpty() ? release.tag : stripUpstreamBrand(body);
+    }
+
+    /** Language of the part {@link #notesOf} shows: "en" when the English part is used, otherwise "ru". */
+    public static String notesLanguage(Release release) {
+        String body = release.body == null ? "" : release.body;
+        return englishPart(body, uiLanguage()) != null ? "en" : "ru";
+    }
+
+    /**
+     * Release text holds Russian first, then optionally {@link #EN_MARKER} and English. A Russian UI
+     * reads the first part, any other language the English part; without the marker (old releases)
+     * or with an empty English part everyone gets the whole text, as before.
+     */
+    static String pickLanguage(String body, String language) {
+        if (body == null) {
+            return "";
+        }
+        String english = englishPart(body, language);
+        if (english != null) {
+            return english;
+        }
+        int at = body.indexOf(EN_MARKER);
+        return at < 0 ? body : body.substring(0, at);
+    }
+
+    private static String englishPart(String body, String language) {
+        int at = body.indexOf(EN_MARKER);
+        if (at < 0 || "ru".equals(language)) {
+            return null;
+        }
+        String english = body.substring(at + EN_MARKER.length());
+        return stripMarkers(english).isEmpty() ? null : english;
+    }
+
+    private static String uiLanguage() {
+        java.util.Locale locale = LocaleController.getInstance().getCurrentLocale();
+        return locale == null ? "ru" : locale.getLanguage();
+    }
+
+    private static String stripMarkers(String text) {
+        // Markers for the app live in HTML comments; they are not part of the text shown to people.
+        return text.replaceAll("(?s)<!--.*?(-->|$)", "").trim();
+    }
+
+    private static String visibleBody(Release release) {
+        String body = stripMarkers(pickLanguage(release.body, uiLanguage()));
+        return body.length() > NOTES_LIMIT ? body.substring(0, NOTES_LIMIT) + "…" : body;
     }
 
     public static void fetch(CheckCallback callback) {
@@ -503,6 +547,8 @@ public final class GitHubUpdater {
     private static final Pattern UPSTREAM_BRAND = Pattern.compile("(?i)exteraless|extera\\s*gram|extera\\b");
     /** Тело релиза на GitHub — до 125 КБ; разбор регулярным выражением по такому тексту стоит секунд. */
     private static final int NOTES_LIMIT = 8000;
+    /** Splits release text: Russian before it, English after it. Hidden on the GitHub page. */
+    static final String EN_MARKER = "<!-- exfullgram:en -->";
 
     /**
      * В тексте релиза с апстрима остаётся чужое имя — в листе обновления его быть не должно.
@@ -558,15 +604,8 @@ public final class GitHubUpdater {
         if (!size.isEmpty()) {
             subtitle.append(" · ").append(size);
         }
-        String body = release.body;
-        if (body != null) {
-            // Markers for the app live in HTML comments; they are not part of the text shown to people.
-            body = body.replaceAll("(?s)<!--.*?(-->|$)", "").trim();
-        }
-        if (body != null && body.length() > NOTES_LIMIT) {
-            body = body.substring(0, NOTES_LIMIT) + "…";
-        }
-        String notes = TextUtils.isEmpty(body) ? release.tag : stripUpstreamBrand(body);
+        String body = visibleBody(release);
+        String notes = notesOf(release);
         if (release.resign) {
             new MigrationSheet(activity, fragment.getResourceProvider(), release, subtitle.toString(),
                     TextUtils.isEmpty(body) ? "" : notes).show();

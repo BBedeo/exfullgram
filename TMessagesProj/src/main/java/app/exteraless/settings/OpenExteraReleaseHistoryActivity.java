@@ -102,9 +102,10 @@ public class OpenExteraReleaseHistoryActivity extends BaseNekoSettingsActivity {
         builder.setMessage(notes);
         builder.setPositiveButton(getString(R.string.Close), null);
         final String target = TranslatorUtils.getResolvedTargetLanguageCode();
-        if (target != null && !target.toLowerCase().startsWith("ru")) {
+        final String source = GitHubUpdater.notesLanguage(release);
+        if (target != null && !target.toLowerCase().startsWith(source)) {
             builder.setNeutralButton(getString(R.string.TranslateMessage), (d, w) ->
-                    TranslatorUtils.translate(notes, "ru", target, null, new TranslatorUtils.TranslateCallback() {
+                    TranslatorUtils.translate(notes, source, target, null, new TranslatorUtils.TranslateCallback() {
                         @Override
                         public void onFailed() {
                             BulletinFactory.of(OpenExteraReleaseHistoryActivity.this)
