@@ -46,6 +46,7 @@ import app.exteraless.appearance.ChatListPreviewCell;
 import app.exteraless.appearance.FabShapeCell;
 import app.exteraless.appearance.FoldersPreviewCell;
 import app.exteraless.appearance.SheetSurfaceMode;
+import app.exteraless.appearance.UserAppearancePresets;
 import app.exteraless.icons.IconPacksActivity;
 import app.exteraless.pillstack.PillStackSettingsActivity;
 import tw.nekomimi.nekogram.NekoConfig;
@@ -90,6 +91,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     // Design presets
     private int presetsHeaderRow;
     private int designPresetRow;
+    private int saveUserPresetRow;
+    private int importUserPresetRow;
     private int maxIosGlassPresetRow;
     private int presetsDividerRow;
     private boolean applyingPreset;
@@ -239,6 +242,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
         presetsHeaderRow = addRow("presetsHeader");
         designPresetRow = addRow("designPreset");
+        saveUserPresetRow = addRow("saveUserPreset");
+        importUserPresetRow = addRow("importUserPreset");
         maxIosGlassPresetRow = addRow("maxIosGlassPreset");
         presetsDividerRow = addRow();
 
@@ -463,6 +468,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 getString(R.string.OEAppearancePresetClassicInfo)
         };
         final int current = AppearancePresets.currentPreset();
+        final String currentUser = current == AppearancePresets.PRESET_CUSTOM ? UserAppearancePresets.currentName() : null;
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
@@ -476,6 +482,25 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     holder[0].dismiss();
                 }
                 applyDesignPreset(presetId);
+            });
+            container.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+        for (UserAppearancePresets.UserPreset preset : UserAppearancePresets.list()) {
+            RadioColorCell cell = new RadioColorCell(activity, resourcesProvider);
+            cell.setTextAndText2AndValue(preset.getName(), getString(R.string.OEAppearanceUserPresetInfo),
+                    preset.getName().equals(currentUser));
+            cell.setOnClickListener(v -> {
+                if (holder[0] != null) {
+                    holder[0].dismiss();
+                }
+                applyUserPreset(preset);
+            });
+            cell.setOnLongClickListener(v -> {
+                if (holder[0] != null) {
+                    holder[0].dismiss();
+                }
+                showUserPresetActions(preset);
+                return true;
             });
             container.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
@@ -493,6 +518,176 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (!AppearancePresets.applyPreset(presetId, getParentActivity())) {
             return;
         }
+        afterPresetApplied(presetTitle(presetId));
+    }
+
+    /** Подпись строки «Выбранный пресет»: встроенный, свой или «Пользовательский». */
+    private CharSequence currentPresetLabel() {
+        int builtIn = AppearancePresets.currentPreset();
+        if (builtIn == AppearancePresets.PRESET_CUSTOM) {
+            String user = UserAppearancePresets.currentName();
+            if (user != null) {
+                return user;
+            }
+        }
+        return presetTitle(builtIn);
+    }
+
+    private void applyUserPreset(UserAppearancePresets.UserPreset preset) {
+        if (UserAppearancePresets.apply(preset, getParentActivity())) {
+            afterPresetApplied(preset.getName());
+        }
+    }
+
+    private void showUserPresetActions(UserAppearancePresets.UserPreset preset) {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        CharSequence[] items = {
+                getString(R.string.Rename),
+                getString(R.string.ShareFile),
+                getString(R.string.Delete)
+        };
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, resourcesProvider);
+        builder.setTitle(preset.getName());
+        builder.setItems(items, (d, which) -> {
+            if (which == 0) {
+                showPresetNameDialog(getString(R.string.Rename), preset.getName(), name -> {
+                    if (UserAppearancePresets.rename(preset.getName(), name) != null) {
+                        notifyPresetRows();
+                    }
+                });
+            } else if (which == 1) {
+                UserAppearancePresets.share(activity, preset);
+            } else {
+                confirmDeleteUserPreset(preset);
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private void confirmDeleteUserPreset(UserAppearancePresets.UserPreset preset) {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, resourcesProvider);
+        builder.setTitle(getString(R.string.Delete));
+        builder.setMessage(formatString(R.string.OEAppearanceUserPresetDeleteConfirm, preset.getName()));
+        builder.setPositiveButton(getString(R.string.Delete), (d, w) -> {
+            UserAppearancePresets.delete(preset.getName());
+            notifyPresetRows();
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+        showDialog(dialog);
+        android.widget.TextView button = (android.widget.TextView) dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        if (button != null) {
+            button.setTextColor(getThemedColor(Theme.key_text_RedBold));
+        }
+    }
+
+    private void showSaveUserPresetDialog() {
+        String suggested = UserAppearancePresets.uniqueName(
+                formatString(R.string.OEAppearanceUserPresetDefaultName, UserAppearancePresets.list().size() + 1));
+        showPresetNameDialog(getString(R.string.OEAppearanceSaveUserPreset), suggested, name -> {
+            UserAppearancePresets.UserPreset saved = UserAppearancePresets.saveCurrent(name);
+            if (saved == null) {
+                return;
+            }
+            notifyPresetRows();
+            BulletinFactory.of(this)
+                    .createSimpleBulletin(R.raw.done,
+                            formatString(R.string.OEAppearanceUserPresetSaved, saved.getName()))
+                    .show();
+        });
+    }
+
+    /** Поле имени пресета; тот же вид, что у диалога собственного заголовка. Пустое имя не принимается. */
+    private void showPresetNameDialog(String title, String initial, java.util.function.Consumer<String> onDone) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        EditTextBoldCursor editText = new EditTextBoldCursor(context);
+        editText.lineYFix = true;
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        editText.setText(initial);
+        editText.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        editText.setHintColor(getThemedColor(Theme.key_groupcreate_hintText));
+        editText.setHintText(getString(R.string.OEAppearanceUserPresetName));
+        editText.setFocusable(true);
+        editText.setSingleLine(true);
+        editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        editText.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        editText.setBackground(null);
+        editText.setLineColors(getThemedColor(Theme.key_windowBackgroundWhiteInputField),
+                getThemedColor(Theme.key_windowBackgroundWhiteInputFieldActivated),
+                getThemedColor(Theme.key_text_RedRegular));
+        editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+        editText.setPadding(0, AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6));
+
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT,
+                LayoutHelper.WRAP_CONTENT, 24f, 0f, 24f, 10f));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
+        builder.setTitle(title);
+        builder.makeCustomMaxHeight();
+        builder.setView(container);
+        builder.setWidth(AndroidUtilities.dp(292));
+        builder.setPositiveButton(getString(R.string.Save), (dialog, which) -> {
+            String value = editText.getText() == null ? "" : editText.getText().toString().trim();
+            if (!TextUtils.isEmpty(value)) {
+                onDone.accept(value);
+            }
+        });
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(d -> {
+            editText.requestFocus();
+            editText.selectAll();
+            AndroidUtilities.showKeyboard(editText);
+        });
+        showDialog(dialog, d -> AndroidUtilities.hideKeyboard(editText));
+    }
+
+    private static final int REQUEST_CODE_IMPORT_PRESET = 7422;
+
+    private void pickUserPresetFile() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, REQUEST_CODE_IMPORT_PRESET);
+        } catch (Exception e) {
+            org.telegram.messenger.FileLog.e(e);
+        }
+    }
+
+    private void importUserPreset(android.net.Uri uri) {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        UserAppearancePresets.UserPreset parsed = UserAppearancePresets.readImport(activity, uri);
+        if (parsed == null) {
+            BulletinFactory.of(this).createErrorBulletin(getString(R.string.OEAppearanceUserPresetInvalid)).show();
+            return;
+        }
+        UserAppearancePresets.UserPreset added = UserAppearancePresets.addImported(parsed);
+        notifyPresetRows();
+        BulletinFactory.of(this)
+                .createSimpleBulletin(R.raw.done,
+                        formatString(R.string.OEAppearanceUserPresetImported, added.getName()))
+                .show();
+    }
+
+    /** Обновить экран после любого пресета и показать, какой применён. */
+    private void afterPresetApplied(CharSequence title) {
         applyingPreset = true;
         try {
             if (listView != null) {
@@ -525,7 +720,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (getParentActivity() != null) {
             BulletinFactory.of(this)
                     .createSimpleBulletin(R.raw.info,
-                            formatString(R.string.OEAppearancePresetApplied, presetTitle(presetId)))
+                            formatString(R.string.OEAppearancePresetApplied, title))
                     .show();
         }
         if (AppearanceConfig.universalLiquidGlass()) {
@@ -625,6 +820,12 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_CODE_IMPORT_PRESET) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                importUserPreset(data.getData());
+            }
+            return;
+        }
         if (requestCode != REQUEST_CODE_IMPORT_FONT || resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             return;
         }
@@ -929,6 +1130,12 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == designPresetRow) {
             showDesignPresetDialog();
+            return;
+        } else if (position == saveUserPresetRow) {
+            showSaveUserPresetDialog();
+            return;
+        } else if (position == importUserPresetRow) {
+            pickUserPresetFile();
             return;
         } else if (position == maxIosGlassPresetRow) {
             final int target = AppearancePresets.isMaxIosGlassActive()
@@ -1767,8 +1974,12 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     if (position == designPresetRow) {
                         cell.setTextAndValue(
                                 getString(R.string.OEAppearancePreset),
-                                presetTitle(AppearancePresets.currentPreset()),
+                                currentPresetLabel(),
                                 true);
+                    } else if (position == saveUserPresetRow) {
+                        cell.setText(getString(R.string.OEAppearanceSaveUserPreset), true);
+                    } else if (position == importUserPresetRow) {
+                        cell.setText(getString(R.string.OEAppearanceImportUserPreset), true);
                     } else if (position == dividerStyleRow) {
                         String[] v = {getString(R.string.OEAppearanceDividerHidden), getString(R.string.OEAppearanceDividerLine), getString(R.string.OEAppearanceDividerSegments)};
                         cell.setTextAndValue(getString(R.string.OEAppearanceDividerStyle), v[clamp(AppearanceConfig.dividerStyle.Int(), v.length)], segmentedDialogsRow >= 0);
@@ -1934,7 +2145,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == iosNavBarRow || position == iosListItemsRow
                     || position == iosPlayerRow || position == iosMiniPlayerRow) {
                 return TYPE_ROUND_CHECK;
-            } else if (position == designPresetRow || position == dividerStyleRow || position == glassOutlineRow
+            } else if (position == designPresetRow || position == saveUserPresetRow
+                    || position == importUserPresetRow
+                    || position == dividerStyleRow || position == glassOutlineRow
                     || (position == segmentGapRow && segmentGapRow >= 0)
                     || position == liquidGlassMaterialRow || position == tabTitleStyleRow
                     || position == startupFolderRow || position == customFontRow
