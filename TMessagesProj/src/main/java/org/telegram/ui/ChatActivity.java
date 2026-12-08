@@ -7757,6 +7757,12 @@ public class ChatActivity extends BaseFragment implements
                 if (chatListThanosEffect != null) {
                     chatListThanosEffect.scroll(dx, dy);
                 }
+                // the reader came back down: give the "typing" bubble its space now (skipped while scrolled up)
+                // dy == 0 too: a jump to the last message reports only a layout pass
+                if (dy >= 0 && (typingBubblePaddingAnimator == null || !typingBubblePaddingAnimator.isRunning())
+                        && !chatListView.canScrollVertically(1)) {
+                    updateTypingBubblePadding(true);
+                }
                 scrollUp = dy < 0;
                 int firstVisibleItem = chatLayoutManager.findFirstVisibleItemPosition();
                 if (dy != 0 && (scrollByTouch && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_SETTLING) || recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING) {
@@ -13987,6 +13993,11 @@ public class ChatActivity extends BaseFragment implements
         if (Math.abs(target - typingBubbleExtraPadding) < 0.5f) {
             return;
         }
+        // the list sticks to its bottom edge, so a padding change moves history the reader scrolled up to;
+        // only the reader at the very bottom gets the space (onScrolled catches up when they come back down)
+        if (chatListView.canScrollVertically(1)) {
+            return;
+        }
         if (typingBubblePaddingAnimator != null) {
             typingBubblePaddingAnimator.cancel();
             typingBubblePaddingAnimator = null;
@@ -14014,7 +14025,8 @@ public class ChatActivity extends BaseFragment implements
      * up, made the chat jerk and could leave the new message out of sight.
      */
     private void releaseTypingBubbleSpaceForMessage() {
-        if (chatListView == null || typingBubbleExtraPadding == 0f) {
+        // scrolled up: leave the history where it is, onScrolled drops the space at the bottom
+        if (chatListView == null || typingBubbleExtraPadding == 0f || chatListView.canScrollVertically(1)) {
             return;
         }
         if (typingBubblePaddingAnimator != null) {
