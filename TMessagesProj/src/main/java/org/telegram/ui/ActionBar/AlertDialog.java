@@ -34,8 +34,10 @@ import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.RoundRectShape;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.style.ClickableSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -1939,6 +1941,11 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         }
         if (dismissed) return;
         dismissed = true;
+        if (glassCardDismiss != null) {
+            final Runnable card = glassCardDismiss;
+            glassCardDismiss = null;
+            card.run();
+        }
         try {
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
         } catch (Throwable ignore) {}
@@ -1952,6 +1959,9 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             super.dismiss();
         } catch (Throwable ignore) {
 
+        }
+        if (askedAsCard && dismissListener != null) {
+            dismissListener.onDismiss(this); // never shown: Dialog sends no dismiss message, the caller still waits for one
         }
         AndroidUtilities.cancelRunOnUIThread(showRunnable);
         if (enterSpringAnimator != null) {
@@ -2094,7 +2104,41 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         if (buttonsLayout != null) {
             return buttonsLayout.findViewWithTag(type);
         }
+        // asked as a glass card, the dialog has no buttons: whoever recolours one gets a stand-in the card reads
+        if (glassCardDismiss != null && type <= BUTTON_POSITIVE && type >= BUTTON_NEUTRAL) {
+            final int index = -type - 1;
+            if (glassButtonStubs[index] == null) {
+                glassButtonStubs[index] = new TextView(getContext());
+            }
+            return glassButtonStubs[index];
+        }
         return null;
+    }
+
+    private final TextView[] glassButtonStubs = new TextView[3];
+    private boolean hasShowListener;
+
+    @Override
+    public void setOnShowListener(OnShowListener listener) {
+        hasShowListener = listener != null; // it may rewire the buttons once they exist: a card could not follow
+        super.setOnShowListener(listener);
+    }
+
+    private OnDismissListener dismissListener;
+    private boolean cancelable = true;
+    /** Asked as a glass card instead of shown: dismiss() answers the dismiss listener itself. */
+    public boolean askedAsCard;
+
+    @Override
+    public void setOnDismissListener(OnDismissListener listener) {
+        dismissListener = listener;
+        super.setOnDismissListener(listener);
+    }
+
+    @Override
+    public void setCancelable(boolean flag) {
+        cancelable = flag; // Dialog keeps it private; a card closes on a tap beside it, so it must know
+        super.setCancelable(flag);
     }
 
     @Override
@@ -2162,6 +2206,65 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
     public ViewGroup getButtonsLayout() {
         return buttonsLayout;
+    }
+
+    /** Set while Liquid Glass asks this dialog as a card instead of showing it: closing the dialog closes the card. */
+    public Runnable glassCardDismiss;
+
+    /**
+     * Only a question: a title or text, maybe a view of checks, and buttons that close it. No list, progress,
+     * picture, extra rows or a second negative button, so a card can ask it the same way.
+     */
+    public boolean isPlainQuestion() {
+        return items == null && progressViewStyle == 0 && topView == null && topResId == 0 && topAnimationId == 0
+                && topDrawable == null && bottomView == null && aboveMessageView == null && secondTitle == null
+                && subtitle == null && negative2ButtonText == null && dismissDialogByButtons && overridenDissmissListener == null
+                && !hasShowListener && cancelable
+                && !(message instanceof Spanned && ((Spanned) message).getSpans(0, message.length(), ClickableSpan.class).length > 0)
+                && (positiveButtonText != null || neutralButtonText != null)
+                && (title != null || message != null || customView != null);
+    }
+
+    public CharSequence getQuestionTitle() {
+        return title;
+    }
+
+    public CharSequence getQuestionMessage() {
+        return message;
+    }
+
+    public View getQuestionView() {
+        return customView;
+    }
+
+    public CharSequence getButtonText(int which) {
+        return which == BUTTON_POSITIVE ? positiveButtonText : which == BUTTON_NEGATIVE ? negativeButtonText
+                : which == BUTTON_NEUTRAL ? neutralButtonText : null;
+    }
+
+    public boolean hasButtonListener(int which) {
+        return (which == BUTTON_POSITIVE ? positiveButtonListener : which == BUTTON_NEGATIVE ? negativeButtonListener
+                : which == BUTTON_NEUTRAL ? neutralButtonListener : null) != null;
+    }
+
+    /** What a tap on that button does when the dialog is shown, for a card asking it instead. */
+    public void clickButton(int which) {
+        if (which == BUTTON_POSITIVE) {
+            if (positiveButtonListener != null) {
+                positiveButtonListener.onClick(this, BUTTON_POSITIVE);
+            }
+            dismiss();
+        } else if (which == BUTTON_NEGATIVE) {
+            if (negativeButtonListener != null) {
+                negativeButtonListener.onClick(this, BUTTON_NEGATIVE);
+            }
+            cancel();
+        } else if (which == BUTTON_NEUTRAL) {
+            if (neutralButtonListener != null) {
+                neutralButtonListener.onClick(this, BUTTON_NEGATIVE); // the dialog's own neutral button passes this too
+            }
+            dismiss();
+        }
     }
 
     public void makeRed(int btn) {

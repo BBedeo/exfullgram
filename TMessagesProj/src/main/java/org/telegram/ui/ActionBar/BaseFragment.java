@@ -1010,6 +1010,10 @@ public abstract class BaseFragment {
                     visibleDialog = null;
                 }
             });
+            // Liquid Glass: a plain question grows out of the tapped button as a card, not a dialog in the middle
+            if (dialog instanceof AlertDialog && app.exteraless.appearance.glass.GlassQuestionCard.show(this, (AlertDialog) dialog)) {
+                return visibleDialog;
+            }
             visibleDialog.show();
             return visibleDialog;
         } catch (Exception e) {
