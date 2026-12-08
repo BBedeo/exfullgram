@@ -17333,6 +17333,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private Drawable ephemeralOutlineDrawable;
+        private final app.exteraless.appearance.glass.GlassRim sendRim = new app.exteraless.appearance.glass.GlassRim();
 
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
@@ -17345,6 +17346,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             checkBackgroundRect();
             if (isNewDesignSendButton) {
                 canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);
+                if (app.exteraless.appearance.LiquidGlassTuning.isActive()) {
+                    // the same hairline catchlights as the header buttons and the attach circle beside it
+                    sendRim.draw(canvas, backgroundRect, dp(RADIUS), dp(RADIUS), 1f);
+                }
             }
 
             final boolean inactive = isInactive();
