@@ -75,8 +75,9 @@ progress track styling. Previously, the Material 3 preset did not enable M3 chro
    The release body holds the notes in two languages: Russian first, then a line with the hidden
    marker `<!-- exfullgram:en -->`, then English. The GitHub page hides the marker and shows both
    parts. The app (`GitHubUpdater.pickLanguage`) shows the Russian part when its language is
-   Russian and the English part otherwise. A body without the marker, or with an empty English
-   part, is shown whole, so older releases still read the same. Older APKs show both parts.
+   Russian and the English part otherwise. A body without the marker is shown whole, so older
+   releases still read the same; when one part is empty, the other one is shown. Older APKs show
+   both parts.
    Write notes for people, not developers: what changed for them, no code names, paths or dp.
 
    ```text
