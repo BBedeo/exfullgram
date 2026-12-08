@@ -18,6 +18,10 @@ for name in ("updateTypingBubblePadding", "releaseTypingBubbleSpaceForMessage"):
         errors.append(f"ChatActivity: {name} no longer updates the list padding")
     elif "scrollBy(" in method[0]:
         errors.append(f"ChatActivity: {name} must not scroll the list, its padding already moves the messages")
+    elif "chatListView.canScrollVertically(1)" not in method[0]:
+        errors.append(f"ChatActivity: {name} must leave the padding alone while the reader is scrolled up")
+if "updateTypingBubblePadding(true);\n                }\n                scrollUp = dy < 0;" not in chat.replace("\r\n", "\n"):
+    errors.append("ChatActivity: onScrolled no longer gives the bubble its space when the reader is back at the bottom")
 
 if errors:
     print("Typing bubble space check failed:")
