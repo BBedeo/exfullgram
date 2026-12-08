@@ -56,6 +56,11 @@ side = root / "Components/chat/layouts/ChatActivitySideControlsButtonsLayout.jav
 if "totalHeight += Math.max(0f, (height + gap) * visibility - attachDrop);" not in side.read_text(encoding="utf-8"):
     errors.append("ChatActivitySideControlsButtonsLayout: buttons above a dropped attach circle must clear it")
 
+# the send circle wears the same hairline glass rim as the header buttons and the attach circle
+enter = (root / "Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
+if "sendRim.draw(canvas, backgroundRect, dp(RADIUS), dp(RADIUS), 1f);" not in enter:
+    errors.append("ChatActivityEnterView.SendButton: the send circle needs the GlassRim under Liquid Glass")
+
 if errors:
     print("Composer split glass check failed:")
     for error in errors:
