@@ -51,7 +51,7 @@ alerts = need("org/telegram/ui/Components/AlertsCreator.java",
 # the card asks as the dialog does: its title and question above the checks and the buttons
 if ".askDeleteInMenu(selectedMessage, builder.getTitle(), builder.getMessage(), ayuFrameLayout" not in alerts:
     errors.append("AlertsCreator: the menu card must get the dialog's title and question")
-if not 0 <= card.find("panel.addView(titleView,") < card.find("panel.addView(warning(") < card.find("panel.addView(checks,"):
+if not 0 <= card.find("panel.addView(titleView,") < card.find("panel.addView(warningView,") < card.find("panel.addView(checks,"):
     errors.append("MenuDeleteCard: the title and the question must stand above the checks and the buttons")
 if "(int) (getMeasuredWidth() * backScaleX) - getPaddingLeft() - getPaddingRight();" not in popup:
     errors.append("ActionBarPopupWindow.addBottomCard: the card must be as wide as the menu drawn, not a wider page")
@@ -64,6 +64,9 @@ if ask >= 0:
                     "BoostingGiveawayDeleteMsgText"):
         if not 0 <= alerts.rfind(earlier, 0, ask):
             errors.append(f"AlertsCreator: {earlier} must be decided before the menu is asked")
+# someone else's message has a shorter menu: the question drops its second line before falling back to the dialog
+if "question.cut < 0 && question.compact()" not in card or "panel.removeView(warningView)" not in card:
+    errors.append("MenuDeleteCard: a short menu must try the compact question before the dialog")
 
 if errors:
     sys.exit("\n".join(errors))
