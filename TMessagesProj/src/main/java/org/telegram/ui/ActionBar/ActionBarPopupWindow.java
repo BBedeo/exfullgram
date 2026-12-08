@@ -549,14 +549,22 @@ public class ActionBarPopupWindow extends PopupWindow {
                 return -1;
             }
             card.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            final int bottom = shownFromBottom ? getMeasuredHeight() : (int) (getMeasuredHeight() * backScaleY) - subtractBackgroundHeight;
-            final int cut = bottom - shownTop() - card.getMeasuredHeight() - getPaddingTop() - getPaddingBottom();
+            final int cut = bottomCardRoom() - card.getMeasuredHeight();
             if (cut < 0) {
                 return -1;
             }
-            super.addView(card, new FrameLayout.LayoutParams(width, bottom - getPaddingTop() - getPaddingBottom()));
+            super.addView(card, new FrameLayout.LayoutParams(width, cardBottom() - getPaddingTop() - getPaddingBottom()));
             bottomCard = card;
             return cut;
+        }
+
+        /** How tall a bottom card may be in the menu as it is measured now. */
+        public int bottomCardRoom() {
+            return cardBottom() - shownTop() - getPaddingTop() - getPaddingBottom();
+        }
+
+        private int cardBottom() {
+            return shownFromBottom ? getMeasuredHeight() : (int) (getMeasuredHeight() * backScaleY) - subtractBackgroundHeight;
         }
 
         public boolean hasBottomCard() {
