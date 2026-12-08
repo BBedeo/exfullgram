@@ -72,6 +72,20 @@ progress track styling. Previously, the Material 3 preset did not enable M3 chro
    The asset filename mirrors Gradle's output (`ExFullGram-v<version>(<code>).apk`, with no ABI
    tag in the filename, so `pickAsset()` matches any `.apk`). Then `PATCH /releases/<id>` with
    `{"draft":false}` — drafts remain hidden from the in-app updater.
+   The release body holds the notes in two languages: Russian first, then a line with the hidden
+   marker `<!-- exfullgram:en -->`, then English. The GitHub page hides the marker and shows both
+   parts. The app (`GitHubUpdater.pickLanguage`) shows the Russian part when its language is
+   Russian and the English part otherwise. A body without the marker, or with an empty English
+   part, is shown whole, so older releases still read the same. Older APKs show both parts.
+   Write notes for people, not developers: what changed for them, no code names, paths or dp.
+
+   ```text
+   • Свои пресеты оформления — …
+
+   <!-- exfullgram:en -->
+   • Your own appearance presets — …
+   ```
+
 4. Verify: `GET /repos/BBedeo/exfullgram/releases/latest` returns the new tag and `.apk` asset.
    On-device: Settings -> Check for updates (or profile menu item) -> Update sheet -> Update ->
    installer -> app relaunches into the new version (unless blocked by OS background-launch policy).
