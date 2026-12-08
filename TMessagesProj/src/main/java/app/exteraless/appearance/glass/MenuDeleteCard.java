@@ -21,6 +21,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
@@ -46,6 +47,9 @@ public final class MenuDeleteCard {
     private final ActionBarPopupWindow.ActionBarPopupWindowLayout popup;
     private final FrameLayout card;
     private final LinearLayout panel;
+    @Nullable private TextView titleView;
+    @Nullable private TextView warningView;
+    private LinearLayout buttons;
     private final ArrayList<View> around = new ArrayList<>();
     private final boolean dragSelect;
     private int cut;
@@ -66,7 +70,12 @@ public final class MenuDeleteCard {
         final MenuDeleteCard question = new MenuDeleteCard(menu.getContext(), popup, title, warning, checks, action, resourcesProvider,
                 onOutside, onDelete);
         question.cut = popup.addBottomCard(question.card);
+        if (question.cut < 0 && question.compact()) {
+            // a short menu (someone else's message has fewer items): the title alone says what the question asked
+            question.cut = popup.addBottomCard(question.card);
+        }
         if (question.cut < 0) {
+            FileLog.d("MenuDeleteCard: the menu is too short even for the compact question, showing the dialog");
             question.panel.removeAllViews(); // the dialog takes the checks
             return false;
         }
@@ -104,21 +113,21 @@ public final class MenuDeleteCard {
 
         // the dialog's title and question, as the dialog asks them
         if (title != null) {
-            final TextView titleView = warning(context, title, resourcesProvider);
+            titleView = warning(context, title, resourcesProvider);
             titleView.setTypeface(AndroidUtilities.bold());
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             titleView.setPadding(dp(18), dp(14), dp(18), 0);
             panel.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
         if (warning != null) {
-            panel.addView(warning(context, warning, resourcesProvider),
-                    LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            warningView = warning(context, warning, resourcesProvider);
+            panel.addView(warningView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
         if (checks != null && anyShown(checks)) {
             panel.addView(checks, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
-        final LinearLayout buttons = new LinearLayout(context);
+        buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setPadding(dp(12), dp(8), dp(12), dp(12));
         buttons.setClipToPadding(false);
@@ -144,6 +153,18 @@ public final class MenuDeleteCard {
         buttons.addView(cancel, cancelLp);
         buttons.addView(delete, deleteLp);
         panel.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    /** Drops the question under the title and tightens the buttons; false when there is nothing left to drop. */
+    private boolean compact() {
+        if (titleView == null || warningView == null) {
+            return false;
+        }
+        panel.removeView(warningView);
+        warningView = null;
+        titleView.setPadding(dp(18), dp(12), dp(18), dp(6));
+        buttons.setPadding(dp(12), dp(4), dp(12), dp(10));
+        return true;
     }
 
     /** The dialog hides every check for messages already deleted by their author. */
