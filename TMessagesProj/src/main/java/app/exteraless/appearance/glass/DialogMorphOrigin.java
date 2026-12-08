@@ -31,6 +31,11 @@ public final class DialogMorphOrigin {
     private static @Nullable WeakReference<View> downView;
     private static float downX, downY;
     private static final int[] loc = new int[2];
+    // the two last tapped views, newest first: a question card grows out of the one still on screen
+    @SuppressWarnings("unchecked")
+    private static final WeakReference<View>[] upViews = new WeakReference[2];
+    private static final long[] upAt = new long[2];
+    private static final android.graphics.Rect visible = new android.graphics.Rect();
 
     private DialogMorphOrigin() {
     }
@@ -55,6 +60,14 @@ public final class DialogMorphOrigin {
             downView = null;
             if (activity == null || !LiquidGlassTuning.isActive()) {
                 return;
+            }
+            if (view != null && view.isAttachedToWindow() && view.getHeight() > 0 && view.getHeight() <= dp(MAX_VIEW_DP)) {
+                if (upViews[0] == null || upViews[0].get() != view) {
+                    upViews[1] = upViews[0];
+                    upAt[1] = upAt[0];
+                    upViews[0] = new WeakReference<>(view);
+                }
+                upAt[0] = SystemClock.uptimeMillis();
             }
             if (view != null && view.isAttachedToWindow() && view.getWidth() > 0 && view.getHeight() > 0
                     && view.getWidth() <= dp(MAX_VIEW_DP) && view.getHeight() <= dp(MAX_VIEW_DP)) {
@@ -89,6 +102,22 @@ public final class DialogMorphOrigin {
             }
         }
         return v.isEnabled() && (v.isClickable() || v.isLongClickable()) ? v : null;
+    }
+
+    /**
+     * The newest recently tapped view still on screen: a menu item's tap lands in the menu's own window, so after a
+     * menu closes this is the button that opened it. Null when none is fresh enough.
+     */
+    public static @Nullable View recentButton(long maxAgeMs, View root) {
+        final long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < upViews.length; i++) {
+            final View v = upViews[i] != null ? upViews[i].get() : null;
+            if (v != null && now - upAt[i] <= maxAgeMs && v.getRootView() == root && v.isAttachedToWindow() && v.isShown() && v.getWidth() > 0
+                    && v.getAlpha() > 0.5f && v.getGlobalVisibleRect(visible)) {
+                return v;
+            }
+        }
+        return null;
     }
 
     /** A view that draws its own sub-buttons names the exact one for the tap in progress. */
