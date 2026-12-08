@@ -53,6 +53,7 @@ public final class MenuDeleteCard {
     private final ArrayList<View> around = new ArrayList<>();
     private final boolean dragSelect;
     private int cut;
+    @Nullable private View spacer;
     private boolean moving;
     private boolean answered;
 
@@ -75,7 +76,10 @@ public final class MenuDeleteCard {
             question.cut = popup.addBottomCard(question.card);
         }
         if (question.cut < 0) {
-            FileLog.d("MenuDeleteCard: the menu is too short even for the compact question, showing the dialog");
+            question.cut = question.growFor();
+        }
+        if (question.cut < 0) {
+            FileLog.d("MenuDeleteCard: the menu is too short for the question and has no room to grow, showing the dialog");
             question.panel.removeAllViews(); // the dialog takes the checks
             return false;
         }
@@ -229,6 +233,38 @@ public final class MenuDeleteCard {
         return view;
     }
 
+    /**
+     * A menu with two items is shorter than even the compact question: it grows down by the difference, when the screen
+     * has room below it, and the card covers the new space. The window wraps its content and follows on the next frame.
+     */
+    private int growFor() {
+        final int need = card.getMeasuredHeight() - popup.bottomCardRoom();
+        if (card.getMeasuredHeight() <= 0 || need <= 0) {
+            return -1;
+        }
+        final int[] at = new int[2];
+        popup.getLocationOnScreen(at);
+        if (at[1] + popup.getMeasuredHeight() + need > AndroidUtilities.displaySize.y) {
+            return -1;
+        }
+        spacer = new View(popup.getContext());
+        popup.addView(spacer, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, need));
+        popup.measure(View.MeasureSpec.makeMeasureSpec(popup.getMeasuredWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        final int cut = popup.addBottomCard(card);
+        if (cut < 0) {
+            removeSpacer(); // a scrolling menu does not grow
+        }
+        return cut;
+    }
+
+    private void removeSpacer() {
+        if (spacer != null && spacer.getParent() instanceof ViewGroup) {
+            ((ViewGroup) spacer.getParent()).removeView(spacer);
+        }
+        spacer = null;
+    }
+
     private void move(boolean toQuestion) {
         moving = true;
         final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
@@ -241,6 +277,7 @@ public final class MenuDeleteCard {
                 moving = false;
                 if (!toQuestion) {
                     popup.removeView(card);
+                    removeSpacer(); // «Cancel»: the menu is back to its own height
                     popup.setDragSelectEnabled(dragSelect);
                 }
             }
