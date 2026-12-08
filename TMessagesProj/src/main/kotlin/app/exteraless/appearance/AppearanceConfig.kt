@@ -31,6 +31,10 @@ object AppearanceConfig {
     @JvmStatic
     fun getConfigTypes(): Map<String, Int> = configs.associate { it.key to it.type }
 
+    /** Все настройки экрана: снимок для своих пресетов ([UserAppearancePresets]). */
+    @JvmStatic
+    fun items(): List<ConfigItem> = configs
+
     @Volatile
     private var configLoaded = false
 
