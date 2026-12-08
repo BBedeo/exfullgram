@@ -339,10 +339,17 @@ object AppearancePresets {
             }
         }
 
+        refreshAppearance()
+        return true
+    }
+
+    /** Общий хвост применения пресета, встроенного или своего. */
+    @JvmStatic
+    fun refreshAppearance() {
+        AppearanceConfig.invalidateDividerStyle()
         GlassEngine.getCurrentGlassSettings()
         Theme.applyCommonTheme()
         org.telegram.ui.Components.blur3.GlassOutlineStyle.dispatchChange()
-        return true
     }
 
     private fun matches(spec: PresetSpec): Boolean {

@@ -35,6 +35,15 @@
     <string name="OEAppearancePresetClassic">Классический (По умолчанию)</string>
     <string name="OEAppearancePresetClassicInfo">Стандартное оформление без всеобщего жидкого стекла и упругих жестов</string>
     <string name="OEAppearancePresetApplied">Применён пресет: %1$s</string>
+    <string name="OEAppearanceSaveUserPreset">Сохранить как свой пресет</string>
+    <string name="OEAppearanceImportUserPreset">Импорт пресета из файла</string>
+    <string name="OEAppearanceUserPresetName">Название пресета</string>
+    <string name="OEAppearanceUserPresetDefaultName">Мой пресет %1$d</string>
+    <string name="OEAppearanceUserPresetInfo">Свой пресет · удерживайте, чтобы переименовать, поделиться или удалить</string>
+    <string name="OEAppearanceUserPresetSaved">Пресет сохранён: %1$s</string>
+    <string name="OEAppearanceUserPresetImported">Пресет импортирован: %1$s</string>
+    <string name="OEAppearanceUserPresetInvalid">Этот файл не является пресетом оформления ExFullGram</string>
+    <string name="OEAppearanceUserPresetDeleteConfirm">Удалить пресет «%1$s»?</string>
     <string name="OEProfileEditShort">Изм.</string>
     <string name="OEAppearanceGlassTouchHeader">Glass Touch</string>
     <string name="OEAppearanceGlassTouchPress">Эффект касания</string>

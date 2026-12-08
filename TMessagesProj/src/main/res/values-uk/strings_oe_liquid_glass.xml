@@ -35,6 +35,15 @@
     <string name="OEAppearancePresetClassic">Класичний (За замовчуванням)</string>
     <string name="OEAppearancePresetClassicInfo">Стандартне оформлення без загального рідкого скла та пружних жестів</string>
     <string name="OEAppearancePresetApplied">Застосовано пресет: %1$s</string>
+    <string name="OEAppearanceSaveUserPreset">Зберегти як свій пресет</string>
+    <string name="OEAppearanceImportUserPreset">Імпорт пресета з файлу</string>
+    <string name="OEAppearanceUserPresetName">Назва пресета</string>
+    <string name="OEAppearanceUserPresetDefaultName">Мій пресет %1$d</string>
+    <string name="OEAppearanceUserPresetInfo">Свій пресет · утримуйте, щоб перейменувати, поділитися або видалити</string>
+    <string name="OEAppearanceUserPresetSaved">Пресет збережено: %1$s</string>
+    <string name="OEAppearanceUserPresetImported">Пресет імпортовано: %1$s</string>
+    <string name="OEAppearanceUserPresetInvalid">Цей файл не є пресетом оформлення ExFullGram</string>
+    <string name="OEAppearanceUserPresetDeleteConfirm">Видалити пресет «%1$s»?</string>
     <string name="OEAppearanceGlassTouchHeader">Glass Touch</string>
     <string name="OEAppearanceGlassTouchPress">Ефект дотику</string>
     <string name="OEAppearanceGlassTouchPressSub">Лінза, відблиск і мʼяке стискання натиснутого рядка списку. Лінза зʼявляється з Android 13.</string>
