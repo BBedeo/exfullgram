@@ -3,8 +3,8 @@
 
 A release body holds Russian text, then the hidden marker ``<!-- exfullgram:en -->``, then
 English text (see docs/updates.md). ``GitHubUpdater.pickLanguage`` gives a Russian UI the first
-part and any other UI the English part; a body without the marker, or with an empty English
-part, is shown whole. Both places that show notes (the update sheets and the version history)
+part and any other UI the English part; a body without the marker is shown whole, and when
+one part is empty the other one is shown. Both places that show notes (the update sheets and the version history)
 must go through ``notesOf``: showing ``release.body`` directly prints both languages and the
 markers. The history's "Translate" button must translate from the language actually shown.
 """
@@ -32,9 +32,12 @@ def pick_language(body: str, language: str) -> str:
     if at < 0:
         return body
     english = body[at + len(MARKER):]
-    if language != "ru" and re.sub(r"(?s)<!--.*?(-->|$)", "", english).strip():
-        return english
-    return body[:at]
+    want_english = language != "ru" or not strip(body[:at])
+    return english if want_english and strip(english) else body[:at]
+
+
+def strip(text: str) -> str:
+    return re.sub(r"(?s)<!--.*?(-->|$)", "", text).strip()
 
 
 def main() -> int:
@@ -46,7 +49,7 @@ def main() -> int:
         errors.append("GitHubUpdater.notesOf must use visibleBody (language part, no markers)")
     if "pickLanguage(release.body, uiLanguage())" not in updater:
         errors.append("GitHubUpdater.visibleBody must pick the part for the UI language")
-    if '"ru".equals(language)' not in updater:
+    if "boolean wantEnglish = !\"ru\".equals(language) || stripMarkers(body.substring(0, at)).isEmpty();" not in updater:
         errors.append("GitHubUpdater: a Russian UI must read the Russian part")
     if re.search(r"format\(release\.body\)", read(UPDATER_SHEET)):
         errors.append("UpdaterSheet shows release.body raw; use GitHubUpdater.notesOf(release)")
@@ -65,6 +68,7 @@ def main() -> int:
         (both, "de", "\nEnglish"),
         ("Только русский", "en", "Только русский"),
         ("Русский\n" + MARKER + "\n<!-- exfullgram:backup -->\n", "en", "Русский\n"),
+        (MARKER + "\nEnglish", "ru", "\nEnglish"),
     ]
     for body, language, expected in cases:
         got = pick_language(body, language)

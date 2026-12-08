@@ -276,8 +276,8 @@ public final class GitHubUpdater {
 
     /**
      * Release text holds Russian first, then optionally {@link #EN_MARKER} and English. A Russian UI
-     * reads the first part, any other language the English part; without the marker (old releases)
-     * or with an empty English part everyone gets the whole text, as before.
+     * reads the first part, any other language the English part. Without the marker (old releases)
+     * everyone gets the whole text; when one part is empty, the other one is shown.
      */
     static String pickLanguage(String body, String language) {
         if (body == null) {
@@ -293,11 +293,12 @@ public final class GitHubUpdater {
 
     private static String englishPart(String body, String language) {
         int at = body.indexOf(EN_MARKER);
-        if (at < 0 || "ru".equals(language)) {
+        if (at < 0) {
             return null;
         }
         String english = body.substring(at + EN_MARKER.length());
-        return stripMarkers(english).isEmpty() ? null : english;
+        boolean wantEnglish = !"ru".equals(language) || stripMarkers(body.substring(0, at)).isEmpty();
+        return !wantEnglish || stripMarkers(english).isEmpty() ? null : english;
     }
 
     private static String uiLanguage() {
