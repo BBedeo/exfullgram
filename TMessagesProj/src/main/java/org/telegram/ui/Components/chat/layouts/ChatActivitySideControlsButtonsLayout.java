@@ -196,14 +196,16 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
                 holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight - attachDrop);
             } else {
                 holder.button.setTranslationY(0f);
-                if (attachDrop > 0f) {
-                    continue; // it sits down by the send button, the other buttons keep their places above the input bar
-                }
             }
 
             final int height = dp(44);
             final int gap = dp(10 + 10 * counterVisibility);
 
+            if (buttonId == BUTTON_ATTACH && attachDrop > 0f) {
+                // it sits down by the send button; on a short field it still reaches above the bar, so the others stack over it
+                totalHeight += Math.max(0f, (height + gap) * visibility - attachDrop);
+                continue;
+            }
             totalHeight += (height + gap) * visibility;
         }
     }

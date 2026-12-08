@@ -51,6 +51,11 @@ if not island or "topPanelChatActivity" not in island[1] or "setHeaderGlassLens(
 elif "glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider)" not in island[1]:
     errors.append("ChatActivity: with Liquid Glass off the input pill must stay upstream")
 
+# a two-line field drops the attach circle less than its own height: the page-down button must stack above it
+side = root / "Components/chat/layouts/ChatActivitySideControlsButtonsLayout.java"
+if "totalHeight += Math.max(0f, (height + gap) * visibility - attachDrop);" not in side.read_text(encoding="utf-8"):
+    errors.append("ChatActivitySideControlsButtonsLayout: buttons above a dropped attach circle must clear it")
+
 if errors:
     print("Composer split glass check failed:")
     for error in errors:
