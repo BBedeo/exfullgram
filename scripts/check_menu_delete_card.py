@@ -68,6 +68,11 @@ if ask >= 0:
 if "question.cut < 0 && question.compact()" not in card or "panel.removeView(warningView)" not in card:
     errors.append("MenuDeleteCard: a short menu must try the compact question before the dialog")
 
+# a menu with two items is shorter than even the compact question: it grows by the difference instead of the dialog
+for needle in ("question.cut = question.growFor();", "card.getMeasuredHeight() - popup.bottomCardRoom()"):
+    if needle not in card:
+        errors.append(f"MenuDeleteCard: missing {needle!r}")
+
 if errors:
     sys.exit("\n".join(errors))
 print("Menu delete card: OK")
