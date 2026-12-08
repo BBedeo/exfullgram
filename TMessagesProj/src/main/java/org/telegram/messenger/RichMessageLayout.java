@@ -2703,7 +2703,10 @@ public class RichMessageLayout {
                 lastLineRight = (int) Math.ceil(layout.getLineRight(layout.getLineCount() - 1));
             }
 
-            SpoilerEffect.addSpoilers(null, layout, spoilersPool, spoilers);
+            // a rebuilt layout (scroll rebind, new width) keeps a spoiler the user already revealed
+            if (root.messageObject == null || !root.messageObject.isSpoilersRevealed) {
+                SpoilerEffect.addSpoilers(null, layout, spoilersPool, spoilers);
+            }
 
             if (layout.getText() instanceof Spanned) {
                 final Spanned spanned = (Spanned) layout.getText();
