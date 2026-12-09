@@ -61,6 +61,14 @@ enter = (root / "Components/ChatActivityEnterView.java").read_text(encoding="utf
 if "sendRim.draw(canvas, backgroundRect, dp(RADIUS), dp(RADIUS), 1f);" not in enter:
     errors.append("ChatActivityEnterView.SendButton: the send circle needs the GlassRim under Liquid Glass")
 
+# starting or ending an edit fades the composer's buttons under glass motion instead of popping them
+for needle in ("private boolean editButtonsFade() {", "fadeOutEditButton(doneButton, fadeButtons);",
+               "fadeInEditButton(sendButtonContainer, false);", "fadeInEditButton(attachButton, true);"):
+    if needle not in enter:
+        errors.append(f"ChatActivityEnterView: edit buttons must fade, missing {needle}")
+if "LiquidGlassTuning.isActive() && app.exteraless.appearance.LiquidGlassTuning.motionEnabled()" not in enter:
+    errors.append("ChatActivityEnterView: the edit buttons fade only under Liquid Glass motion, upstream stays as is")
+
 if errors:
     print("Composer split glass check failed:")
     for error in errors:

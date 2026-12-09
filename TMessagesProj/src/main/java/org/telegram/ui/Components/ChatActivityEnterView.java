@@ -11460,6 +11460,43 @@ public class ChatActivityEnterView extends FrameLayout implements
         return previewMessage;
     }
 
+    /** Starting or ending an edit swaps the composer's buttons: with glass motion on they fade instead of popping. */
+    private boolean editButtonsFade() {
+        return app.exteraless.appearance.LiquidGlassTuning.isActive() && app.exteraless.appearance.LiquidGlassTuning.motionEnabled()
+            && isAttachedToWindow() && isLaidOut();
+    }
+
+    private static void fadeOutEditButton(View v, boolean fade) {
+        v.animate().cancel();
+        if (!fade || v.getVisibility() != VISIBLE || v.getAlpha() <= 0f) {
+            v.setVisibility(GONE);
+            return;
+        }
+        final float a = v.getAlpha(), sx = v.getScaleX(), sy = v.getScaleY();
+        v.animate().alpha(0f).scaleX(sx * 0.6f).scaleY(sy * 0.6f).setDuration(160).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+            .withEndAction(() -> {
+                v.setVisibility(GONE);
+                v.setAlpha(a);
+                v.setScaleX(sx);
+                v.setScaleY(sy);
+            }).start();
+    }
+
+    /** Plays the way in to the state already set on {@code v}: from nothing to its alpha and scale. */
+    private static void fadeInEditButton(@Nullable View v, boolean scale) {
+        if (v == null || v.getVisibility() != VISIBLE || v.getAlpha() <= 0f) {
+            return;
+        }
+        final float a = v.getAlpha(), sx = v.getScaleX(), sy = v.getScaleY();
+        v.animate().cancel();
+        v.setAlpha(0f);
+        if (scale) {
+            v.setScaleX(sx * 0.6f);
+            v.setScaleY(sy * 0.6f);
+        }
+        v.animate().alpha(a).scaleX(sx).scaleY(sy).setDuration(200).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
+    }
+
     public void setEditingMessageObject(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean caption) {
         if (audioToSend != null || videoToSendMessageObject != null || editingMessageObject == messageObject) {
             return;
@@ -11621,30 +11658,64 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin = 0;
                 recordedAudioPanel.setLayoutParams(layoutParams);
             }
-            getSendButtonInternal().setVisibility(GONE);
-            setSlowModeButtonVisible(false);
-            cancelBotButton.setVisibility(GONE);
-            audioVideoButtonContainer.setVisibility(GONE);
+            final boolean fadeButtons = editButtonsFade() && sendButtonContainer.getVisibility() == VISIBLE;
+            final Runnable hideSendButtons = () -> {
+                getSendButtonInternal().setVisibility(GONE);
+                setSlowModeButtonVisible(false);
+                cancelBotButton.setVisibility(GONE);
+                audioVideoButtonContainer.setVisibility(GONE);
+            };
+            if (fadeButtons) {
+                // the send circle fades out under the done button growing in its place
+                final View container = sendButtonContainer;
+                container.animate().cancel();
+                container.animate().alpha(0f).setDuration(160).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).withEndAction(() -> {
+                    if (editingMessageObject != null) {
+                        hideSendButtons.run();
+                        container.setVisibility(GONE);
+                    }
+                    container.setAlpha(1f);
+                }).start();
+            } else {
+                hideSendButtons.run();
+                sendButtonContainer.setVisibility(GONE);
+            }
             attachLayout.setVisibility(GONE);
             if (attachButton != null) {
-                attachButton.setAlpha(attachButtonAlpha = 0.0f);
-                attachButton.setScaleX(0.5f);
-                attachButton.setScaleY(0.5f);
+                attachButtonAlpha = 0.0f;
+                if (fadeButtons && attachButton.getVisibility() == VISIBLE && attachButton.getAlpha() > 0f) {
+                    attachButton.animate().cancel();
+                    attachButton.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(160).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
+                } else {
+                    attachButton.setAlpha(0.0f);
+                    attachButton.setScaleX(0.5f);
+                    attachButton.setScaleY(0.5f);
+                }
             }
-            sendButtonContainer.setVisibility(GONE);
             if (scheduledButton != null) {
-                scheduledButton.setVisibility(GONE);
+                fadeOutEditButton(scheduledButton, fadeButtons);
             }
         } else {
             if (setTextFieldRunnable != null) {
                 AndroidUtilities.cancelRunOnUIThread(setTextFieldRunnable);
                 setTextFieldRunnable = null;
             }
+            final boolean fadeButtons = editButtonsFade();
             if (doneButton != null) {
-                doneButton.setVisibility(View.GONE);
+                fadeOutEditButton(doneButton, fadeButtons);
             }
             currentLimit = -1;
             delegate.onMessageEditEnd(false);
+            // a fade-out of the edit's start may still run (glass may even have been switched off since): it must not
+            // hide the buttons coming back
+            final boolean startFadeRunning = sendButtonContainer.getAlpha() < 1f && sendButtonContainer.hasTransientState();
+            sendButtonContainer.animate().cancel();
+            if (attachButton != null) {
+                attachButton.animate().cancel();
+            }
+            if (fadeButtons || startFadeRunning) {
+                sendButtonContainer.setAlpha(1f);
+            }
             sendButtonContainer.setVisibility(VISIBLE);
             cancelBotButton.setScaleX(0.1f);
             cancelBotButton.setScaleY(0.1f);
@@ -11708,10 +11779,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             createScheduledButton();
             if (scheduledButton != null && scheduledButton.getTag() != null) {
+                scheduledButton.animate().cancel();
                 scheduledButton.setScaleX(1.0f);
                 scheduledButton.setScaleY(1.0f);
                 scheduledButton.setAlpha(1.0f);
                 scheduledButton.setVisibility(VISIBLE);
+            }
+            if (fadeButtons) {
+                // the buttons the edit hid come back with a fade, not in one frame
+                fadeInEditButton(sendButtonContainer, false); // wide, the circle sits at its right: scaling would move it
+                fadeInEditButton(attachButton, true);
+                fadeInEditButton(scheduledButton, true);
             }
             if (parentFragment != null) {
                 parentFragment.editingMessageObject = null;
