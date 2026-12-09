@@ -316,7 +316,7 @@ public class GlassSandboxActivity extends BaseFragment {
                     applyCustomPreset();
                 });
         smoothnessSlider = addSliderRow(context, controls, getString(R.string.OEGlassSandboxSmoothness),
-                0f, 32f, 0.5f, smoothness, val -> String.format(Locale.US, "%.1f dp", val), val -> {
+                0f, 44f, 0.5f, smoothness, val -> String.format(Locale.US, "%.1f dp", val), val -> {
                     smoothness = val;
                     applyCustomPreset();
                 });
@@ -600,14 +600,15 @@ public class GlassSandboxActivity extends BaseFragment {
     private void toggleClusterEmerge() {
         cancelPending();
         clusterVisible = !clusterVisible;
+        materializeVisible = clusterVisible;
         if (clusterVisible) {
-            headerScene.emerge(searchBtn, menuBtn);
-            headerScene.emerge(downloadBtn, searchBtn);
-            headerScene.emerge(lockBtn, downloadBtn);
+            headerScene.emerge(searchBtn, menuBtn, 0f);
+            headerScene.emerge(downloadBtn, searchBtn, 0.048f);
+            headerScene.emerge(lockBtn, downloadBtn, 0.096f);
         } else {
-            headerScene.absorb(lockBtn, downloadBtn);
-            headerScene.absorb(downloadBtn, searchBtn);
-            headerScene.absorb(searchBtn, menuBtn);
+            headerScene.absorb(lockBtn, downloadBtn, 0f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.045f);
+            headerScene.absorb(searchBtn, menuBtn, 0.090f);
         }
     }
 
@@ -615,9 +616,9 @@ public class GlassSandboxActivity extends BaseFragment {
         cancelPending();
         soloVisible = !soloVisible;
         if (soloVisible) {
-            soloScene.emerge(fabBtn, pulsePill);
+            soloScene.emerge(fabBtn, pulsePill, 0f);
         } else {
-            soloScene.absorb(fabBtn, pulsePill);
+            soloScene.absorb(fabBtn, pulsePill, 0f);
         }
     }
 
@@ -627,15 +628,16 @@ public class GlassSandboxActivity extends BaseFragment {
             setSoloMode(false);
         }
         clusterVisible = !clusterVisible;
+        materializeVisible = clusterVisible;
         final boolean show = clusterVisible;
         if (show) {
-            headerScene.emerge(searchBtn, menuBtn);
-            postDelayed(() -> headerScene.emerge(downloadBtn, searchBtn), 90L);
-            postDelayed(() -> headerScene.emerge(lockBtn, downloadBtn), 180L);
+            headerScene.emerge(searchBtn, menuBtn, 0f);
+            headerScene.emerge(downloadBtn, searchBtn, 0.095f);
+            headerScene.emerge(lockBtn, downloadBtn, 0.190f);
         } else {
-            headerScene.absorb(lockBtn, downloadBtn);
-            postDelayed(() -> headerScene.absorb(downloadBtn, searchBtn), 90L);
-            postDelayed(() -> headerScene.absorb(searchBtn, menuBtn), 180L);
+            headerScene.absorb(lockBtn, downloadBtn, 0f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.090f);
+            headerScene.absorb(searchBtn, menuBtn, 0.180f);
         }
     }
 
@@ -681,10 +683,10 @@ public class GlassSandboxActivity extends BaseFragment {
         updateEngineToggleCell();
         updateBridgeToggleState();
         pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit));
-        headerScene.emerge(searchBtn, menuBtn);
-        headerScene.emerge(downloadBtn, searchBtn);
-        headerScene.emerge(lockBtn, downloadBtn);
-        soloScene.emerge(fabBtn, pulsePill);
+        headerScene.emerge(searchBtn, menuBtn, 0f);
+        headerScene.emerge(downloadBtn, searchBtn, 0f);
+        headerScene.emerge(lockBtn, downloadBtn, 0f);
+        soloScene.emerge(fabBtn, pulsePill, 0f);
         refreshStatusText();
     }
 
