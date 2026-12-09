@@ -85,6 +85,10 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     private boolean sensitiveEnabled;
     private boolean sensitiveCanChange;
 
+    private int debugHeaderRow;
+    private int glassSandboxRow;
+    private int debugDividerRow;
+
     private int backupHeaderRow;
     private int exportEtgRow;
     private int importEtgRow;
@@ -145,6 +149,10 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         enhancedVideoBitrateRow = -1;
         sensitiveContentRow = addRow("sensitiveDisableFiltering", "SensitiveDisableFiltering");
         experimentalDividerRow = addRow();
+
+        debugHeaderRow = addRow("debugHeader");
+        glassSandboxRow = addRow("glassSandbox");
+        debugDividerRow = addRow();
 
         backupHeaderRow = addRow("backupHeader");
         exportEtgRow = addRow("exportEtgSettings");
@@ -227,6 +235,8 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             toggleCheck(view, NaConfig.INSTANCE.getEnhancedVideoBitrate());
         } else if (position == sensitiveContentRow) {
             toggleSensitiveContent(view);
+        } else if (position == glassSandboxRow) {
+            presentFragment(new GlassSandboxActivity());
         } else if (position == exportEtgRow) {
             exportEtgSettings();
         } else if (position == importEtgRow) {
@@ -507,6 +517,8 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         cell.setText(getString(R.string.OEGeneralNagramHeader));
                     } else if (position == experimentalHeaderRow) {
                         cell.setText(getString(R.string.Experimental));
+                    } else if (position == debugHeaderRow) {
+                        cell.setText(getString(R.string.OEGeneralDebugHeader));
                     } else if (position == googleHeaderRow) {
                         cell.setText(getString(R.string.OEGeneralGoogleHeader));
                     }
@@ -553,7 +565,10 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
-                    if (position == ayuMomentsRow) {
+                    if (position == glassSandboxRow) {
+                        cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
+                        cell.setTextAndIcon(getString(R.string.OEGeneralGlassSandbox), R.drawable.msg_photo_settings, false);
+                    } else if (position == ayuMomentsRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.ayu_ghost, false);
                     } else if (position == exportEtgRow) {
@@ -595,17 +610,19 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         @Override
         public int getItemViewType(int position) {
             if (position == nagramHeaderRow || position == googleHeaderRow
-                    || position == experimentalHeaderRow || position == backupHeaderRow) {
+                    || position == experimentalHeaderRow || position == debugHeaderRow
+                    || position == backupHeaderRow) {
                 return TYPE_HEADER;
             } else if (position == nagramDividerRow || position == experimentalDividerRow
-                    || position == etgDividerRow) {
+                    || position == debugDividerRow || position == etgDividerRow) {
                 return TYPE_SHADOW;
             } else if (position == googleDividerRow || position == glyphDividerRow
                     || position == bottomDividerRow) {
                 return TYPE_INFO_PRIVACY;
             } else if (position == exportEtgRow || position == importEtgRow
                     || position == resetSettingsRow || position == deleteAccountRow
-                    || position == glyphRow || position == ayuMomentsRow) {
+                    || position == glyphRow || position == ayuMomentsRow
+                    || position == glassSandboxRow) {
                 return TYPE_TEXT;
             }
             return TYPE_CHECK;

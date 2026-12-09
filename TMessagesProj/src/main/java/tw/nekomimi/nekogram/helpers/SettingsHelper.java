@@ -33,6 +33,7 @@ import app.exteraless.settings.OpenExteraUpdatesActivity;
 import app.exteraless.pillstack.PillStackSettingsActivity;
 import app.exteraless.plugins.ui.PluginsActivity;
 import app.exteraless.settings.AccountSettingsActivity;
+import app.exteraless.settings.GlassSandboxActivity;
 import app.exteraless.settings.OpenExteraAppNavigationActivity;
 import app.exteraless.settings.OpenExteraAppearanceActivity;
 import app.exteraless.settings.OpenExteraAyuMomentsActivity;
@@ -189,7 +190,7 @@ public class SettingsHelper {
 
     private static final Set<String> EXTERALESS_SCREENS = new HashSet<>(Arrays.asList(
             "settings", "general", "appearance", "chats", "plugins", "pillstack", "other",
-            "ayumoments", "navigation", "menus", "media", "hiding"));
+            "ayumoments", "navigation", "menus", "media", "hiding", "glasssandbox"));
 
     public static boolean isDeepLink(String path) {
         if (path == null) {
@@ -310,6 +311,9 @@ public class SettingsHelper {
                     break;
                 case "other":
                     fragment = neko_fragment = new OpenExteraOtherActivity();
+                    break;
+                case "glasssandbox":
+                    fragment = new GlassSandboxActivity();
                     break;
                 case "ayumoments":
                     fragment = neko_fragment = new OpenExteraAyuMomentsActivity();
