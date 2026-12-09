@@ -8866,7 +8866,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void setMenuGlassFrostedProgress(float progress) {
                 // the clear music card needs more frost than menu rows to keep its text readable
-                super.setMenuGlassFrostedProgress(moreOverlayFromMusic ? progress * 3f : progress);
+                super.setMenuGlassFrostedProgress(moreOverlayFromMusic ? progress * (0.84f / org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay.MENU_FROST) : progress);
             }
 
             @Override
