@@ -3668,6 +3668,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                     menuAlphaInt = Math.round(255 * animatorHasMenuItems.getFloatValue() * menuItemFade);
                 }
+            } else {
+                // the menu draws the pill from this rect: it keeps following the buttons (the search one may come or go
+                // as the list scrolls), otherwise it froze and the changes jumped in at once when the menu let go
+                glassMenuLastRect.set(menuLeft, menuTop, menuRight, menuBottom);
             }
         }
 
