@@ -92,10 +92,15 @@ public class LiquidGlassEffect {
     private final float[] mergeRadii = new float[MERGE_MAX * 4];
     private final float[] mergeRoles = new float[MERGE_MAX * 4];
     private final float[] mergeRoleOptics = new float[MERGE_ROLES * 4];
+    private final float[] mergeShapeK = new float[MERGE_MAX];
     {
         Arrays.fill(mergeRoleOptics, 1f);
+        for (int i = 0; i < MERGE_MAX; i++) {
+            mergeRoles[i * 4 + 1] = -1f;
+        }
     }
     private boolean mergeRolesOn;
+    private boolean hasMergeShapeK;
     private float mergeChroma;
 
     /** The most shapes {@link #setMergeShapes} takes, as the merge shader's arrays. */
@@ -148,6 +153,12 @@ public class LiquidGlassEffect {
         Arrays.fill(mergeFill, 0f);
         Arrays.fill(mergeRadii, 0f);
         Arrays.fill(mergeRoles, 0f);
+        if (stride < MERGE_STRIDE_EXT) {
+            hasMergeShapeK = false;
+        }
+        for (int i = 0; i < MERGE_MAX; i++) {
+            mergeRoles[i * 4 + 1] = (hasMergeShapeK && stride >= MERGE_STRIDE_EXT && i < count) ? mergeShapeK[i] : -1f;
+        }
         for (int i = 0; i < count; i++) {
             final int o = i * stride;
             System.arraycopy(shapes, o, mergeRects, i * 4, 4);
@@ -198,12 +209,40 @@ public class LiquidGlassEffect {
         }
     }
 
+    /** Optional per-shape smooth-union radius (px); pass null to use the single global {@code mergeK}. */
+    public void setMergeShapeSmoothness(float[] shapeK, int count) {
+        final boolean on = shapeK != null;
+        final int n = on ? Math.min(count, MERGE_MAX) : 0;
+        boolean changed = hasMergeShapeK != on;
+        for (int i = 0; i < MERGE_MAX; i++) {
+            final float next = (on && i < n) ? Math.max(0f, shapeK[i]) : 0f;
+            if (mergeShapeK[i] != next) {
+                mergeShapeK[i] = next;
+                changed = true;
+            }
+            final float roleY = (on && i < n) ? next : -1f;
+            if (mergeRoles[i * 4 + 1] != roleY) {
+                mergeRoles[i * 4 + 1] = roleY;
+                changed = true;
+            }
+        }
+        hasMergeShapeK = on;
+        if (changed) {
+            mergeChanged = true;
+        }
+    }
+
     public void clearMergeShapes() {
-        if (merge || mergeRolesOn || mergeChroma != 0f) {
+        if (merge || mergeRolesOn || hasMergeShapeK || mergeChroma != 0f) {
             merge = false;
             mergeRolesOn = false;
+            hasMergeShapeK = false;
             mergeChroma = 0f;
             Arrays.fill(mergeRoleOptics, 1f);
+            Arrays.fill(mergeShapeK, 0f);
+            for (int i = 0; i < MERGE_MAX; i++) {
+                mergeRoles[i * 4 + 1] = -1f;
+            }
             mergeChanged = true;
         }
     }

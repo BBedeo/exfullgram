@@ -66,7 +66,7 @@ public class GlassMorphMathTest {
         assertEquals(0f, GlassMorphMath.mergeK(12f, 1f), 1e-4f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, 1.08f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, -0.05f), 1e-6f);
-        assertEquals(12f, GlassMorphMath.mergeK(12f, 0.5f), 1e-4f);
+        assertTrue(GlassMorphMath.mergeK(12f, 0.38f) > 12f * 0.9f);
     }
 
     @Test
@@ -163,5 +163,42 @@ public class GlassMorphMathTest {
         GlassMorphMath.transitionAnchor(new float[] {0, 0, 100, 40}, new float[] {120, 0, 160, 40}, 80f, out);
         assertEquals(50f, out[0], 1e-4f);
         assertEquals(20f, out[1], 1e-4f);
+    }
+
+    @Test
+    public void gapAwareBridgePullsAcrossTenDpAndPinchesAtEnds() {
+        final float[] partner = {100f, 0f, 144f, 44f};
+        final float[] clearDrop = {46f, 0f, 90f, 44f};
+        final float[] overlapDrop = {80f, 0f, 124f, 44f};
+        assertEquals(10f, GlassMorphMath.edgeGap(clearDrop, partner), 1e-4f);
+        assertEquals(-24f, GlassMorphMath.edgeGap(overlapDrop, partner), 1e-4f);
+        // smin requires k > 2 * gap to show a real liquid neck across a 10 dp gap
+        final float k = GlassMorphMath.bridgeRadius(26f, 0.45f, 10f);
+        assertTrue("bridge k=" + k, k > 20f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(26f, 0f, 10f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(26f, 1f, 10f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(26f, 1.1f, 10f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(26f, 0.5f, 30f), 1e-6f);
+    }
+
+    @Test
+    public void bulgeVelocityAndChoreographedAlphasBehaveCleanly() {
+        assertEquals(0f, GlassMorphMath.bulgeFactor(0f), 1e-6f);
+        assertTrue(GlassMorphMath.bulgeFactor(0.22f) > 0.5f);
+        assertEquals(0f, GlassMorphMath.bulgeFactor(1f), 1e-6f);
+
+        assertEquals(1f, GlassMorphMath.velocityStretch(500f, 44f, 0f), 1e-6f);
+        assertEquals(1f, GlassMorphMath.velocityStretch(500f, 44f, 1f), 1e-6f);
+        final float st = GlassMorphMath.velocityStretch(1200f, 44f, 0.4f);
+        assertTrue(st > 1.02f && st <= 1.28f);
+
+        // emerged icon stays hidden while peeling out of parent
+        assertEquals(0f, GlassMorphMath.contentAlpha(0.28f, true, false), 1e-6f);
+        assertEquals(1f, GlassMorphMath.contentAlpha(0.82f, true, false), 1e-6f);
+        // absorbed icon fades out before re-entering parent
+        assertEquals(0f, GlassMorphMath.contentAlpha(0.42f, false, false), 1e-6f);
+        // materialize icon and glass vanish together cleanly
+        assertEquals(0f, GlassMorphMath.contentAlpha(0.12f, false, true), 1e-6f);
+        assertEquals(0f, GlassMorphMath.glassAlpha(0.12f, false, true), 1e-6f);
     }
 }

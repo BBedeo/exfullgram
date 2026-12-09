@@ -78,17 +78,32 @@ float cornerRadius(float2 f, float4 s, float4 rr, float r) {
   return q.y > 0.0 ? side.y : side.x;
 }
 
-// rs widens the radii, for the direction only, as the engine's turn does
+// rs widens the radii, for the direction only, as the engine's turn does.
+// shapeRole[i].y < -0.5 uses global mergeK (legacy composer path); >= -0.5 enables per-shape k so idle shapes stay crisp.
 float sdUnion(float2 f, float rs) {
-  float d = 100000.0;
+  float dIdle = 100000.0;
+  float dActive = 100000.0;
+  float dActiveK = 0.0;
+  bool hasActive = false;
   for (int i = 0; i < 6; i++) {
     if (isShape(shapes[i], i)) {
       float4 s = shapes[i];
       float2 h = (s.zw - s.xy) * 0.5;
-      d = smin(d, sdRoundBox(f, s, min(cornerRadius(f, s, shapeRadii[i], shapeExtra[i].x) * rs, min(h.x, h.y))), mergeK);
+      float di = sdRoundBox(f, s, min(cornerRadius(f, s, shapeRadii[i], shapeExtra[i].x) * rs, min(h.x, h.y)));
+      float ki = shapeRole[i].y < -0.5 ? mergeK : max(shapeRole[i].y, 0.0);
+      if (ki <= 0.001) {
+        dIdle = min(dIdle, di);
+      } else if (!hasActive) {
+        dActive = di;
+        dActiveK = ki;
+        hasActive = true;
+      } else {
+        dActive = smin(dActive, di, min(dActiveK, ki));
+        dActiveK = max(dActiveK, ki);
+      }
     }
   }
-  return d;
+  return min(dIdle, dActive);
 }
 
 // the half of the smaller side of the shape nearest to f: the lens' band and lip scale with it
@@ -207,7 +222,8 @@ half4 main(in float2 fragCoord) {
   // the rim glints stretch with the softness setting, the bevel and refraction stay
   float softK = glass_soft > 0.0 ? glass_soft : 1.0;
   float gDp = dDp / softK;
-  float band = max(thickness * role.x * (1.0 + 0.15 * lift), 0.001);
+  float localThickness = min(thickness, 0.90 * minHalf);
+  float band = max(localThickness * role.x * (1.0 + 0.15 * lift), 0.001);
   float insetPx = shape.y > 0.5
       ? min(1.2 * dpUnit, band * 0.25)
       : min(2.0 * dpUnit, band * 0.35);

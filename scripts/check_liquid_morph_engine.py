@@ -37,6 +37,7 @@ def main() -> int:
         "float2 foldUv(",
         "clamp(floor(shapeRole[i].x + 0.5), 0.0, 3.0)",
         "tintSrc.a > half(1.0)",
+        "float localThickness = min(thickness, 0.90 * minHalf);",
     ):
         need(shader, token, f"merge shader missing {token}")
 
@@ -45,6 +46,7 @@ def main() -> int:
         "MERGE_STRIDE_EXT = 16",
         "MERGE_ROLES = 4",
         "public void setMergeOptics(",
+        "public void setMergeShapeSmoothness(",
         'setFloatUniform("shapeRadii"',
         'setFloatUniform("shapeRole"',
         'setFloatUniform("roleOptics"',
@@ -59,13 +61,15 @@ def main() -> int:
     for token in (
         "setMergeShapes(float[] shapes, int count, float mergeK, int fillColor, int stride)",
         "public BlurredBackgroundDrawable setMergeOptics(",
+        "public BlurredBackgroundDrawable setMergeShapeSmoothness(",
         "hasMergeRoleOptics",
         "hasMergeRoleOptics = false;",
     ):
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
     math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
-    need(math, "clamp01(p)", "GlassMorphMath.mergeK must clamp progress p")
+    for token in ("clamp01(p)", "bridgeRadius(", "velocityStretch(", "contentAlpha(", "glassAlpha("):
+        need(math, token, f"GlassMorphMath missing {token}")
 
     preset = read(MAIN / "java/app/exteraless/appearance/morph/LiquidGlassPreset.java")
     for token in ("IOS_EXACT", "LIQUID_SOAP", "SOFT", "TIGHT"):
@@ -79,6 +83,8 @@ def main() -> int:
         "public void setLegacy(",
         "public void setBridgeAllowed(",
         "public void setTimeScale(",
+        "setHeaderGlassLens(true)",
+        "setMergeShapeSmoothness(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
 
