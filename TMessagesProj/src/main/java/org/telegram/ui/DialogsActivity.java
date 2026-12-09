@@ -332,6 +332,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private static final int ANIMATOR_ID_FORWARD_BUTTON_VISIBLE = 7;
     private static final int ANIMATOR_ID_FILTER_TABS_VISIBLE = 8;
     private static final int ANIMATOR_ID_SEARCH_FILTER_TABS_VISIBLE = 9;
+    private static final int ANIMATOR_ID_DOWNLOADS_ITEM_VISIBLE = 10;
+    private static final int ANIMATOR_ID_PASSCODE_ITEM_VISIBLE = 11;
 
     private final BoolAnimator animatorSearchVisible = new BoolAnimator(ANIMATOR_ID_SEARCH_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
@@ -342,6 +344,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final BoolAnimator animatorShadowVisible = new BoolAnimator(ANIMATOR_ID_SHADOW_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
     private final BoolAnimator animatorSearchButtonVisible = new BoolAnimator(ANIMATOR_ID_SEARCH_BUTTON_VISIBLE,
+            this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
+    // the downloads and lock buttons come and go with a fade, as the search one does, not in one frame
+    private final BoolAnimator animatorDownloadsItemVisible = new BoolAnimator(ANIMATOR_ID_DOWNLOADS_ITEM_VISIBLE,
+            this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
+    private final BoolAnimator animatorPasscodeItemVisible = new BoolAnimator(ANIMATOR_ID_PASSCODE_ITEM_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
     private final BoolAnimator animatorActionModeVisible = new BoolAnimator(ANIMATOR_ID_ACTION_MODE_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
@@ -14803,6 +14810,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         } else if (id == ANIMATOR_ID_SEARCH_BUTTON_VISIBLE) {
             checkUi_itemSearchVisibility();
+        } else if (id == ANIMATOR_ID_DOWNLOADS_ITEM_VISIBLE) {
+            checkUi_itemDownloadsVisibility();
+        } else if (id == ANIMATOR_ID_PASSCODE_ITEM_VISIBLE) {
+            checkUi_itemPasscodeVisibility();
         } else if (id == ANIMATOR_ID_ACTION_MODE_VISIBLE) {
             checkUi_menuItems();
             checkUi_searchFieldVisibility();
@@ -15121,25 +15132,27 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         // Со своей шторкой пункты уезжают в неё, «⋮» не нужен.
         final float factor4 = AppearanceConfig.navigationDrawer() ? 0f : 1f;
         final float factor = factor1 * factor2 * factor3 * factor4;
-        FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
+        setHeaderItemVisibility(optionsItem, factor);
     }
 
     private void checkUi_itemPasscodeVisibility() {
-        final float factor0 = SharedConfig.passcodeHash.isEmpty() ? 0 : 1;
+        animatorPasscodeItemVisible.setValue(!SharedConfig.passcodeHash.isEmpty(), fragmentView != null && !isPaused);
+        final float factor0 = animatorPasscodeItemVisible.getFloatValue();
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
-        FragmentFloatingButton.setAnimatedVisibility(passcodeItem, factor);
+        setHeaderItemVisibility(passcodeItem, factor);
     }
 
     private void checkUi_itemDownloadsVisibility() {
-        final float factor0 = downloadsItemVisible ? 1 : 0;
+        animatorDownloadsItemVisible.setValue(downloadsItemVisible, fragmentView != null && !isPaused);
+        final float factor0 = animatorDownloadsItemVisible.getFloatValue();
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
-        FragmentFloatingButton.setAnimatedVisibility(downloadsItem, factor);
+        setHeaderItemVisibility(downloadsItem, factor);
     }
 
     private void checkUi_itemSpeedVisibility() {
@@ -15148,7 +15161,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor4 = animatorSpeedButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3 * factor4;
-        FragmentFloatingButton.setAnimatedVisibility(speedItem, factor);
+        setHeaderItemVisibility(speedItem, factor);
     }
 
     private void checkUi_itemSearchVisibility() {
@@ -15157,9 +15170,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
-        FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
+        setHeaderItemVisibility(searchItem, factor);
         if (dialogStoriesCell != null) {
             dialogStoriesCell.invalidate();
+        }
+    }
+
+    /** A header button fading in place: the glass pill around the buttons narrows and widens along with it, not after it. */
+    private void setHeaderItemVisibility(@Nullable ActionBarMenuItem item, float factor) {
+        FragmentFloatingButton.setAnimatedVisibility(item, factor);
+        if (item != null && actionBar != null) {
+            item.pillWidthFollowsAlpha = true;
+            actionBar.checkMenuItemsWidth();
         }
     }
 

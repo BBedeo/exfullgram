@@ -821,17 +821,25 @@ public class ActionBarMenu extends LinearLayout {
         float mLeft = Float.POSITIVE_INFINITY;
         float mRight = Float.NEGATIVE_INFINITY;
         boolean found = false;
-
+        View leftmost = null;
 
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View view = getChildAt(a);
             if (view instanceof ActionBarMenuItem && view.getVisibility() == View.VISIBLE) {
                 final float left = view.getX();
                 final float right = left + view.getWidth();
+                if (left < mLeft) {
+                    leftmost = view;
+                }
                 mLeft = Math.min(mLeft, left);
                 mRight = Math.max(mRight, right);
                 found = true;
             }
+        }
+        // the outer item fading at the pill's free edge gives its room back as it fades, so the pill shrinks with it
+        // instead of after it; an item between others keeps its slot until it is gone, or the pill would cut a neighbour
+        if (leftmost != null && ((ActionBarMenuItem) leftmost).pillWidthFollowsAlpha) {
+            mLeft = Math.min(mRight, mLeft + leftmost.getWidth() * (1f - leftmost.getAlpha()));
         }
 
         return found ? (int)(mRight - mLeft) : 0;
