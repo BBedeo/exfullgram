@@ -93,14 +93,20 @@ public class LiquidGlassEffect {
     private final float[] mergeRoles = new float[MERGE_MAX * 4];
     private final float[] mergeRoleOptics = new float[MERGE_ROLES * 4];
     private final float[] mergeShapeK = new float[MERGE_MAX];
+    private final float[] mergeShapeScale = new float[MERGE_MAX];
+    private final float[] mergeShapeBevel = new float[MERGE_MAX];
     {
         Arrays.fill(mergeRoleOptics, 1f);
+        Arrays.fill(mergeShapeScale, 1f);
         for (int i = 0; i < MERGE_MAX; i++) {
             mergeRoles[i * 4 + 1] = -1f;
+            mergeRoles[i * 4 + 2] = 1f;
+            mergeRoles[i * 4 + 3] = 0f;
         }
     }
     private boolean mergeRolesOn;
     private boolean hasMergeShapeK;
+    private boolean hasMergeShapeMetrics;
     private float mergeChroma;
 
     /** The most shapes {@link #setMergeShapes} takes, as the merge shader's arrays. */
@@ -155,9 +161,13 @@ public class LiquidGlassEffect {
         Arrays.fill(mergeRoles, 0f);
         if (stride < MERGE_STRIDE_EXT) {
             hasMergeShapeK = false;
+            hasMergeShapeMetrics = false;
         }
         for (int i = 0; i < MERGE_MAX; i++) {
-            mergeRoles[i * 4 + 1] = (hasMergeShapeK && stride >= MERGE_STRIDE_EXT && i < count) ? mergeShapeK[i] : -1f;
+            final boolean ext = stride >= MERGE_STRIDE_EXT && i < count;
+            mergeRoles[i * 4 + 1] = (hasMergeShapeK && ext) ? mergeShapeK[i] : -1f;
+            mergeRoles[i * 4 + 2] = (hasMergeShapeMetrics && ext) ? mergeShapeScale[i] : 1f;
+            mergeRoles[i * 4 + 3] = (hasMergeShapeMetrics && ext) ? mergeShapeBevel[i] : 0f;
         }
         for (int i = 0; i < count; i++) {
             final int o = i * stride;
@@ -232,16 +242,54 @@ public class LiquidGlassEffect {
         }
     }
 
+    /** Optional per-shape scale ratio (0..1) and bevel width (px) pushed via {@code shapeRole.zw}. */
+    public void setMergeShapeMetrics(float[] shapeScale, float[] shapeBevel, int count) {
+        final boolean on = shapeScale != null || shapeBevel != null;
+        final int n = on ? Math.min(count, MERGE_MAX) : 0;
+        boolean changed = hasMergeShapeMetrics != on;
+        for (int i = 0; i < MERGE_MAX; i++) {
+            final float nextScale = (on && shapeScale != null && i < n)
+                    ? Math.max(0f, Math.min(1f, shapeScale[i])) : 1f;
+            final float nextBevel = (on && shapeBevel != null && i < n)
+                    ? Math.max(0f, shapeBevel[i]) : 0f;
+            if (mergeShapeScale[i] != nextScale) {
+                mergeShapeScale[i] = nextScale;
+                changed = true;
+            }
+            if (mergeShapeBevel[i] != nextBevel) {
+                mergeShapeBevel[i] = nextBevel;
+                changed = true;
+            }
+            if (mergeRoles[i * 4 + 2] != nextScale) {
+                mergeRoles[i * 4 + 2] = nextScale;
+                changed = true;
+            }
+            if (mergeRoles[i * 4 + 3] != nextBevel) {
+                mergeRoles[i * 4 + 3] = nextBevel;
+                changed = true;
+            }
+        }
+        hasMergeShapeMetrics = on;
+        if (changed) {
+            mergeChanged = true;
+        }
+    }
+
     public void clearMergeShapes() {
-        if (merge || mergeRolesOn || hasMergeShapeK || mergeChroma != 0f) {
+        if (merge || mergeRolesOn || hasMergeShapeK || hasMergeShapeMetrics || mergeChroma != 0f) {
             merge = false;
             mergeRolesOn = false;
             hasMergeShapeK = false;
+            hasMergeShapeMetrics = false;
             mergeChroma = 0f;
             Arrays.fill(mergeRoleOptics, 1f);
             Arrays.fill(mergeShapeK, 0f);
+            Arrays.fill(mergeShapeScale, 1f);
+            Arrays.fill(mergeShapeBevel, 0f);
             for (int i = 0; i < MERGE_MAX; i++) {
                 mergeRoles[i * 4 + 1] = -1f;
+                mergeRoles[i * 4 + 2] = 1f;
+                mergeRoles[i * 4 + 3] = 0f;
             }
             mergeChanged = true;
         }

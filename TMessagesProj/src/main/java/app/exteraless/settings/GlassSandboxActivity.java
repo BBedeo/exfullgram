@@ -603,12 +603,12 @@ public class GlassSandboxActivity extends BaseFragment {
         materializeVisible = clusterVisible;
         if (clusterVisible) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0.048f);
-            headerScene.emerge(lockBtn, downloadBtn, 0.096f);
+            headerScene.emerge(downloadBtn, searchBtn, 0.065f);
+            headerScene.emerge(lockBtn, downloadBtn, 0.130f);
         } else {
             headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.045f);
-            headerScene.absorb(searchBtn, menuBtn, 0.090f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.060f);
+            headerScene.absorb(searchBtn, menuBtn, 0.120f);
         }
     }
 
@@ -632,22 +632,22 @@ public class GlassSandboxActivity extends BaseFragment {
         final boolean show = clusterVisible;
         if (show) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0.095f);
-            headerScene.emerge(lockBtn, downloadBtn, 0.190f);
+            headerScene.emerge(downloadBtn, searchBtn, 0.110f);
+            headerScene.emerge(lockBtn, downloadBtn, 0.220f);
         } else {
             headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.090f);
-            headerScene.absorb(searchBtn, menuBtn, 0.180f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.100f);
+            headerScene.absorb(searchBtn, menuBtn, 0.200f);
         }
     }
 
     private void toggleMaterialize() {
         cancelPending();
-        materializeVisible = !materializeVisible;
         if (soloMode) {
-            soloVisible = materializeVisible;
-            soloScene.materialize(fabBtn, materializeVisible);
+            soloVisible = !soloVisible;
+            soloScene.materialize(fabBtn, soloVisible);
         } else {
+            materializeVisible = !materializeVisible;
             headerScene.materialize(lockBtn, materializeVisible);
         }
     }
