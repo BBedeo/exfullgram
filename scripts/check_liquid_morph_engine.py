@@ -34,10 +34,13 @@ def main() -> int:
         "uniform float rolesOn;",
         "float cornerRadius(",
         "float4 roleAt(",
+        "float2 outwardSafe(",
+        "float2 foldUvRect(",
         "float2 foldUv(",
         "clamp(floor(shapeRole[i].x + 0.5), 0.0, 3.0)",
         "tintSrc.a > half(1.0)",
         "float localThickness = min(thickness, 0.90 * minHalf);",
+        "smallRefract = smoothstep(",
     ):
         need(shader, token, f"merge shader missing {token}")
 
@@ -47,6 +50,7 @@ def main() -> int:
         "MERGE_ROLES = 4",
         "public void setMergeOptics(",
         "public void setMergeShapeSmoothness(",
+        "public void setMergeShapeMetrics(",
         'setFloatUniform("shapeRadii"',
         'setFloatUniform("shapeRole"',
         'setFloatUniform("roleOptics"',
@@ -62,14 +66,17 @@ def main() -> int:
         "setMergeShapes(float[] shapes, int count, float mergeK, int fillColor, int stride)",
         "public BlurredBackgroundDrawable setMergeOptics(",
         "public BlurredBackgroundDrawable setMergeShapeSmoothness(",
+        "public BlurredBackgroundDrawable setMergeShapeMetrics(",
         "hasMergeRoleOptics",
         "hasMergeRoleOptics = false;",
     ):
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
     math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
-    for token in ("clamp01(p)", "bridgeRadius(", "velocityStretch(", "contentAlpha(", "glassAlpha("):
+    for token in ("clamp01(p)", "bridgeRadius(", "isContainedIn(", "contentAlpha(", "glassAlpha("):
         need(math, token, f"GlassMorphMath missing {token}")
+    if "velocityStretch" in math:
+        errors.append("GlassMorphMath must not retain velocityStretch")
 
     preset = read(MAIN / "java/app/exteraless/appearance/morph/LiquidGlassPreset.java")
     for token in ("IOS_EXACT", "LIQUID_SOAP", "SOFT", "TIGHT"):
@@ -85,8 +92,12 @@ def main() -> int:
         "public void setTimeScale(",
         "setHeaderGlassLens(true)",
         "setMergeShapeSmoothness(",
+        "setMergeShapeMetrics(",
+        "MATERIALIZE_STIFFNESS_SCALE",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
+    if "velocityStretch" in scene:
+        errors.append("GlassMorphScene must not retain velocityStretch")
 
     math_test = read(TEST / "java/app/exteraless/appearance/morph/GlassMorphMathTest.java")
     need(math_test, "mergeRadiusStaysNonNegativeThroughOvershootBothWays", "GlassMorphMathTest missing overshoot guard test")
