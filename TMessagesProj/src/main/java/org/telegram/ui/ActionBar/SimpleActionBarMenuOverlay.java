@@ -49,6 +49,8 @@ import java.util.ArrayList;
  */
 public class SimpleActionBarMenuOverlay extends FrameLayout {
     private static final float MENU_RADIUS = 22;
+    /** The share of heavy frost in an open menu's glass: little, so the screen stays visible through it. */
+    public static final float MENU_FROST = 0.1f;
 
     private float glassColorsFactor = 1f;
     private PopupSwipeBackLayout swipeBackListening;
@@ -650,7 +652,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // from the color of the button's glass (a tinted header) to the menu's
             glassColorsFactor = startFromPill || ownStart ? Utilities.clamp01(m) : 1f;
             // keep mostly crisp optical refraction (like the bottom pill) with only gentle frost for text contrast
-            bar.setMenuGlassFrostedProgress(glassColorsFactor * 0.28f);
+            bar.setMenuGlassFrostedProgress(glassColorsFactor * MENU_FROST);
             glass.updateColors();
             // the stroke's width goes over too: the buttons' glass may have thinner or thicker lines than the menu's
             glass.setStrokeWidth(
