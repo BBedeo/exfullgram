@@ -402,8 +402,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private boolean merging;
     private float[] mergeShapes = new float[0];
-    private int mergeCount, mergeFillColor;
+    private int mergeCount, mergeFillColor, mergeStride = LiquidGlassEffect.MERGE_STRIDE;
     private float mergeK, mergeMinSide;
+    private final float[] mergeRoleOptics = new float[LiquidGlassEffect.MERGE_ROLES * 4];
+    private boolean hasMergeRoleOptics;
+    private float mergeChroma;
+    private final float[] mergeCorners = new float[8];
     private final Path mergePath = new Path();
     private final RectF mergeRect = new RectF();
 
@@ -413,12 +417,24 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
      * outline, the rim and the colour, no outline clips it.
      */
     public BlurredBackgroundDrawable setMergeShapes(float[] shapes, int count, float mergeK, int fillColor) {
-        final int stride = LiquidGlassEffect.MERGE_STRIDE;
+        return setMergeShapes(shapes, count, mergeK, fillColor, LiquidGlassEffect.MERGE_STRIDE);
+    }
+
+    /**
+     * {@link #setMergeShapes(float[], int, float, int)} with {@code stride} floats per shape:
+     * {@link LiquidGlassEffect#MERGE_STRIDE} or {@link LiquidGlassEffect#MERGE_STRIDE_EXT} (corner radii and roles).
+     */
+    public BlurredBackgroundDrawable setMergeShapes(float[] shapes, int count, float mergeK, int fillColor, int stride) {
         count = Math.min(count, LiquidGlassEffect.MERGE_MAX);
-        if (mergeShapes.length < count * stride) {
+        if (mergeShapes.length < LiquidGlassEffect.MERGE_MAX * stride) {
             mergeShapes = new float[LiquidGlassEffect.MERGE_MAX * stride];
         }
         System.arraycopy(shapes, 0, mergeShapes, 0, count * stride);
+        mergeStride = stride;
+        if (stride < LiquidGlassEffect.MERGE_STRIDE_EXT) {
+            hasMergeRoleOptics = false;
+            mergeChroma = 0f;
+        }
         mergeCount = count;
         this.mergeK = mergeK;
         mergeFillColor = fillColor;
@@ -438,7 +454,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             bottom = Math.max(bottom, shapes[o + 3]);
             minSide = Math.min(minSide, Math.min(shapes[o + 2] - shapes[o], shapes[o + 3] - shapes[o + 1]));
             mergeRect.set(shapes[o], shapes[o + 1], shapes[o + 2], shapes[o + 3]);
-            mergePath.addRoundRect(mergeRect, shapes[o + 4], shapes[o + 4], Path.Direction.CW);
+            if (stride >= LiquidGlassEffect.MERGE_STRIDE_EXT && shapes[o + 11] + shapes[o + 12] + shapes[o + 13] + shapes[o + 14] > 0) {
+                for (int c = 0; c < 4; c++) {
+                    mergeCorners[c * 2] = mergeCorners[c * 2 + 1] = shapes[o + 11 + c];
+                }
+                mergePath.addRoundRect(mergeRect, mergeCorners, Path.Direction.CW);
+            } else {
+                mergePath.addRoundRect(mergeRect, shapes[o + 4], shapes[o + 4], Path.Direction.CW);
+            }
         }
         if (left > right) {
             left = right = top = bottom = 0;
@@ -457,14 +480,42 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return this;
     }
 
+    /** The optics of the roles of the extended shapes, see {@link LiquidGlassEffect#setMergeOptics}; null for as is. */
+    public BlurredBackgroundDrawable setMergeOptics(float[] roleOptics, float chroma) {
+        final boolean on = roleOptics != null;
+        final float clampedChroma = Math.max(0f, chroma);
+        boolean changed = hasMergeRoleOptics != on || mergeChroma != clampedChroma;
+        if (on) {
+            final int n = Math.min(roleOptics.length, mergeRoleOptics.length);
+            for (int i = 0; i < mergeRoleOptics.length; i++) {
+                final float v = i < n ? Math.max(0f, roleOptics[i]) : 1f;
+                if (mergeRoleOptics[i] != v) {
+                    mergeRoleOptics[i] = v;
+                    changed = true;
+                }
+            }
+        }
+        hasMergeRoleOptics = on;
+        mergeChroma = clampedChroma;
+        if (merging && changed) {
+            invalidateDisplayList();
+        }
+        return this;
+    }
+
     public void clearMergeShapes() {
-        if (merging) {
+        final boolean wasMerging = merging;
+        if (wasMerging || hasMergeRoleOptics || mergeChroma != 0f) {
             merging = false;
             mergeCount = 0;
-            if (renderNodeImpl != null) {
+            hasMergeRoleOptics = false;
+            mergeChroma = 0f;
+            if (wasMerging && renderNodeImpl != null) {
                 renderNodeImpl.setClipToOutline(clipToOutline);
             }
-            invalidateDisplayList();
+            if (wasMerging) {
+                invalidateDisplayList();
+            }
         }
     }
 
@@ -1594,8 +1645,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 }
                 if (merging) {
                     // the shapes into the node's pixels: it starts at the padded bounds, the engine does not downsample it
-                    final int stride = LiquidGlassEffect.MERGE_STRIDE;
-                    if (nodeShapes.length < mergeCount * stride) {
+                    final int stride = mergeStride;
+                    if (nodeShapes.length < LiquidGlassEffect.MERGE_MAX * stride) {
                         nodeShapes = new float[LiquidGlassEffect.MERGE_MAX * stride];
                     }
                     for (int i = 0; i < mergeCount; i++) {
@@ -1608,7 +1659,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         nodeShapes[o + 6] -= b.left;
                         nodeShapes[o + 7] -= b.top;
                     }
-                    liquidGlassEffect.setMergeShapes(nodeShapes, mergeCount, mergeK, mergeFillColor);
+                    liquidGlassEffect.setMergeShapes(nodeShapes, mergeCount, mergeK, mergeFillColor, stride);
+                    liquidGlassEffect.setMergeOptics(hasMergeRoleOptics ? mergeRoleOptics : null, mergeChroma);
                 } else {
                     liquidGlassEffect.clearMergeShapes();
                 }
