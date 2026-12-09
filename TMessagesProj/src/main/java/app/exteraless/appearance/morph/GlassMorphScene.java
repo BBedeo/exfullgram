@@ -55,10 +55,13 @@ public final class GlassMorphScene {
         boolean placed;
         final float[] s = new float[CHANNELS];
         float targetP = 1f, targetMs = 1f;
-        /** Flows into it: the target is the seed inside it. */
+        float criticalScale = 1f;
+        /** Flows into it: tracks edge gap, anchor bulge, and seed origin. */
         @Nullable Blob partner;
         /** Emerging or absorbing: in the union. */
         boolean transition;
+        /** True while staggered emerge waits for its delay before budding out. */
+        boolean needsSeedSnap;
         /** Materializing: no bounce. */
         boolean critical;
         boolean hideAtRest;
@@ -71,6 +74,7 @@ public final class GlassMorphScene {
         /** Shown before its first layout: emerges from {@link #pendingFrom} once laid out. */
         boolean pending;
         @Nullable View pendingFrom;
+        float pendingDelay;
         // the drop as drawn: left, top, right, bottom, radius
         final float[] rect = new float[5];
     }
@@ -89,9 +93,12 @@ public final class GlassMorphScene {
     private boolean running;
     private long lastFrameNanos;
     private final float[] packed = new float[MAX * STRIDE];
+    private final float[] shapeK = new float[MAX];
+    private final float[] blobPerK = new float[MAX];
+    private final float[] bulgeL = new float[MAX], bulgeT = new float[MAX], bulgeR = new float[MAX], bulgeB = new float[MAX];
     private final float[] optics = new float[16];
     private final float[] a = new float[4], b = new float[4], point = new float[2];
-    private final int padding = AndroidUtilities.dp(7);
+    private final int padding = AndroidUtilities.dp(10);
 
     private final Choreographer.FrameCallback frame = this::onFrame;
 
@@ -165,6 +172,7 @@ public final class GlassMorphScene {
         blob.radius = radius;
         blob.role = role;
         blob.glass = factory.create(host, colors);
+        blob.glass.setHeaderGlassLens(true);
         blob.glass.setPadding(padding);
         blob.s[P] = view.getVisibility() == View.VISIBLE ? 1f : 0f;
         blob.targetP = blob.s[P];
@@ -212,36 +220,41 @@ public final class GlassMorphScene {
 
     /** Shows {@code view} coming out of {@code from}; without a bound {@code from} it materializes. A new call midway turns it round with its speed. */
     public void emerge(@NonNull View view, @Nullable View from) {
+        emerge(view, from, 0f);
+    }
+
+    /** Staggered {@link #emerge(View, View)}: waits {@code delaySec} (scaled by timeScale) before budding out of {@code from}. */
+    public void emerge(@NonNull View view, @Nullable View from, float delaySec) {
         final Blob blob = find(view), source = from != null ? find(from) : null;
         if (blob == null) {
             return;
         }
         view.setVisibility(View.VISIBLE);
-        if (startInstantOrLegacy(blob, true, from)) {
+        if (startInstantOrLegacy(blob, true, from, delaySec)) {
             return;
         }
         if (source == null || source == blob || !place(source)) {
             materialize(view, true);
             return;
         }
-        blob.partner = null;
+        blob.partner = source;
         blob.hideAtRest = false;
         blob.critical = false;
-        blob.delay = 0f;
         blob.transition = true;
         blob.targetP = 1f;
         blob.targetMs = 1f;
         if (blob.s[P] <= 0.001f && Math.abs(blob.s[P + 1]) < 0.01f) {
-            // from hidden: a seed drop inside the neighbour, at its edge facing the button
-            layoutRect(blob, b);
-            final float sw = (b[2] - b[0]) * preset.matchScale, sh = (b[3] - b[1]) * preset.matchScale;
-            drawnRect(source, a);
-            GlassMorphMath.transitionAnchor(a, b, Math.max(sw, sh) / 2f + AndroidUtilities.dp(1), point);
-            setChannel(blob, CX, point[0]);
-            setChannel(blob, CY, point[1]);
-            setChannel(blob, W, sw);
-            setChannel(blob, H, sh);
-            setChannel(blob, MS, 1f);
+            blob.delay = Math.max(0f, delaySec);
+            blob.needsSeedSnap = true;
+            if (blob.delay <= 0f) {
+                snapSeedToPartner(blob);
+            } else {
+                apply(blob);
+            }
+        } else {
+            // interrupted absorb midway: turn around smoothly with existing velocity
+            blob.delay = 0f;
+            blob.needsSeedSnap = false;
         }
         start();
     }
@@ -249,13 +262,36 @@ public final class GlassMorphScene {
     /** Hides {@code view} flowing into {@code into}; GONE only once it rests there. Without a bound {@code into} it dematerializes. */
     public void absorb(@NonNull View view, @Nullable View into) {
         final Blob blob = find(view), target = into != null ? find(into) : null;
+        float delay = 0f;
+        if (blob != null && target != null && target != blob && blob.placed && target.placed
+                && blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f) {
+            drawnRect(blob, a);
+            drawnRect(target, b);
+            final float d = (float) Math.hypot((a[0] + a[2] - b[0] - b[2]) / 2f, (a[1] + a[3] - b[1] - b[3]) / 2f);
+            delay = GlassMorphMath.matchedDelay(d, (float) Math.hypot(host.getWidth(), host.getHeight()));
+        }
+        absorb(view, into, delay);
+    }
+
+    /** Staggered {@link #absorb(View, View)} with an explicit wave delay in seconds (scaled by timeScale). */
+    public void absorb(@NonNull View view, @Nullable View into, float delaySec) {
+        final Blob blob = find(view), target = into != null ? find(into) : null;
         if (blob == null) {
+            return;
+        }
+        if (blob.needsSeedSnap && blob.delay > 0f && blob.s[P] <= 0.001f) {
+            blob.view.setVisibility(View.GONE);
+            settle(blob, 0f);
+            if (blob.placed) {
+                apply(blob);
+            }
+            host.invalidate();
             return;
         }
         if (!blob.hideAtRest && blob.targetP == 0f && blob.s[P] <= 0.001f && view.getVisibility() == View.GONE) {
             return;
         }
-        if (startInstantOrLegacy(blob, false, null)) {
+        if (startInstantOrLegacy(blob, false, null, 0f)) {
             return;
         }
         if (target == null || target == blob || !place(target)) {
@@ -263,24 +299,18 @@ public final class GlassMorphScene {
             return;
         }
         final boolean fromRest = blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f;
+        blob.needsSeedSnap = false;
         blob.partner = target;
         blob.hideAtRest = true;
         blob.critical = false;
         blob.transition = true;
         blob.targetP = 0f;
         blob.targetMs = 1f;
-        if (fromRest) {
-            drawnRect(blob, a);
-            drawnRect(target, b);
-            final float d = (float) Math.hypot((a[0] + a[2] - b[0] - b[2]) / 2f, (a[1] + a[3] - b[1] - b[3]) / 2f);
-            blob.delay = GlassMorphMath.matchedDelay(d, (float) Math.hypot(host.getWidth(), host.getHeight()));
-        } else {
-            blob.delay = 0f;
-        }
+        blob.delay = fromRest ? Math.max(0f, delaySec) : 0f;
         start();
     }
 
-    /** iOS materialize: from blur 10, a little larger and clear, without a bounce; no neighbour needed. */
+    /** iOS materialize: synchronized fade/scale/blur of content and glass without bounce; no neighbour needed. */
     public void materialize(@NonNull View view, boolean show) {
         final Blob blob = find(view);
         if (blob == null) {
@@ -289,14 +319,16 @@ public final class GlassMorphScene {
         if (show) {
             view.setVisibility(View.VISIBLE);
         }
-        if (startInstantOrLegacy(blob, show, null)) {
+        if (startInstantOrLegacy(blob, show, null, 0f)) {
             return;
         }
         final float scale = GlassMorphMath.materializeScale(
                 Math.max(view.getWidth(), view.getHeight()) / AndroidUtilities.density);
+        blob.needsSeedSnap = false;
         blob.partner = null;
         blob.transition = false;
         blob.critical = true;
+        blob.criticalScale = scale;
         blob.delay = 0f;
         blob.hideAtRest = !show;
         blob.targetP = show ? 1f : 0f;
@@ -326,6 +358,10 @@ public final class GlassMorphScene {
         float k = 0f;
         int shapes = 0;
         for (int i = 0; i < count; i++) {
+            blobPerK[i] = 0f;
+            bulgeL[i] = bulgeT[i] = bulgeR[i] = bulgeB[i] = 0f;
+        }
+        for (int i = 0; i < count; i++) {
             final Blob blob = blobs[i];
             if (!place(blob)) {
                 continue;
@@ -333,38 +369,95 @@ public final class GlassMorphScene {
             if (blob.pending) {
                 // laid out now: the show asked for before
                 blob.pending = false;
-                emerge(blob.view, blob.pendingFrom);
+                final View pf = blob.pendingFrom;
+                final float pd = blob.pendingDelay;
                 blob.pendingFrom = null;
+                blob.pendingDelay = 0f;
+                emerge(blob.view, pf, pd);
                 apply(blob);
             }
             if (!running && !blob.transition && blob.legacyTime < 0f && blob.targetP >= 0.999f) {
                 snapRect(blob);
             }
             computeRect(blob);
-            if (blob.transition) {
-                transition = true;
-                k = Math.max(k, GlassMorphMath.mergeK(preset.smoothness * AndroidUtilities.density, blob.s[P]));
+        }
+        final float smoothPx = preset.smoothness * AndroidUtilities.density;
+        for (int i = 0; i < count; i++) {
+            final Blob blob = blobs[i];
+            if (!blob.placed || !blob.transition || isWaitingToEmerge(blob) || (blob.delay > 0f && blob.targetP == 0f)) {
+                continue;
             }
+            transition = true;
+            float bk = GlassMorphMath.mergeK(smoothPx, blob.s[P]);
+            final Blob partner = blob.partner;
+            if (partner != null && partner.placed && !isWaitingToEmerge(partner)) {
+                final float gap = GlassMorphMath.edgeGap(blob.rect, partner.rect);
+                bk = GlassMorphMath.bridgeRadius(smoothPx, blob.s[P], gap);
+                final int pid = indexOf(partner);
+                if (pid >= 0) {
+                    blobPerK[pid] = Math.max(blobPerK[pid], bk);
+                    final float bf = GlassMorphMath.bulgeFactor(blob.s[P])
+                            * Math.min(1f, preset.smoothness / 24f);
+                    if (bf > 0.002f) {
+                        final float pw = Math.max(1f, partner.rect[2] - partner.rect[0]);
+                        final float ph = Math.max(1f, partner.rect[3] - partner.rect[1]);
+                        final float dx = (blob.rect[0] + blob.rect[2] - partner.rect[0] - partner.rect[2]) * 0.5f;
+                        final float dy = (blob.rect[1] + blob.rect[3] - partner.rect[1] - partner.rect[3]) * 0.5f;
+                        final float len = (float) Math.hypot(dx, dy);
+                        if (len > 1f) {
+                            final float base = Math.min(pw, ph) * 0.09f * bf;
+                            final float perp = Math.min(pw, ph) * 0.025f * bf;
+                            final float ux = dx / len, uy = dy / len;
+                            if (ux > 0.15f) bulgeR[pid] = Math.max(bulgeR[pid], base * ux);
+                            if (ux < -0.15f) bulgeL[pid] = Math.max(bulgeL[pid], base * -ux);
+                            if (uy > 0.15f) bulgeB[pid] = Math.max(bulgeB[pid], base * uy);
+                            if (uy < -0.15f) bulgeT[pid] = Math.max(bulgeT[pid], base * -uy);
+                            bulgeT[pid] = Math.max(bulgeT[pid], perp * Math.abs(ux));
+                            bulgeB[pid] = Math.max(bulgeB[pid], perp * Math.abs(ux));
+                            bulgeL[pid] = Math.max(bulgeL[pid], perp * Math.abs(uy));
+                            bulgeR[pid] = Math.max(bulgeR[pid], perp * Math.abs(uy));
+                        }
+                    }
+                }
+            }
+            blobPerK[i] = Math.max(blobPerK[i], bk);
+            k = Math.max(k, bk);
         }
         boolean merge = transition && bridgeAvailable();
         if (merge) {
             for (int i = 0; i < count; i++) {
                 final Blob blob = blobs[i];
-                if (!blob.placed || blob.view.getVisibility() != View.VISIBLE || blob.rect[2] - blob.rect[0] < 0.5f) {
+                if (!blob.placed || blob.critical || isWaitingToEmerge(blob)
+                        || blob.view.getVisibility() != View.VISIBLE || blob.rect[2] - blob.rect[0] < 0.5f) {
                     continue;
                 }
                 final int o = shapes * STRIDE;
                 java.util.Arrays.fill(packed, o, o + STRIDE, 0f);
-                System.arraycopy(blob.rect, 0, packed, o, 5);
+                final float l = blob.rect[0] - bulgeL[i];
+                final float t = blob.rect[1] - bulgeT[i];
+                final float r = blob.rect[2] + bulgeR[i];
+                final float bt = blob.rect[3] + bulgeB[i];
+                final float rad = blob.radius < 0f
+                        ? Math.min(r - l, bt - t) / 2f
+                        : Math.min(blob.rect[4], Math.min(r - l, bt - t) / 2f);
+                packed[o] = l;
+                packed[o + 1] = t;
+                packed[o + 2] = r;
+                packed[o + 3] = bt;
+                packed[o + 4] = rad;
                 packed[o + 15] = blob.role;
+                shapeK[shapes] = blobPerK[i];
                 shapes++;
             }
             if (shapes > 0) {
                 if (mergeGlass == null) {
                     mergeGlass = factory.create(host, colors);
+                    mergeGlass.setHeaderGlassLens(true);
                     mergeGlass.setPadding(padding);
+                    mergeGlass.updateColors();
                 }
                 mergeGlass.setMergeOptics(preset.opticsAsIs() ? null : preset.roleOptics(optics), preset.chroma);
+                mergeGlass.setMergeShapeSmoothness(shapeK, shapes);
                 mergeGlass.setMergeShapes(packed, shapes, k, 0, STRIDE);
                 mergeGlass.draw(canvas);
             } else {
@@ -378,22 +471,24 @@ public final class GlassMorphScene {
             mergeGlass.clearMergeShapes();
         }
         merging = merge;
-        if (merge) {
-            return;
-        }
         for (int i = 0; i < count; i++) {
             final Blob blob = blobs[i];
-            if (!blob.placed || blob.view.getVisibility() != View.VISIBLE || blob.rect[2] - blob.rect[0] < 0.5f) {
+            if (merge && !blob.critical) {
                 continue;
             }
-            final float alpha = GlassMorphMath.clamp01(blob.s[P]);
+            if (!blob.placed || isWaitingToEmerge(blob)
+                    || blob.view.getVisibility() != View.VISIBLE || blob.rect[2] - blob.rect[0] < 0.5f) {
+                continue;
+            }
+            final float alpha = legacy ? GlassMorphMath.clamp01(blob.s[P])
+                    : GlassMorphMath.glassAlpha(blob.s[P], blob.targetP >= 0.5f, blob.critical);
             if (alpha <= 0.004f) {
                 continue;
             }
             final BlurredBackgroundDrawable glass = blob.glass;
             glass.setRadius(blob.rect[4]);
-            glass.setBounds((int) (blob.rect[0] - padding), (int) (blob.rect[1] - padding),
-                    (int) Math.ceil(blob.rect[2] + padding), (int) Math.ceil(blob.rect[3] + padding));
+            glass.setBounds((int) Math.floor(blob.rect[0]) - padding, (int) Math.floor(blob.rect[1]) - padding,
+                    (int) Math.ceil(blob.rect[2]) + padding, (int) Math.ceil(blob.rect[3]) + padding);
             glass.setAlpha((int) (255 * alpha));
             glass.draw(canvas);
         }
@@ -487,7 +582,17 @@ public final class GlassMorphScene {
         }
         if (blob.delay > 0f) {
             blob.delay -= dt;
-            return true;
+            if (blob.delay > 0f) {
+                return true;
+            }
+            dt = -blob.delay;
+            blob.delay = 0f;
+            if (blob.needsSeedSnap) {
+                snapSeedToPartner(blob);
+            }
+            if (dt <= 1e-5f) {
+                return true;
+            }
         }
         // the target: its place, or the seed inside the drop it flows into
         layoutRect(blob, b);
@@ -497,7 +602,7 @@ public final class GlassMorphScene {
             tw *= preset.matchScale;
             th *= preset.matchScale;
             drawnRect(blob.partner, a);
-            GlassMorphMath.transitionAnchor(a, b, Math.max(tw, th) / 2f + AndroidUtilities.dp(1), point);
+            GlassMorphMath.transitionAnchor(a, b, Math.max(tw, th) * 0.35f, point);
             tcx = point[0];
             tcy = point[1];
         }
@@ -509,9 +614,12 @@ public final class GlassMorphScene {
         GlassMorphMath.springStep(s, H, th, k, z, dt);
         GlassMorphMath.springStep(s, P, blob.targetP, k, zp, dt);
         GlassMorphMath.springStep(s, MS, blob.targetMs, k, Math.max(1f, z), dt);
-        final boolean rest = restPx(s, CX, tcx) && restPx(s, CY, tcy) && restPx(s, W, tw) && restPx(s, H, th)
+        final boolean materializeVanished = blob.critical && blob.targetP == 0f
+                && GlassMorphMath.glassAlpha(s[P], false, true) <= 0.004f;
+        final boolean rest = materializeVanished || (restPx(s, CX, tcx) && restPx(s, CY, tcy)
+                && restPx(s, W, tw) && restPx(s, H, th)
                 && GlassMorphMath.atRest(s[P], s[P + 1], blob.targetP)
-                && GlassMorphMath.atRest(s[MS], s[MS + 1], blob.targetMs);
+                && GlassMorphMath.atRest(s[MS], s[MS + 1], blob.targetMs));
         if (rest) {
             setChannel(blob, CX, tcx);
             setChannel(blob, CY, tcy);
@@ -521,6 +629,7 @@ public final class GlassMorphScene {
             setChannel(blob, MS, blob.targetMs);
             blob.transition = false;
             blob.critical = false;
+            blob.needsSeedSnap = false;
             if (blob.hideAtRest && blob.targetP == 0f) {
                 // the one GONE rule: only once the drop rests inside its neighbour or has dematerialized
                 blob.hideAtRest = false;
@@ -533,24 +642,55 @@ public final class GlassMorphScene {
         return true;
     }
 
-    /** The content follows the drop: where it is against its place, its scale, alpha and blur. */
+    /** The content follows the drop: choreographed opacity/blur, uniform scale in liquid drops, synced materialize. */
     private void apply(Blob blob) {
         if (!blob.placed) {
             return;
         }
         final View view = blob.view;
+        if (isWaitingToEmerge(blob)) {
+            view.setAlpha(0f);
+            setBlur(blob, 0f);
+            setEnabled(blob, false);
+            return;
+        }
         computeRect(blob);
         layoutRect(blob, b);
         final float lw = Math.max(1f, b[2] - b[0]), lh = Math.max(1f, b[3] - b[1]);
         final float[] r = blob.rect;
         view.setTranslationX((r[0] + r[2] - b[0] - b[2]) / 2f);
         view.setTranslationY((r[1] + r[3] - b[1] - b[3]) / 2f);
-        view.setScaleX((r[2] - r[0]) / lw);
-        view.setScaleY((r[3] - r[1]) / lh);
-        final float p = GlassMorphMath.clamp01(blob.s[P]);
-        view.setAlpha(p);
-        setBlur(blob, legacy ? 0f : preset.blur * AndroidUtilities.density * (1f - p));
-        setEnabled(blob, p >= ENABLED_FROM);
+        if (blob.legacyTime >= 0f) {
+            final float p = GlassMorphMath.clamp01(blob.s[P]);
+            view.setScaleX((r[2] - r[0]) / lw);
+            view.setScaleY((r[3] - r[1]) / lh);
+            view.setAlpha(p);
+            setBlur(blob, 0f);
+            setEnabled(blob, p >= ENABLED_FROM);
+        } else if (blob.transition) {
+            final float uni = (float) Math.sqrt(Math.max(0f, (r[2] - r[0]) * (r[3] - r[1])) / (lw * lh));
+            view.setScaleX(uni);
+            view.setScaleY(uni);
+            final float iconA = GlassMorphMath.contentAlpha(blob.s[P], blob.targetP >= 0.5f, false);
+            view.setAlpha(iconA);
+            setBlur(blob, preset.blur * 0.7f * AndroidUtilities.density * (1f - iconA));
+            setEnabled(blob, GlassMorphMath.clamp01(blob.s[P]) >= ENABLED_FROM);
+        } else if (blob.critical) {
+            view.setScaleX((r[2] - r[0]) / lw);
+            view.setScaleY((r[3] - r[1]) / lh);
+            final float iconA = GlassMorphMath.contentAlpha(blob.s[P], blob.targetP >= 0.5f, true);
+            view.setAlpha(iconA);
+            final float inv = 1f - iconA;
+            setBlur(blob, preset.blur * 0.45f * AndroidUtilities.density * inv * inv);
+            setEnabled(blob, GlassMorphMath.clamp01(blob.s[P]) >= ENABLED_FROM);
+        } else {
+            view.setScaleX((r[2] - r[0]) / lw);
+            view.setScaleY((r[3] - r[1]) / lh);
+            final float p = GlassMorphMath.clamp01(blob.s[P]);
+            view.setAlpha(p);
+            setBlur(blob, 0f);
+            setEnabled(blob, p >= ENABLED_FROM);
+        }
     }
 
     private void finishAll() {
@@ -582,9 +722,10 @@ public final class GlassMorphScene {
      * Without the motion everything is set at once; a view not laid out yet waits for its layout to be shown; the
      * sandbox's legacy mode tweens in place. True when handled.
      */
-    private boolean startInstantOrLegacy(Blob blob, boolean show, @Nullable View from) {
+    private boolean startInstantOrLegacy(Blob blob, boolean show, @Nullable View from, float delaySec) {
         blob.pending = false;
         blob.pendingFrom = null;
+        blob.pendingDelay = 0f;
         final boolean placed = place(blob);
         if (!LiquidGlassTuning.motionEnabled() || !placed && !show) {
             if (!show) {
@@ -602,14 +743,17 @@ public final class GlassMorphScene {
         if (!placed) {
             blob.pending = true;
             blob.pendingFrom = from;
+            blob.pendingDelay = Math.max(0f, delaySec);
             blob.view.setAlpha(0f);
             host.invalidate();
             return true;
         }
         if (legacy) {
+            blob.needsSeedSnap = false;
             blob.partner = null;
             blob.transition = false;
             blob.hideAtRest = false;
+            blob.delay = 0f;
             blob.targetP = show ? 1f : 0f;
             blob.targetMs = 1f;
             blob.legacyIn = show;
@@ -623,6 +767,8 @@ public final class GlassMorphScene {
     private void settle(Blob blob, float presence) {
         blob.pending = false;
         blob.pendingFrom = null;
+        blob.pendingDelay = 0f;
+        blob.needsSeedSnap = false;
         blob.partner = null;
         blob.transition = false;
         blob.critical = false;
@@ -636,6 +782,40 @@ public final class GlassMorphScene {
         setChannel(blob, MS, 1f);
         blob.s[RISE] = blob.s[RISE + 1] = blob.s[FW + 1] = blob.s[FH + 1] = 0f;
         blob.s[FW] = blob.s[FH] = 1f;
+    }
+
+    private void snapSeedToPartner(Blob blob) {
+        blob.needsSeedSnap = false;
+        if (blob.partner == null || !blob.partner.placed) {
+            snapRect(blob);
+            return;
+        }
+        layoutRect(blob, b);
+        final float sw = (b[2] - b[0]) * preset.matchScale, sh = (b[3] - b[1]) * preset.matchScale;
+        if (blob.partner.view.getVisibility() == View.VISIBLE && !isWaitingToEmerge(blob.partner)) {
+            drawnRect(blob.partner, a);
+        } else {
+            layoutRect(blob.partner, a);
+        }
+        GlassMorphMath.transitionAnchor(a, b, Math.max(sw, sh) * 0.5f, point);
+        setChannel(blob, CX, point[0]);
+        setChannel(blob, CY, point[1]);
+        setChannel(blob, W, sw);
+        setChannel(blob, H, sh);
+        setChannel(blob, MS, 1f);
+    }
+
+    private static boolean isWaitingToEmerge(Blob blob) {
+        return blob.transition && blob.targetP == 1f && (blob.needsSeedSnap || blob.delay > 0f);
+    }
+
+    private int indexOf(Blob blob) {
+        for (int i = 0; i < count; i++) {
+            if (blobs[i] == blob) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Puts the drop on its place once the view is laid out; false until then. */
@@ -664,10 +844,27 @@ public final class GlassMorphScene {
         out[3] = v.getBottom();
     }
 
-    /** The drop as drawn now: its springs, the materialize scale and the pulse. */
+    /** The drop as drawn now: its springs, synchronized materialize scale, velocity stretch, and pulse. */
     private void computeRect(Blob blob) {
         final float[] s = blob.s;
-        float w = Math.max(0f, s[W]) * s[MS], h = Math.max(0f, s[H]) * s[MS];
+        float ms = s[MS];
+        if (blob.critical && blob.legacyTime < 0f) {
+            final float ga = GlassMorphMath.glassAlpha(s[P], blob.targetP >= 0.5f, true);
+            ms = GlassMorphMath.lerp(blob.criticalScale, 1f, ga);
+        }
+        float w = Math.max(0f, s[W]) * ms, h = Math.max(0f, s[H]) * ms;
+        if (blob.transition && !isWaitingToEmerge(blob) && blob.legacyTime < 0f) {
+            final float vx = s[CX + 1], vy = s[CY + 1];
+            final float speed = (float) Math.hypot(vx, vy);
+            if (speed > 1f) {
+                final float stretch = GlassMorphMath.velocityStretch(speed, Math.max(w, h), s[P]);
+                final float v2 = vx * vx + vy * vy;
+                final float cos2 = (vx * vx - vy * vy) / v2;
+                final float sx = (float) Math.pow(stretch, cos2);
+                w *= sx;
+                h /= sx;
+            }
+        }
         if (blob.pulseTime >= 0f) {
             w *= GlassMorphMath.pulseScale(s[RISE], s[FW], GlassMorphMath.pulseM(s[W] / AndroidUtilities.density));
             h *= GlassMorphMath.pulseScale(s[RISE], s[FH], GlassMorphMath.pulseM(s[H] / AndroidUtilities.density));

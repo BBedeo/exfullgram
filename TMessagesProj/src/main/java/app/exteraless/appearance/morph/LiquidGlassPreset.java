@@ -36,21 +36,21 @@ public final class LiquidGlassPreset {
         this.blur = blur;
     }
 
-    /** iOS 27: spring 0.416 s with bounce 0.25, platter smoothness 12, matched scale 0.2, blur 10; the glass as is. */
+    /** Tuned viscous bridge & iOS-matched spring: holds a clear neck across 10 dp gaps at 1.00x; optics as is. */
     public static final LiquidGlassPreset IOS_EXACT = new LiquidGlassPreset("iOS Exact",
-            GlassMorphMath.stiffness(0.416f), GlassMorphMath.dampingRatio(0.25f), 12f, 0.2f,
+            GlassMorphMath.stiffness(0.46f), GlassMorphMath.dampingRatio(0.24f), 26f, 0.34f,
             1f, 1f, 1f, 1f, 0f, 10f);
-    /** Wobblier and stickier: the bridge holds longer. */
+    /** Wobblier and stickier: thicker liquid neck holds longer. */
     public static final LiquidGlassPreset LIQUID_SOAP = new LiquidGlassPreset("Liquid Soap",
-            GlassMorphMath.stiffness(0.5f), GlassMorphMath.dampingRatio(0.4f), 18f, 0.2f,
+            GlassMorphMath.stiffness(0.56f), GlassMorphMath.dampingRatio(0.36f), 34f, 0.36f,
             1f, 1f, 1f, 1f, 0f, 10f);
-    /** Slower, without a bounce. */
+    /** Slower, gentler neck with minimal overshoot. */
     public static final LiquidGlassPreset SOFT = new LiquidGlassPreset("Soft",
-            GlassMorphMath.stiffness(0.55f), GlassMorphMath.dampingRatio(0.1f), 14f, 0.3f,
+            GlassMorphMath.stiffness(0.55f), GlassMorphMath.dampingRatio(0.10f), 24f, 0.38f,
             1f, 1f, 1f, 1f, 0f, 8f);
-    /** Quick and short: a small bridge. */
+    /** Quick and short: compact viscous bridge. */
     public static final LiquidGlassPreset TIGHT = new LiquidGlassPreset("Tight",
-            GlassMorphMath.stiffness(0.33f), GlassMorphMath.dampingRatio(0.18f), 8f, 0.2f,
+            GlassMorphMath.stiffness(0.36f), GlassMorphMath.dampingRatio(0.18f), 18f, 0.30f,
             1f, 1f, 1f, 1f, 0f, 10f);
 
     public static final LiquidGlassPreset DEFAULT = IOS_EXACT;

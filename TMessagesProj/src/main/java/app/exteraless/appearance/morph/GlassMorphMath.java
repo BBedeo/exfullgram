@@ -79,7 +79,72 @@ public final class GlassMorphMath {
      * {@code sin} would turn the radius negative there.
      */
     public static float mergeK(float smoothness, float p) {
-        return smoothness * (float) Math.sin(Math.PI * clamp01(p));
+        final float u = clamp01(p);
+        if (smoothness <= 0f || u <= 0f || u >= 1f) {
+            return 0f;
+        }
+        final float warped = (float) Math.pow(u, 0.72);
+        return smoothness * (float) Math.sin(Math.PI * warped) * smoothstep(1f, 0.78f, u);
+    }
+
+    /** Signed gap (px) between two (left, top, right, bottom) rects; negative when overlapping, 0 when touching. */
+    public static float edgeGap(float[] a, float[] b) {
+        final float dx = Math.max(0f, Math.max(a[0] - b[2], b[0] - a[2]));
+        final float dy = Math.max(0f, Math.max(a[1] - b[3], b[1] - a[3]));
+        if (dx > 0f || dy > 0f) {
+            return (float) Math.hypot(dx, dy);
+        }
+        final float overlapX = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+        final float overlapY = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+        return -Math.min(overlapX, overlapY);
+    }
+
+    /**
+     * Viscous SDF union radius (px) from progress {@code p} and edge gap {@code edgeGapPx}: swells right on peel-off
+     * so a real neck pulls out, bridges the gap cleanly, and pinches to 0 before hand-over.
+     */
+    public static float bridgeRadius(float smoothnessPx, float p, float edgeGapPx) {
+        final float u = clamp01(p);
+        if (smoothnessPx <= 0f || u <= 0f || u >= 1f) {
+            return 0f;
+        }
+        final float rise = smoothstep(0f, 0.22f, u);
+        final float release = smoothstep(0.96f, 0.70f, u);
+        final float tension = 1f + 0.30f * smoothstep(-smoothnessPx * 0.18f, smoothnessPx * 0.26f, edgeGapPx);
+        final float reach = smoothstep(smoothnessPx * 0.90f, smoothnessPx * 0.48f, edgeGapPx);
+        return Math.max(0f, smoothnessPx * rise * release * tension * reach);
+    }
+
+    /** Anchor-wall bulge curve: swells on the partner side right before neck formation and relaxes as it separates. */
+    public static float bulgeFactor(float p) {
+        final float u = clamp01(p);
+        return smoothstep(0.02f, 0.20f, u) * smoothstep(0.68f, 0.26f, u);
+    }
+
+    /** Volume-preserving elongation multiplier along velocity, peaking mid-flight and 1 at rest/ends. */
+    public static float velocityStretch(float speedPxPerSec, float refSizePx, float p) {
+        final float u = clamp01(p);
+        final float env = smoothstep(0.02f, 0.22f, u) * smoothstep(0.96f, 0.62f, u);
+        final float norm = Math.max(0f, speedPxPerSec) / Math.max(refSizePx * 10f, 1f);
+        return 1f + Math.min(0.28f, norm * 0.22f) * env;
+    }
+
+    /** Content icon/label alpha: hidden while inside a partner on emerge, faded out before entering on absorb. */
+    public static float contentAlpha(float p, boolean appearing, boolean materialize) {
+        final float u = clamp01(p);
+        if (materialize) {
+            return appearing ? smoothstep(0.04f, 0.86f, u) : smoothstep(0.14f, 0.96f, u);
+        }
+        return appearing ? smoothstep(0.32f, 0.78f, u) : smoothstep(0.45f, 0.88f, u);
+    }
+
+    /** Synchronized glass backing alpha: strictly locked to {@link #contentAlpha} on materialize (no empty ghost ring). */
+    public static float glassAlpha(float p, boolean appearing, boolean materialize) {
+        final float u = clamp01(p);
+        if (materialize) {
+            return appearing ? smoothstep(0.02f, 0.84f, u) : smoothstep(0.14f, 0.96f, u);
+        }
+        return smoothstep(0f, 0.35f, u);
     }
 
     /** iOS: the scale a drop starts from when it materializes without a neighbour; {@code length} in dp. */
@@ -149,6 +214,14 @@ public final class GlassMorphMath {
 
     public static float lerp(float a, float b, float t) {
         return a + (b - a) * t;
+    }
+
+    public static float smoothstep(float edge0, float edge1, float x) {
+        if (edge0 == edge1) {
+            return x < edge0 ? 0f : 1f;
+        }
+        final float t = clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3f - 2f * t);
     }
 
     public static float clamp01(float v) {
