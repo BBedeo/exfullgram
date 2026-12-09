@@ -22,6 +22,10 @@ need("ActionBar/ActionBar.java", "glassMenuLastRect.set(menuLeft, menuTop, menuR
      "out.set(glassMenuLastRect);")
 if "out.set(glassDrawableMenu.getBounds());" in (JAVA / "ActionBar/ActionBar.java").read_text(encoding="utf-8"):
     errors.append("ActionBar: the menu must not take the pressed bounds of the pill")
+# while a menu holds the pill it still follows the buttons: a frozen rect hid the search button and then popped it in
+if (JAVA / "ActionBar/ActionBar.java").read_text(encoding="utf-8").count(
+        "glassMenuLastRect.set(menuLeft, menuTop, menuRight, menuBottom);") < 2:
+    errors.append("ActionBar: the pill rect must keep updating while the menu overlay holds the pill")
 # search hides the title, so the menu that grew from it goes at once and does not pour back over the field
 need("Components/ChatAvatarContainer.java", "options.dismissNow();\n                    openSearch();")
 need("Components/ItemOptions.java", "public void dismissNow() {", "actionBarPopupWindow.dismiss(false);")
