@@ -7770,7 +7770,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         updateVisibleRows(0, false);
         updateProxyButton(false, true);
-        updateStoriesVisibility(false);
+        // coming back from a chat the list is on screen: under glass motion the stories row slides in or out instead
+        // of moving the whole list by its height in one frame
+        updateStoriesVisibility(app.exteraless.appearance.LiquidGlassTuning.isActive()
+                && app.exteraless.appearance.LiquidGlassTuning.motionEnabled()
+                && fragmentView != null && fragmentView.isLaidOut());
         if (NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool()) {
             hideFloatingButton(true);
         }

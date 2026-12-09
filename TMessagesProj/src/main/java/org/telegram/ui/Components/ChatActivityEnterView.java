@@ -12803,7 +12803,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             scheduledButtonAnimation.cancel();
             scheduledButtonAnimation = null;
         }
-        if (!animated || notifyVisible) {
+        // under glass motion the scheduled and the silent buttons swap places with a fade, not in one frame
+        final boolean swapNotify = notifyVisible && animated && scheduledButton != null && notifyButton != null && editButtonsFade();
+        if (!animated || notifyVisible && !swapNotify) {
             if (scheduledButton != null) {
                 scheduledButton.setVisibility(visible ? VISIBLE : GONE);
                 scheduledButton.setAlpha(visible ? 1.0f : 0.0f);
@@ -12825,6 +12827,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             scheduledButtonAnimation.playTogether(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, visible ? 1.0f : 0.0f),
                     ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, visible ? 1.0f : 0.1f),
                     ObjectAnimator.ofFloat(scheduledButton, View.SCALE_Y, visible ? 1.0f : 0.1f));
+            if (swapNotify) {
+                scheduledButton.setTranslationX(0);
+                if (!visible) {
+                    notifyButton.setVisibility(VISIBLE);
+                }
+                scheduledButtonAnimation.playTogether(ObjectAnimator.ofFloat(notifyButton, View.ALPHA, visible ? 0.0f : 1.0f));
+            }
             scheduledButtonAnimation.setDuration(180);
             scheduledButtonAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -12832,6 +12841,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                     scheduledButtonAnimation = null;
                     if (!visible) {
                         scheduledButton.setVisibility(GONE);
+                    }
+                    if (swapNotify) {
+                        // a cancelled swap must not leave the silent button half faded
+                        notifyButton.setAlpha(1f);
+                        if (visible) {
+                            notifyButton.setVisibility(GONE);
+                        }
                     }
                 }
             });

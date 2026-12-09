@@ -66,6 +66,8 @@ for needle in ("private boolean editButtonsFade() {", "fadeOutEditButton(doneBut
                "fadeInEditButton(sendButtonContainer, false);", "fadeInEditButton(attachButton, true);"):
     if needle not in enter:
         errors.append(f"ChatActivityEnterView: edit buttons must fade, missing {needle}")
+if "final boolean swapNotify = notifyVisible && animated" not in enter:
+    errors.append("ChatActivityEnterView: the scheduled and silent buttons must swap with a fade under glass motion")
 if "LiquidGlassTuning.isActive() && app.exteraless.appearance.LiquidGlassTuning.motionEnabled()" not in enter:
     errors.append("ChatActivityEnterView: the edit buttons fade only under Liquid Glass motion, upstream stays as is")
 

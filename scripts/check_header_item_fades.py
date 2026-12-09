@@ -23,6 +23,10 @@ for item in ("optionsItem", "passcodeItem", "downloadsItem", "speedItem", "searc
 if "pillWidthFollowsAlpha" not in menu or "leftmost.getWidth() * (1f - leftmost.getAlpha())" not in menu:
     errors.append("ActionBarMenu: getItemsWidth must count a fading item by its alpha")
 
+# back from a chat, the stories row animates under glass motion instead of jumping the list
+if "updateStoriesVisibility(app.exteraless.appearance.LiquidGlassTuning.isActive()" not in dialogs:
+    errors.append("DialogsActivity: onResume must animate the stories row under glass motion")
+
 if errors:
     print("Header item fades check failed:")
     for e in errors:
