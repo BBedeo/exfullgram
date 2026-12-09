@@ -89,6 +89,14 @@ public class LiquidGlassEffect {
     private final float[] mergeRects = new float[MERGE_MAX * 4];
     private final float[] mergeExtra = new float[MERGE_MAX * 4];
     private final float[] mergeFill = new float[MERGE_MAX * 4];
+    private final float[] mergeRadii = new float[MERGE_MAX * 4];
+    private final float[] mergeRoles = new float[MERGE_MAX * 4];
+    private final float[] mergeRoleOptics = new float[MERGE_ROLES * 4];
+    {
+        Arrays.fill(mergeRoleOptics, 1f);
+    }
+    private boolean mergeRolesOn;
+    private float mergeChroma;
 
     /** The most shapes {@link #setMergeShapes} takes, as the merge shader's arrays. */
     public static final int MERGE_MAX = 6;
@@ -97,6 +105,14 @@ public class LiquidGlassEffect {
      * then the coloured rect inside the shape: its horizontal and vertical inset and its radius.
      */
     public static final int MERGE_STRIDE = 11;
+    /**
+     * Floats per shape of the extended layout: the {@link #MERGE_STRIDE} ones, then the four corner radii (left top,
+     * right top, right bottom, left bottom; all 0 for the shape's one radius) and the optical role, see
+     * {@link #setMergeOptics}.
+     */
+    public static final int MERGE_STRIDE_EXT = 16;
+    /** The optical roles {@link #setMergeOptics} takes. */
+    public static final int MERGE_ROLES = 4;
 
     /** The engine's optics over several shapes flowing into each other: the chat's bottom panels morph with it. */
     public static boolean mergeActive() {
@@ -121,14 +137,26 @@ public class LiquidGlassEffect {
      * filled shapes get {@code fillColor} poured in from their entry point.
      */
     public void setMergeShapes(float[] shapes, int count, float mergeK, int fillColor) {
+        setMergeShapes(shapes, count, mergeK, fillColor, MERGE_STRIDE);
+    }
+
+    /** {@link #setMergeShapes(float[], int, float, int)} with {@code stride} floats per shape: {@link #MERGE_STRIDE} or {@link #MERGE_STRIDE_EXT}. */
+    public void setMergeShapes(float[] shapes, int count, float mergeK, int fillColor, int stride) {
         count = Math.min(count, MERGE_MAX);
         Arrays.fill(mergeRects, 0f);
         Arrays.fill(mergeExtra, 0f);
         Arrays.fill(mergeFill, 0f);
+        Arrays.fill(mergeRadii, 0f);
+        Arrays.fill(mergeRoles, 0f);
         for (int i = 0; i < count; i++) {
-            System.arraycopy(shapes, i * MERGE_STRIDE, mergeRects, i * 4, 4);
-            System.arraycopy(shapes, i * MERGE_STRIDE + 4, mergeExtra, i * 4, 4);
-            System.arraycopy(shapes, i * MERGE_STRIDE + 8, mergeFill, i * 4, 3);
+            final int o = i * stride;
+            System.arraycopy(shapes, o, mergeRects, i * 4, 4);
+            System.arraycopy(shapes, o + 4, mergeExtra, i * 4, 4);
+            System.arraycopy(shapes, o + 8, mergeFill, i * 4, 3);
+            if (stride >= MERGE_STRIDE_EXT) {
+                System.arraycopy(shapes, o + 11, mergeRadii, i * 4, 4);
+                mergeRoles[i * 4] = shapes[o + 15];
+            }
         }
         merge = true;
         mergeChanged = true;
@@ -137,9 +165,45 @@ public class LiquidGlassEffect {
         mergeFillColor = fillColor;
     }
 
+    /**
+     * The optics of each role against the drawable's own, {@link #MERGE_ROLES} × (lens band, refraction, highlight,
+     * tint), 1 for as is; null for the engine's optics as they are. {@code chroma}: the chromatic aberration at the
+     * bending rim, 0 for none.
+     */
+    public void setMergeOptics(float[] roleOptics, float chroma) {
+        final boolean on = roleOptics != null;
+        final float clampedChroma = Math.max(0f, chroma);
+        boolean changed = mergeRolesOn != on || mergeChroma != clampedChroma;
+        if (on) {
+            final int n = Math.min(roleOptics.length, MERGE_ROLES * 4);
+            for (int i = 0; i < MERGE_ROLES * 4; i++) {
+                final float v = i < n ? Math.max(0f, roleOptics[i]) : 1f;
+                if (mergeRoleOptics[i] != v) {
+                    mergeRoleOptics[i] = v;
+                    changed = true;
+                }
+            }
+        } else {
+            for (int i = 0; i < MERGE_ROLES * 4; i++) {
+                if (mergeRoleOptics[i] != 1f) {
+                    mergeRoleOptics[i] = 1f;
+                    changed = true;
+                }
+            }
+        }
+        mergeRolesOn = on;
+        mergeChroma = clampedChroma;
+        if (changed) {
+            mergeChanged = true;
+        }
+    }
+
     public void clearMergeShapes() {
-        if (merge) {
+        if (merge || mergeRolesOn || mergeChroma != 0f) {
             merge = false;
+            mergeRolesOn = false;
+            mergeChroma = 0f;
+            Arrays.fill(mergeRoleOptics, 1f);
             mergeChanged = true;
         }
     }
@@ -309,6 +373,11 @@ public class LiquidGlassEffect {
                 shader.setFloatUniform("fillShape", mergeFill);
                 shader.setFloatUniform("shapeCount", mergeCount);
                 shader.setFloatUniform("mergeK", mergeK);
+                shader.setFloatUniform("shapeRadii", mergeRadii);
+                shader.setFloatUniform("shapeRole", mergeRoles);
+                shader.setFloatUniform("roleOptics", mergeRoleOptics);
+                shader.setFloatUniform("rolesOn", mergeRolesOn ? 1f : 0f);
+                shader.setFloatUniform("mergeChroma", mergeChroma);
                 shader.setFloatUniform("fillColor",
                     Color.red(mergeFillColor) / 255f * fa, Color.green(mergeFillColor) / 255f * fa, Color.blue(mergeFillColor) / 255f * fa, fa);
             }

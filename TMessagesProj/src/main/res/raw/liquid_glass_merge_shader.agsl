@@ -36,6 +36,16 @@ uniform float shapeCount;
 uniform float mergeK;
 // the colour of the filled shapes, premultiplied
 uniform float4 fillColor;
+// the corners of each shape: left top, right top, right bottom, left bottom; all 0 for its one radius
+uniform float4 shapeRadii[6];
+// the optical role of each shape (x), see roleOptics
+uniform float4 shapeRole[6];
+// per role: lens band, refraction, highlight and tint against the drawable's own (1 = as is)
+uniform float4 roleOptics[4];
+// chromatic aberration at the bending rim, 0 for none
+uniform float mergeChroma;
+// 0: no roles set, the optics are the engine's as they are
+uniform float rolesOn;
 
 float sdRoundBox(float2 f, float4 s, float r) {
   float2 c = (s.xy + s.zw) * 0.5;
@@ -58,6 +68,16 @@ bool isShape(float4 s, int i) {
   return float(i) < shapeCount && s.z - s.x > 0.5 && s.w - s.y > 0.5;
 }
 
+// the radius of the corner of the quadrant f is in; the shape's one radius when its corners are unset
+float cornerRadius(float2 f, float4 s, float4 rr, float r) {
+  if (rr.x + rr.y + rr.z + rr.w <= 0.0) {
+    return r;
+  }
+  float2 q = f - (s.xy + s.zw) * 0.5;
+  float2 side = q.x > 0.0 ? rr.yz : rr.xw;
+  return q.y > 0.0 ? side.y : side.x;
+}
+
 // rs widens the radii, for the direction only, as the engine's turn does
 float sdUnion(float2 f, float rs) {
   float d = 100000.0;
@@ -65,7 +85,7 @@ float sdUnion(float2 f, float rs) {
     if (isShape(shapes[i], i)) {
       float4 s = shapes[i];
       float2 h = (s.zw - s.xy) * 0.5;
-      d = smin(d, sdRoundBox(f, s, min(shapeExtra[i].x * rs, min(h.x, h.y))), mergeK);
+      d = smin(d, sdRoundBox(f, s, min(cornerRadius(f, s, shapeRadii[i], shapeExtra[i].x) * rs, min(h.x, h.y))), mergeK);
     }
   }
   return d;
@@ -78,7 +98,7 @@ float nearestHalf(float2 f) {
   for (int i = 0; i < 6; i++) {
     if (isShape(shapes[i], i)) {
       float4 s = shapes[i];
-      float d = sdRoundBox(f, s, shapeExtra[i].x);
+      float d = sdRoundBox(f, s, cornerRadius(f, s, shapeRadii[i], shapeExtra[i].x));
       if (d < best) {
         best = d;
         halfSide = min(s.z - s.x, s.w - s.y) * 0.5;
@@ -94,6 +114,43 @@ float2 outward(float2 f, float rs) {
       sdUnion(f + float2(0.0, 0.5), rs) - sdUnion(f - float2(0.0, 0.5), rs));
   float len = length(g);
   return len > 0.001 ? g / len : float2(0.0, -1.0);
+}
+
+// the optics of the roles near f, each shape weighing by how close it is: a neck between two roles blends them.
+// x: band, y: refraction, z: highlight, w: tint
+float4 roleAt(float2 f, float dpUnit) {
+  if (rolesOn < 0.5) {
+    return float4(1.0);
+  }
+  float ws = 0.0;
+  float4 acc = float4(0.0);
+  float reach = max(mergeK * 0.5 + 1.5 * dpUnit, 0.001);
+  for (int i = 0; i < 6; i++) {
+    if (isShape(shapes[i], i)) {
+      float4 s = shapes[i];
+      float w = exp(-max(sdRoundBox(f, s, cornerRadius(f, s, shapeRadii[i], shapeExtra[i].x)), 0.0) / reach);
+      float role = clamp(floor(shapeRole[i].x + 0.5), 0.0, 3.0);
+      for (int j = 0; j < 4; j++) {
+        if (abs(float(j) - role) < 0.5) {
+          acc += w * roleOptics[j];
+        }
+      }
+      ws += w;
+    }
+  }
+  if (ws < 0.00001) {
+    return float4(1.0);
+  }
+  return max(acc / ws, float4(0.0));
+}
+
+// mirrors a sample point back into the node, as the backdrop has nothing past it
+float2 foldUv(float2 uv) {
+  float2 bMin = min(center - size + 0.5, center);
+  float2 bMax = max(center + size - 0.5, center);
+  uv = bMin + abs(uv - bMin);
+  uv = bMax - abs(bMax - uv);
+  return clamp(uv, bMin, bMax);
 }
 
 half4 srcOver(half4 src, half4 dst) {
@@ -145,19 +202,21 @@ half4 main(in float2 fragCoord) {
   float move = clamp(glass_motion, -1.0, 1.0);
 
   float dpUnit = max(optics.x, 0.001);
+  float4 role = roleAt(fragCoord, dpUnit);
   float dDp = depth / dpUnit;
   // the rim glints stretch with the softness setting, the bevel and refraction stay
   float softK = glass_soft > 0.0 ? glass_soft : 1.0;
   float gDp = dDp / softK;
-  float band = max(thickness * (1.0 + 0.15 * lift), 0.001);
+  float band = max(thickness * role.x * (1.0 + 0.15 * lift), 0.001);
   float insetPx = shape.y > 0.5
       ? min(1.2 * dpUnit, band * 0.25)
       : min(2.0 * dpUnit, band * 0.35);
   float dEff = max(depth - insetPx, 0.0);
   float insetFade = smoothstep(0.15 * dpUnit, insetPx + 0.65 * dpUnit, depth);
   float bend = circleMap(clamp(1.0 - dEff / band, 0.0, 1.0)) * (0.35 + 0.65 * insetFade);
-  float shift = min(bend * band * refract_intensity * (1.0 + 0.30 * lift), 2.0 * minHalf);
-  float2 uv = fragCoord - outward(fragCoord, 1.5) * shift - p * (0.04 * lift);
+  float shift = min(bend * band * refract_intensity * role.y * (1.0 + 0.30 * lift), 2.0 * minHalf);
+  float2 bendDir = outward(fragCoord, 1.5);
+  float2 uv = fragCoord - bendDir * shift - p * (0.04 * lift);
 
   float2 edge = outward(fragCoord, 1.0);
   float tideDp = max(minHalf / 24.0, 1.0);
@@ -166,12 +225,14 @@ half4 main(in float2 fragCoord) {
     uv.y += sin(rel.y * 2.6 - move * 2.2) * smoothstep(-0.05, 0.90, rel.x)
         * bend * tideDp * (0.35 + 0.85 * lift) * 0.28 * min(refract_intensity, 1.0);
   }
-  float2 bMin = min(center - size + 0.5, center);
-  float2 bMax = max(center + size - 0.5, center);
-  uv = bMin + abs(uv - bMin);
-  uv = bMax - abs(bMax - uv);
-  uv = clamp(uv, bMin, bMax);
+  uv = foldUv(uv);
   half4 backdrop = img.eval(uv);
+  if (mergeChroma > 0.001 && shift > 0.01) {
+    // red bends a little more than green, blue a little less: only where the rim bends at all
+    backdrop.r = img.eval(foldUv(uv - bendDir * shift * mergeChroma)).r;
+    backdrop.b = img.eval(foldUv(uv + bendDir * shift * mergeChroma)).b;
+    backdrop.rb = min(backdrop.rb, half2(backdrop.a));
+  }
 
   float luma = dot(float3(backdrop.rgb), float3(0.2126, 0.7152, 0.0722));
   backdrop.rgb = clamp(mix(half3(luma), backdrop.rgb, half(optics.y)), half3(0.0), half3(1.0));
@@ -182,7 +243,11 @@ half4 main(in float2 fragCoord) {
   float darkTint = 1.0 - smoothstep(0.38, 0.65, tintLuma);
   float innerInsetPx = min(3.0 * dpUnit, minHalf * 0.45);
   float rimClear = mix(0.45, 1.0, smoothstep(0.4 * dpUnit, max(innerInsetPx, 0.5 * dpUnit), depth));
-  half4 surface = srcOver(half4(foreground_color_premultiplied * ((1.0 - 0.5 * lift) * rimClear)), backdrop);
+  half4 tintSrc = half4(foreground_color_premultiplied * (role.w * (1.0 - 0.5 * lift) * rimClear));
+  if (tintSrc.a > half(1.0)) {
+    tintSrc /= tintSrc.a;
+  }
+  half4 surface = srcOver(tintSrc, backdrop);
   float surfA = float(surface.a);
 
   if (glass_adaptive > 0.5) {
@@ -209,7 +274,7 @@ half4 main(in float2 fragCoord) {
     float tide = gaussian((pillDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
     glint += arcs * (rim * (0.32 + 0.30 * lift) * (0.22 + 0.28 * lift) + tide * (0.12 + 0.20 * lift));
   }
-  surface.rgb = min(half3(surface.a), surface.rgb + half3(glint * glass_highlight * surfA));
+  surface.rgb = min(half3(surface.a), surface.rgb + half3(glint * glass_highlight * role.z * surfA));
 
   // the colour lies over the glass as a coloured button's paint does, inset from the rim
   float poured = fillMask(fragCoord, dpUnit);

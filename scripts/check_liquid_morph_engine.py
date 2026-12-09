@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Guard: Phase 1 Liquid Glass morph engine core, extended merge shader, and debug sandbox."""
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = ROOT / "TMessagesProj/src/main"
+TEST = ROOT / "TMessagesProj/src/test"
+
+
+def read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+
+def main() -> int:
+    errors = []
+
+    def need(text: str, snippet: str, msg: str) -> None:
+        if snippet not in text:
+            errors.append(msg)
+
+    if (ROOT / "preview/liquid-glass-preview.html").exists():
+        errors.append("preview/liquid-glass-preview.html must stay removed")
+
+    shader = read(MAIN / "res/raw/liquid_glass_merge_shader.agsl")
+    for token in (
+        "uniform float4 shapeRadii[6];",
+        "uniform float4 shapeRole[6];",
+        "uniform float4 roleOptics[4];",
+        "uniform float mergeChroma;",
+        "uniform float rolesOn;",
+        "float cornerRadius(",
+        "float4 roleAt(",
+        "float2 foldUv(",
+        "clamp(floor(shapeRole[i].x + 0.5), 0.0, 3.0)",
+        "tintSrc.a > half(1.0)",
+    ):
+        need(shader, token, f"merge shader missing {token}")
+
+    effect = read(MAIN / "java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java")
+    for token in (
+        "MERGE_STRIDE_EXT = 16",
+        "MERGE_ROLES = 4",
+        "public void setMergeOptics(",
+        'setFloatUniform("shapeRadii"',
+        'setFloatUniform("shapeRole"',
+        'setFloatUniform("roleOptics"',
+        'setFloatUniform("rolesOn"',
+        'setFloatUniform("mergeChroma"',
+        "setMergeShapes(shapes, count, mergeK, fillColor, MERGE_STRIDE);",
+        "mergeRolesOn = false;",
+    ):
+        need(effect, token, f"LiquidGlassEffect missing {token}")
+
+    drawable = read(MAIN / "java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java")
+    for token in (
+        "setMergeShapes(float[] shapes, int count, float mergeK, int fillColor, int stride)",
+        "public BlurredBackgroundDrawable setMergeOptics(",
+        "hasMergeRoleOptics",
+        "hasMergeRoleOptics = false;",
+    ):
+        need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
+
+    math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
+    need(math, "clamp01(p)", "GlassMorphMath.mergeK must clamp progress p")
+
+    preset = read(MAIN / "java/app/exteraless/appearance/morph/LiquidGlassPreset.java")
+    for token in ("IOS_EXACT", "LIQUID_SOAP", "SOFT", "TIGHT"):
+        need(preset, token, f"LiquidGlassPreset missing {token}")
+
+    scene = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphScene.java")
+    for token in (
+        "public void draw(",
+        "public void invalidateGlass()",
+        "public boolean bridgeAvailable()",
+        "public void setLegacy(",
+        "public void setBridgeAllowed(",
+        "public void setTimeScale(",
+    ):
+        need(scene, token, f"GlassMorphScene missing {token}")
+
+    math_test = read(TEST / "java/app/exteraless/appearance/morph/GlassMorphMathTest.java")
+    need(math_test, "mergeRadiusStaysNonNegativeThroughOvershootBothWays", "GlassMorphMathTest missing overshoot guard test")
+
+    sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
+    for token in (
+        "Theme.getCachedWallpaper()",
+        "topPanelChatActivity(",
+        "invalidateGlass()",
+        "headerScene.draw(",
+    ):
+        need(sandbox, token, f"GlassSandboxActivity missing {token}")
+    if "beginRecording(" in sandbox:
+        errors.append("GlassSandboxActivity must not call GlassSourceBitmap.beginRecording()")
+
+    other = read(MAIN / "java/app/exteraless/settings/OpenExteraOtherActivity.java")
+    for token in ("glassSandboxRow", "new GlassSandboxActivity()"):
+        need(other, token, f"OpenExteraOtherActivity missing {token}")
+
+    helper = read(MAIN / "java/tw/nekomimi/nekogram/helpers/SettingsHelper.java")
+    for token in ('"glasssandbox"', "new GlassSandboxActivity()"):
+        need(helper, token, f"SettingsHelper missing {token}")
+
+    for locale in ("values/strings_oe_general.xml", "values-ru-rRU/strings_oe_general.xml"):
+        xml = read(MAIN / f"res/{locale}")
+        for key in ("OEGeneralDebugHeader", "OEGeneralGlassSandbox", "OEGlassSandboxNewEngine"):
+            need(xml, key, f"{locale} missing {key}")
+
+    if errors:
+        for e in errors:
+            print("FAIL:", e)
+        return 1
+    print("PASS: Phase 1 Liquid Glass morph engine and sandbox invariants hold")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
