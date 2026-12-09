@@ -101,6 +101,9 @@ import me.vkryl.android.animator.FactorAnimator;
 
 public class ActionBarMenuItem extends FrameLayout {
 
+    /** The glass pill of the menu counts this item by its alpha: set for items that fade in and out in place. */
+    public boolean pillWidthFollowsAlpha;
+
     private FrameLayout wrappedSearchFrameLayout;
 
     public static void addText(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout, String text, Theme.ResourcesProvider resourcesProvider) {
