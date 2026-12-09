@@ -406,7 +406,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private float mergeK, mergeMinSide;
     private final float[] mergeRoleOptics = new float[LiquidGlassEffect.MERGE_ROLES * 4];
     private final float[] mergeShapeK = new float[LiquidGlassEffect.MERGE_MAX];
-    private boolean hasMergeRoleOptics, hasMergeShapeK;
+    private final float[] mergeShapeScale = new float[LiquidGlassEffect.MERGE_MAX];
+    private final float[] mergeShapeBevel = new float[LiquidGlassEffect.MERGE_MAX];
+    private boolean hasMergeRoleOptics, hasMergeShapeK, hasMergeShapeMetrics;
+    {
+        Arrays.fill(mergeShapeScale, 1f);
+    }
     private float mergeChroma;
     private final float[] mergeCorners = new float[8];
     private final Path mergePath = new Path();
@@ -435,6 +440,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (stride < LiquidGlassEffect.MERGE_STRIDE_EXT) {
             hasMergeRoleOptics = false;
             hasMergeShapeK = false;
+            hasMergeShapeMetrics = false;
             mergeChroma = 0f;
         }
         mergeCount = count;
@@ -528,13 +534,40 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return this;
     }
 
+    /** Optional per-shape scale ratio (0..1) and bevel width (px) for extended shapes. */
+    public BlurredBackgroundDrawable setMergeShapeMetrics(float[] shapeScale, float[] shapeBevel, int count) {
+        final boolean on = shapeScale != null || shapeBevel != null;
+        final int n = on ? Math.min(count, mergeShapeScale.length) : 0;
+        boolean changed = hasMergeShapeMetrics != on;
+        for (int i = 0; i < mergeShapeScale.length; i++) {
+            final float nextScale = (on && shapeScale != null && i < n)
+                    ? Math.max(0f, Math.min(1f, shapeScale[i])) : 1f;
+            final float nextBevel = (on && shapeBevel != null && i < n)
+                    ? Math.max(0f, shapeBevel[i]) : 0f;
+            if (mergeShapeScale[i] != nextScale) {
+                mergeShapeScale[i] = nextScale;
+                changed = true;
+            }
+            if (mergeShapeBevel[i] != nextBevel) {
+                mergeShapeBevel[i] = nextBevel;
+                changed = true;
+            }
+        }
+        hasMergeShapeMetrics = on;
+        if (merging && changed) {
+            invalidateDisplayList();
+        }
+        return this;
+    }
+
     public void clearMergeShapes() {
         final boolean wasMerging = merging;
-        if (wasMerging || hasMergeRoleOptics || hasMergeShapeK || mergeChroma != 0f) {
+        if (wasMerging || hasMergeRoleOptics || hasMergeShapeK || hasMergeShapeMetrics || mergeChroma != 0f) {
             merging = false;
             mergeCount = 0;
             hasMergeRoleOptics = false;
             hasMergeShapeK = false;
+            hasMergeShapeMetrics = false;
             mergeChroma = 0f;
             if (wasMerging && renderNodeImpl != null) {
                 renderNodeImpl.setClipToOutline(clipToOutline);
@@ -1690,6 +1723,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     liquidGlassEffect.setMergeShapes(nodeShapes, mergeCount, mergeK, mergeFillColor, stride);
                     liquidGlassEffect.setMergeOptics(hasMergeRoleOptics ? mergeRoleOptics : null, mergeChroma);
                     liquidGlassEffect.setMergeShapeSmoothness(hasMergeShapeK ? mergeShapeK : null, mergeCount);
+                    liquidGlassEffect.setMergeShapeMetrics(
+                        hasMergeShapeMetrics ? mergeShapeScale : null,
+                        hasMergeShapeMetrics ? mergeShapeBevel : null,
+                        mergeCount);
                 } else {
                     liquidGlassEffect.clearMergeShapes();
                 }

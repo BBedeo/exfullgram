@@ -80,11 +80,12 @@ public final class GlassMorphMath {
      */
     public static float mergeK(float smoothness, float p) {
         final float u = clamp01(p);
-        if (smoothness <= 0f || u <= 0f || u >= 1f) {
+        if (smoothness <= 0f || u <= 0.05f || u >= 0.80f) {
             return 0f;
         }
-        final float warped = (float) Math.pow(u, 0.72);
-        return smoothness * (float) Math.sin(Math.PI * warped) * smoothstep(1f, 0.78f, u);
+        final float rise = smoothstep(0.05f, 0.22f, u);
+        final float release = smoothstep(0.80f, 0.58f, u);
+        return smoothness * rise * release;
     }
 
     /** Signed gap (px) between two (left, top, right, bottom) rects; negative when overlapping, 0 when touching. */
@@ -100,49 +101,53 @@ public final class GlassMorphMath {
     }
 
     /**
-     * Viscous SDF union radius (px) from progress {@code p} and edge gap {@code edgeGapPx}: swells right on peel-off
-     * so a real neck pulls out, bridges the gap cleanly, and pinches to 0 before hand-over.
+     * Viscous SDF union radius (px) from progress {@code p} and edge gap {@code edgeGapPx}: forms only during actual
+     * peel-off / entry and pinches to strictly 0 well before resting hand-over.
      */
     public static float bridgeRadius(float smoothnessPx, float p, float edgeGapPx) {
         final float u = clamp01(p);
-        if (smoothnessPx <= 0f || u <= 0f || u >= 1f) {
+        if (smoothnessPx <= 0f || u <= 0.05f || u >= 0.80f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.22f, u);
-        final float release = smoothstep(0.96f, 0.70f, u);
-        final float tension = 1f + 0.30f * smoothstep(-smoothnessPx * 0.18f, smoothnessPx * 0.26f, edgeGapPx);
-        final float reach = smoothstep(smoothnessPx * 0.90f, smoothnessPx * 0.48f, edgeGapPx);
-        return Math.max(0f, smoothnessPx * rise * release * tension * reach);
+        final float rise = smoothstep(0.05f, 0.22f, u);
+        final float release = smoothstep(0.80f, 0.62f, u);
+        final float reach = smoothstep(smoothnessPx * 0.65f, smoothnessPx * 0.20f, edgeGapPx);
+        return Math.max(0f, smoothnessPx * rise * release * reach);
     }
 
-    /** Anchor-wall bulge curve: swells on the partner side right before neck formation and relaxes as it separates. */
-    public static float bulgeFactor(float p) {
-        final float u = clamp01(p);
-        return smoothstep(0.02f, 0.20f, u) * smoothstep(0.68f, 0.26f, u);
+    /** True when the inscribed circle of {@code inner} lies strictly inside the capsule of {@code outer} (0.5 px margin). */
+    public static boolean isContainedIn(float[] inner, float[] outer) {
+        final float iw = inner[2] - inner[0], ih = inner[3] - inner[1];
+        final float ow = outer[2] - outer[0], oh = outer[3] - outer[1];
+        if (iw <= 0f || ih <= 0f || ow <= 0f || oh <= 0f) {
+            return false;
+        }
+        final float icx = (inner[0] + inner[2]) * 0.5f, icy = (inner[1] + inner[3]) * 0.5f;
+        final float ocx = (outer[0] + outer[2]) * 0.5f, ocy = (outer[1] + outer[3]) * 0.5f;
+        final float ir = Math.min(iw, ih) * 0.5f;
+        final float ohw = ow * 0.5f, ohh = oh * 0.5f, or = Math.min(ohw, ohh);
+        if (ir > or) {
+            return false;
+        }
+        final float dx = Math.max(0f, Math.abs(icx - ocx) - (ohw - or));
+        final float dy = Math.max(0f, Math.abs(icy - ocy) - (ohh - or));
+        return Math.hypot(dx, dy) + ir <= or - 0.5f;
     }
 
-    /** Volume-preserving elongation multiplier along velocity, peaking mid-flight and 1 at rest/ends. */
-    public static float velocityStretch(float speedPxPerSec, float refSizePx, float p) {
-        final float u = clamp01(p);
-        final float env = smoothstep(0.02f, 0.22f, u) * smoothstep(0.96f, 0.62f, u);
-        final float norm = Math.max(0f, speedPxPerSec) / Math.max(refSizePx * 10f, 1f);
-        return 1f + Math.min(0.28f, norm * 0.22f) * env;
-    }
-
-    /** Content icon/label alpha: hidden while inside a partner on emerge, faded out before entering on absorb. */
+    /** Content icon/label alpha: hidden while inside a partner on emerge, faded out before edge touch on absorb. */
     public static float contentAlpha(float p, boolean appearing, boolean materialize) {
         final float u = clamp01(p);
         if (materialize) {
-            return appearing ? smoothstep(0.04f, 0.86f, u) : smoothstep(0.14f, 0.96f, u);
+            return u;
         }
-        return appearing ? smoothstep(0.32f, 0.78f, u) : smoothstep(0.45f, 0.88f, u);
+        return appearing ? smoothstep(0.42f, 0.84f, u) : smoothstep(0.62f, 0.92f, u);
     }
 
-    /** Synchronized glass backing alpha: strictly locked to {@link #contentAlpha} on materialize (no empty ghost ring). */
+    /** Synchronized glass backing alpha: strictly 1:1 with {@link #contentAlpha} on materialize (no empty ghost ring). */
     public static float glassAlpha(float p, boolean appearing, boolean materialize) {
         final float u = clamp01(p);
         if (materialize) {
-            return appearing ? smoothstep(0.02f, 0.84f, u) : smoothstep(0.14f, 0.96f, u);
+            return u;
         }
         return smoothstep(0f, 0.35f, u);
     }

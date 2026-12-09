@@ -38,7 +38,7 @@ uniform float mergeK;
 uniform float4 fillColor;
 // the corners of each shape: left top, right top, right bottom, left bottom; all 0 for its one radius
 uniform float4 shapeRadii[6];
-// the optical role of each shape (x), see roleOptics
+// the optical role (x), per-shape k or < -0.5 for legacy mergeK (y), scale ratio 0..1 (z), bevel px or 0 (w)
 uniform float4 shapeRole[6];
 // per role: lens band, refraction, highlight and tint against the drawable's own (1 = as is)
 uniform float4 roleOptics[4];
@@ -123,12 +123,23 @@ float nearestHalf(float2 f) {
   return max(halfSide, 1.0);
 }
 
-float2 outward(float2 f, float rs) {
-  float2 g = float2(
+float2 gradUnion(float2 f, float rs) {
+  return float2(
       sdUnion(f + float2(0.5, 0.0), rs) - sdUnion(f - float2(0.5, 0.0), rs),
       sdUnion(f + float2(0.0, 0.5), rs) - sdUnion(f - float2(0.0, 0.5), rs));
+}
+
+float2 outward(float2 f, float rs) {
+  float2 g = gradUnion(f, rs);
   float len = length(g);
   return len > 0.001 ? g / len : float2(0.0, -1.0);
+}
+
+float2 outwardSafe(float2 f, float rs) {
+  float2 g = gradUnion(f, rs);
+  float len = length(g);
+  float damp = smoothstep(0.15, 0.78, len);
+  return len > 0.001 ? (g / len) * damp : float2(0.0);
 }
 
 // the optics of the roles near f, each shape weighing by how close it is: a neck between two roles blends them.
@@ -159,13 +170,20 @@ float4 roleAt(float2 f, float dpUnit) {
   return max(acc / ws, float4(0.0));
 }
 
-// mirrors a sample point back into the node, as the backdrop has nothing past it
-float2 foldUv(float2 uv) {
-  float2 bMin = min(center - size + 0.5, center);
-  float2 bMax = max(center + size - 0.5, center);
+// mirrors a sample point back into a rect [bMin, bMax], as the backdrop has nothing past it
+float2 foldUvRect(float2 uv, float2 bMin, float2 bMax) {
+  float2 mid = 0.5 * (bMin + bMax);
+  bMin = min(bMin, mid);
+  bMax = max(bMax, mid);
   uv = bMin + abs(uv - bMin);
   uv = bMax - abs(bMax - uv);
   return clamp(uv, bMin, bMax);
+}
+
+float2 foldUv(float2 uv) {
+  float2 bMin = min(center - size + 0.5, center);
+  float2 bMax = max(center + size - 0.5, center);
+  return foldUvRect(uv, bMin, bMax);
 }
 
 half4 srcOver(half4 src, half4 dst) {
@@ -212,17 +230,104 @@ half4 main(in float2 fragCoord) {
   float sdRaw = sdUnion(fragCoord, 1.0);
   // past the edge the lens goes on as at the edge: the coverage below cuts it
   float depth = -min(sdRaw, 0.0);
+  float dpUnit = max(optics.x, 0.001);
   float minHalf = nearestHalf(fragCoord);
+  float localThickness = min(thickness, 0.90 * minHalf);
+  bool extMode = shapeCount > 0.5 && shapeRole[0].y >= -0.5;
+  float sizeScale = 1.0;
+  float localRelY = p.y / max(size.y, 1.0);
+  float2 nodeMin = min(center - size + 0.5, center);
+  float2 nodeMax = max(center + size - 0.5, center);
+  float2 foldMin = nodeMin;
+  float2 foldMax = nodeMax;
+  float smallRefract = 1.0;
+  float maxShift = 2.0 * minHalf;
+
+  if (extMode) {
+    float nearD = 100000.0;
+    float4 sNear = float4(center - size, center + size);
+    float nearK = 0.0;
+    float nearHalf = minHalf;
+    float nearScale = 1.0;
+    float nearBevel = thickness;
+    for (int i = 0; i < 6; i++) {
+      if (isShape(shapes[i], i)) {
+        float4 s = shapes[i];
+        float d = sdRoundBox(fragCoord, s, cornerRadius(fragCoord, s, shapeRadii[i], shapeExtra[i].x));
+        if (d < nearD) {
+          nearD = d;
+          sNear = s;
+          nearK = max(shapeRole[i].y, 0.0);
+          nearHalf = max(min(s.z - s.x, s.w - s.y) * 0.5, 1.0);
+          nearScale = clamp(shapeRole[i].z, 0.0, 1.0);
+          nearBevel = shapeRole[i].w > 0.001 ? shapeRole[i].w : thickness;
+        }
+      }
+    }
+    float baseBevel = nearBevel;
+    float2 nearMid = 0.5 * (sNear.xy + sNear.zw);
+    float2 accMin = min(sNear.xy + 0.5, nearMid);
+    float2 accMax = max(sNear.zw - 0.5, nearMid);
+    minHalf = nearHalf;
+    sizeScale = nearScale;
+    localRelY = (fragCoord.y - nearMid.y) / max(0.5 * (sNear.w - sNear.y), 1.0);
+
+    if (nearK > 0.001) {
+      float reach = max(nearK * 0.45, 0.5 * dpUnit);
+      float ws = 0.0;
+      float halfAcc = 0.0;
+      float scaleAcc = 0.0;
+      float bevelAcc = 0.0;
+      float relYAcc = 0.0;
+      float2 minAcc = float2(0.0);
+      float2 maxAcc = float2(0.0);
+      for (int i = 0; i < 6; i++) {
+        if (isShape(shapes[i], i) && shapeRole[i].y > 0.001) {
+          float4 s = shapes[i];
+          float d = sdRoundBox(fragCoord, s, cornerRadius(fragCoord, s, shapeRadii[i], shapeExtra[i].x));
+          float w = exp(-max(d - nearD, 0.0) / reach);
+          float sh = max(min(s.z - s.x, s.w - s.y) * 0.5, 1.0);
+          float sc = clamp(shapeRole[i].z, 0.0, 1.0);
+          float bv = shapeRole[i].w > 0.001 ? shapeRole[i].w : thickness;
+          float2 mid = 0.5 * (s.xy + s.zw);
+          float ry = (fragCoord.y - mid.y) / max(0.5 * (s.w - s.y), 1.0);
+          halfAcc += w * sh;
+          scaleAcc += w * sc;
+          bevelAcc += w * bv;
+          relYAcc += w * ry;
+          minAcc += w * min(s.xy + 0.5, mid);
+          maxAcc += w * max(s.zw - 0.5, mid);
+          ws += w;
+        }
+      }
+      if (ws > 0.00001) {
+        minHalf = max(halfAcc / ws, 1.0);
+        sizeScale = clamp(scaleAcc / ws, 0.0, 1.0);
+        baseBevel = bevelAcc / ws;
+        localRelY = relYAcc / ws;
+        accMin = minAcc / ws;
+        accMax = maxAcc / ws;
+      }
+    }
+
+    float mergeBlend = smoothstep(0.0, 2.0 * dpUnit, nearK);
+    foldMin = mix(accMin, nodeMin, mergeBlend);
+    foldMax = mix(accMax, nodeMax, mergeBlend);
+
+    float smallBevel = min(baseBevel * max(sizeScale / 0.78, 0.15), 0.44 * minHalf);
+    localThickness = mix(smallBevel, min(baseBevel, 0.90 * minHalf), smoothstep(0.52, 0.78, sizeScale));
+    smallRefract = smoothstep(0.30, 0.78, sizeScale);
+    maxShift = mix(0.65 * minHalf, 2.0 * minHalf, smoothstep(0.52, 0.78, sizeScale));
+  }
+
   float lift = clamp(glass_press, 0.0, 1.0);
   float move = clamp(glass_motion, -1.0, 1.0);
 
-  float dpUnit = max(optics.x, 0.001);
   float4 role = roleAt(fragCoord, dpUnit);
   float dDp = depth / dpUnit;
   // the rim glints stretch with the softness setting, the bevel and refraction stay
   float softK = glass_soft > 0.0 ? glass_soft : 1.0;
   float gDp = dDp / softK;
-  float localThickness = min(thickness, 0.90 * minHalf);
   float band = max(localThickness * role.x * (1.0 + 0.15 * lift), 0.001);
   float insetPx = shape.y > 0.5
       ? min(1.2 * dpUnit, band * 0.25)
@@ -230,23 +335,26 @@ half4 main(in float2 fragCoord) {
   float dEff = max(depth - insetPx, 0.0);
   float insetFade = smoothstep(0.15 * dpUnit, insetPx + 0.65 * dpUnit, depth);
   float bend = circleMap(clamp(1.0 - dEff / band, 0.0, 1.0)) * (0.35 + 0.65 * insetFade);
-  float shift = min(bend * band * refract_intensity * role.y * (1.0 + 0.30 * lift), 2.0 * minHalf);
-  float2 bendDir = outward(fragCoord, 1.5);
+  float shift = min(bend * band * refract_intensity * role.y * smallRefract * (1.0 + 0.30 * lift), maxShift);
+  float2 bendDir = extMode ? outwardSafe(fragCoord, 1.5) : outward(fragCoord, 1.5);
   float2 uv = fragCoord - bendDir * shift - p * (0.04 * lift);
 
-  float2 edge = outward(fragCoord, 1.0);
+  float2 edgeG = gradUnion(fragCoord, 1.0);
+  float edgeLen = length(edgeG);
+  float2 edge = edgeLen > 0.001 ? edgeG / edgeLen : float2(0.0, -1.0);
+  float edgeStable = extMode ? smoothstep(0.10, 0.55, edgeLen) : 1.0;
   float tideDp = max(minHalf / 24.0, 1.0);
   if (shape.y > 0.5) {
     float2 rel = clamp(p / max(size, float2(1.0)), float2(-1.0), float2(1.0));
     uv.y += sin(rel.y * 2.6 - move * 2.2) * smoothstep(-0.05, 0.90, rel.x)
         * bend * tideDp * (0.35 + 0.85 * lift) * 0.28 * min(refract_intensity, 1.0);
   }
-  uv = foldUv(uv);
+  uv = foldUvRect(uv, foldMin, foldMax);
   half4 backdrop = img.eval(uv);
   if (mergeChroma > 0.001 && shift > 0.01) {
     // red bends a little more than green, blue a little less: only where the rim bends at all
-    backdrop.r = img.eval(foldUv(uv - bendDir * shift * mergeChroma)).r;
-    backdrop.b = img.eval(foldUv(uv + bendDir * shift * mergeChroma)).b;
+    backdrop.r = img.eval(foldUvRect(uv - bendDir * shift * mergeChroma, foldMin, foldMax)).r;
+    backdrop.b = img.eval(foldUvRect(uv + bendDir * shift * mergeChroma, foldMin, foldMax)).b;
     backdrop.rb = min(backdrop.rb, half2(backdrop.a));
   }
 
@@ -277,10 +385,10 @@ half4 main(in float2 fragCoord) {
 
   float angle = -2.356 + (glass_light_angle - 5.4978) + 0.42 * move;
   float facing = abs(dot(edge, float2(cos(angle), sin(angle))));
-  float diagGlint = gaussian((gDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
+  float diagGlint = gaussian((gDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48 * edgeStable;
   float baseHairline = gaussian((gDp - 0.65) / 0.65) * 0.15;
   float lipGlow = gaussian((gDp - 1.55) / 0.85) * 0.07 * darkTint;
-  float skySheen = smoothstep(0.6, -0.8, p.y / max(size.y, 1.0)) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
+  float skySheen = smoothstep(0.6, -0.8, localRelY) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
   float glint = diagGlint + baseHairline + lipGlow + skySheen;
   if (shape.y > 0.5) {
     float pillDp = depth / (tideDp * softK);
