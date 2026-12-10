@@ -243,6 +243,7 @@ half4 main(in float2 fragCoord) {
   float smallRefract = 1.0;
   float maxShift = 2.0 * minHalf;
   float blendOverlap = 0.0;
+  float crowdOverlap = 0.0;
 
   if (extMode) {
     float nearD = 100000.0;
@@ -310,7 +311,8 @@ half4 main(in float2 fragCoord) {
         accMin = minAcc / ws;
         accMax = maxAcc / ws;
       }
-      blendOverlap = clamp(ws - 1.0, 0.0, 1.0);
+      crowdOverlap = clamp(ws - 1.0, 0.0, 2.0);
+      blendOverlap = min(crowdOverlap, 1.0);
     }
 
     float mergeBlend = smoothstep(0.0, 0.25, blendOverlap);
@@ -319,7 +321,8 @@ half4 main(in float2 fragCoord) {
 
     float smallBevel = min(baseBevel * max(sizeScale / 0.78, 0.15), 0.44 * minHalf);
     localThickness = mix(smallBevel, min(baseBevel, 0.90 * minHalf), smoothstep(0.52, 0.78, sizeScale));
-    float neckClarity = 1.0 - 0.82 * smoothstep(0.06, 0.72, blendOverlap);
+    float crowdDamp = 1.0 - 0.85 * smoothstep(0.85, 1.65, crowdOverlap);
+    float neckClarity = (1.0 - 0.84 * smoothstep(0.05, 0.68, blendOverlap)) * crowdDamp;
     smallRefract = smoothstep(0.30, 0.78, sizeScale) * neckClarity;
     maxShift = mix(0.65 * minHalf, 2.0 * minHalf, smoothstep(0.52, 0.78, sizeScale));
   }

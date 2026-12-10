@@ -19,6 +19,8 @@ public final class GlassMorphMath {
     public static final float MATERIALIZE_EXTRA = 16f;
     /** Floor (px) for keeping the merge union active across positive gaps before clean Level B hand-over. */
     public static final float MERGE_EXIT_K_PX = 0.05f;
+    /** Presence threshold under which a cleanly contained drop can fold into its parent without a pop. */
+    public static final float ABSORB_SEAMLESS_PRESENCE = 0.15f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
     public static float stiffness(float response) {
@@ -126,23 +128,46 @@ public final class GlassMorphMath {
         return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx);
     }
 
-    /** True when the inscribed circle of {@code inner} lies strictly inside the capsule of {@code outer} (0.5 px margin). */
-    public static boolean isContainedIn(float[] inner, float[] outer) {
+    /**
+     * Radial containment margin (px) of {@code inner}'s inscribed circle inside {@code outer}'s capsule
+     * ({@code >= 0.5f} when cleanly contained; {@code -Float.MAX_VALUE} when either rect is empty).
+     */
+    public static float containmentMargin(float[] inner, float[] outer) {
         final float iw = inner[2] - inner[0], ih = inner[3] - inner[1];
         final float ow = outer[2] - outer[0], oh = outer[3] - outer[1];
         if (iw <= 0f || ih <= 0f || ow <= 0f || oh <= 0f) {
-            return false;
+            return -Float.MAX_VALUE;
         }
         final float icx = (inner[0] + inner[2]) * 0.5f, icy = (inner[1] + inner[3]) * 0.5f;
         final float ocx = (outer[0] + outer[2]) * 0.5f, ocy = (outer[1] + outer[3]) * 0.5f;
         final float ir = Math.min(iw, ih) * 0.5f;
         final float ohw = ow * 0.5f, ohh = oh * 0.5f, or = Math.min(ohw, ohh);
-        if (ir > or) {
-            return false;
-        }
         final float dx = Math.max(0f, Math.abs(icx - ocx) - (ohw - or));
         final float dy = Math.max(0f, Math.abs(icy - ocy) - (ohh - or));
-        return Math.hypot(dx, dy) + ir <= or - 0.5f;
+        return or - ir - (float) Math.hypot(dx, dy);
+    }
+
+    /** True when the inscribed circle of {@code inner} lies strictly inside the capsule of {@code outer} (0.5 px margin). */
+    public static boolean isContainedIn(float[] inner, float[] outer) {
+        return containmentMargin(inner, outer) >= 0.5f;
+    }
+
+    /** True when an absorbing drop is hidden inside its partner cleanly enough to hide without a pop. */
+    public static boolean canFinishAbsorb(float presence, float targetPresence, float marginPx,
+                                          float mergeKPx, float finishPresence) {
+        if (targetPresence >= 0.5f || marginPx < 0.5f) {
+            return false;
+        }
+        return presence <= finishPresence
+                || (presence <= ABSORB_SEAMLESS_PRESENCE && marginPx >= Math.max(0.5f, mergeKPx));
+    }
+
+    /** Keeps an absorbing drop visible while still outside its anchor even if spring presence undershoots 0. */
+    public static float absorbVisualPresence(float springP, float distToAnchor, float restDist) {
+        if (restDist <= 1e-3f) {
+            return springP;
+        }
+        return Math.max(springP, clamp01(distToAnchor / restDist));
     }
 
     /**

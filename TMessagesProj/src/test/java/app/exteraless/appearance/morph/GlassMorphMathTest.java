@@ -308,4 +308,41 @@ public class GlassMorphMathTest {
         }
         assertEquals(GlassMorphMath.crossfadeAlpha(0.37f), GlassMorphMath.crossfadeAlpha(1f - 0.63f), 1e-5f);
     }
+
+    @Test
+    public void absorbInterruptedNearZeroReachesFullPresenceWithoutRollback() {
+        final float[] samples = {0.15f, 0.08f, 0.02f, -0.02f};
+        for (float sampleP : samples) {
+            final float[] p = {sampleP, -1.4f};
+            assertTrue(!GlassMorphMath.canFinishAbsorb(p[0], 1f, 10f, 0f, 0.01f));
+            if (p[0] < 0f) {
+                p[0] = 0f;
+            }
+            for (int i = 0; i < 360; i++) {
+                GlassMorphMath.springStep(p, 0, 1f, K, Z, DT);
+                assertTrue(GlassMorphMath.shouldIncludeInMerge(p[0], true, 1f));
+                assertTrue(!GlassMorphMath.canFinishAbsorb(p[0], 1f, 10f, 0f, 0.01f));
+            }
+            assertEquals(1f, p[0], 1e-3f);
+            assertEquals(1f, GlassMorphMath.contentAlpha(p[0], true, false), 1e-6f);
+        }
+    }
+
+    @Test
+    public void containmentMarginSeamlessAbsorbAndVisualPresence() {
+        final float[] outer = {100f, 0f, 144f, 44f};
+        final float[] inside = {111f, 11f, 133f, 33f};
+        final float margin = GlassMorphMath.containmentMargin(inside, outer);
+        assertEquals(11f, margin, 1e-4f);
+        assertEquals(margin >= 0.5f, GlassMorphMath.isContainedIn(inside, outer));
+        assertTrue(GlassMorphMath.containmentMargin(new float[4], outer) < 0f);
+        assertTrue(!GlassMorphMath.canFinishAbsorb(0.10f, 0f, 3f, 5f, 0.01f));
+        assertTrue(GlassMorphMath.canFinishAbsorb(0.10f, 0f, 6f, 5f, 0.01f));
+        assertTrue(GlassMorphMath.canFinishAbsorb(0.008f, 0f, 0.5f, 0f, 0.01f));
+        assertTrue(!GlassMorphMath.canFinishAbsorb(0.008f, 0f, 0.4f, 0f, 0.01f));
+        assertTrue(GlassMorphMath.absorbVisualPresence(-0.02f, 27f, 54f) > 0.45f);
+        assertEquals(0f, GlassMorphMath.absorbVisualPresence(-0.02f, 0f, 54f), 1e-6f);
+        assertEquals(0.25f, GlassMorphMath.absorbVisualPresence(0.25f, 0f, 54f), 1e-6f);
+        assertEquals(-0.02f, GlassMorphMath.absorbVisualPresence(-0.02f, 10f, 0f), 1e-6f);
+    }
 }
