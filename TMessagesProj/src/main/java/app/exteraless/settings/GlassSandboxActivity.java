@@ -215,9 +215,21 @@ public class GlassSandboxActivity extends BaseFragment {
         headerScene.bind(lockBtn, -1f, GlassMorphScene.ROLE_HEADER);
 
         menuBtn.setOnClickListener(v -> toggleClusterEmerge());
-        searchBtn.setOnClickListener(v -> headerScene.pulse(menuBtn));
-        downloadBtn.setOnClickListener(v -> runCascade());
-        lockBtn.setOnClickListener(v -> toggleMaterialize());
+        searchBtn.setOnClickListener(v -> {
+            if (headerScene.isInteractive(v)) {
+                headerScene.pulse(menuBtn);
+            }
+        });
+        downloadBtn.setOnClickListener(v -> {
+            if (headerScene.isInteractive(v)) {
+                runCascade();
+            }
+        });
+        lockBtn.setOnClickListener(v -> {
+            if (headerScene.isInteractive(v)) {
+                toggleMaterialize();
+            }
+        });
 
         fabBtn = makeGlassIcon(context, R.drawable.msg_add);
         soloHost.addView(fabBtn, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 18, 22));
@@ -235,7 +247,11 @@ public class GlassSandboxActivity extends BaseFragment {
         soloScene.bind(fabBtn, -1f, GlassMorphScene.ROLE_ENGINE);
         soloScene.bind(pulsePill, -1f, GlassMorphScene.ROLE_PILL);
 
-        fabBtn.setOnClickListener(v -> runPulse());
+        fabBtn.setOnClickListener(v -> {
+            if (soloScene.isInteractive(v)) {
+                runPulse();
+            }
+        });
         pulsePill.setOnClickListener(v -> runPulse());
 
         statusView = new TextView(context);
@@ -605,12 +621,12 @@ public class GlassSandboxActivity extends BaseFragment {
         materializeVisible = clusterVisible;
         if (clusterVisible) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0f);
-            headerScene.emerge(lockBtn, downloadBtn, 0f);
+            headerScene.emerge(downloadBtn, searchBtn, 0.028f);
+            headerScene.emerge(lockBtn, downloadBtn, 0.056f);
         } else {
             headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0f);
-            headerScene.absorb(searchBtn, menuBtn, 0f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.025f);
+            headerScene.absorb(searchBtn, menuBtn, 0.050f);
         }
     }
 

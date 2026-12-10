@@ -41,6 +41,8 @@ def main() -> int:
         "tintSrc.a > half(1.0)",
         "float localThickness = min(thickness, 0.90 * minHalf);",
         "smallRefract = smoothstep(",
+        "neckClarity",
+        "blendOverlap",
     ):
         need(shader, token, f"merge shader missing {token}")
 
@@ -73,7 +75,8 @@ def main() -> int:
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
     math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
-    for token in ("clamp01(p)", "bridgeRadius(", "isContainedIn(", "chainAnchor(", "crossfadeAlpha(", "contentAlpha(", "glassAlpha("):
+    for token in ("clamp01(p)", "bridgeRadius(", "isContainedIn(", "chainAnchor(", "crossfadeAlpha(",
+                  "shouldIncludeInMerge(", "shouldMergePair(", "MERGE_EXIT_K_PX", "contentAlpha(", "glassAlpha("):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -96,6 +99,11 @@ def main() -> int:
         "MATERIALIZE_STIFFNESS_SCALE",
         "BLUR_EPSILON",
         "drawGlassSubpixel(",
+        "public boolean isInteractive(",
+        "setClickable(false)",
+        "ABSORB_FINISH_PRESENCE",
+        "shouldIncludeInMerge(",
+        "shouldMergePair(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     if "velocityStretch" in scene:
