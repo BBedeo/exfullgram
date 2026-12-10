@@ -87,7 +87,8 @@ def main() -> int:
     for token in ("clamp01(p)", "bridgeRadius(", "containmentMargin(", "isContainedIn(", "canFinishAbsorb(",
                   "absorbVisualPresence(", "chainAnchor(", "crossfadeAlpha(", "shouldIncludeInMerge(",
                   "shouldMergePair(", "MERGE_EXIT_K_PX", "RECOIL_PINCH_KICK", "contentAlpha(", "glassAlpha(",
-                  "smoothstep(0.22f, 0.78f, u)"):
+                  "smoothstep(0.22f, 0.78f, u)", "SEED_INSET_FACTOR", "emergeSeedAnchor(",
+                  "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession("):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -122,6 +123,11 @@ def main() -> int:
         "wasBridged",
         "mergeGlass.setClipToOutline(false);",
         "isMergeCandidate(",
+        "drawnSinceShow",
+        "chainedWait",
+        "relinkForAbsorb(",
+        "liveContainmentMargin(",
+        "shouldKeepMergeSession(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     if "velocityStretch" in scene:
@@ -143,6 +149,8 @@ def main() -> int:
     need(math_test, "absorbInterruptedNearZeroReachesFullPresenceWithoutRollback", "GlassMorphMathTest missing absorb interrupt test")
     need(math_test, "pinchOffAndCoalescenceRecoilPeaksInRangeAndSettlesCleanly", "GlassMorphMathTest missing recoil test")
     need(math_test, "rapidReversalKeepsSymmetricIconVisibilityAndPositiveBridge", "GlassMorphMathTest missing rapid reversal test")
+    need(math_test, "emergeReversedMidwayNeverHidesImmediatelyAndSeedPeeksCloseToEdge", "GlassMorphMathTest missing reverse teleport test")
+    need(math_test, "mergeSessionLatchHoldsBetweenWaveLinksAndReleasesOnce", "GlassMorphMathTest missing merge session latch test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (
