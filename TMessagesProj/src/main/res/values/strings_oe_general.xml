@@ -278,9 +278,12 @@
     <string name="OEGlassSandboxNewEngineInfo">Spring morph engine</string>
     <string name="OEGlassSandboxLegacyInfo">Legacy (current code)</string>
     <string name="OEGlassSandboxBridge">Liquid bridge</string>
+    <string name="OEGlassSandboxForceMerge">Force [merge] (k=0)</string>
     <string name="OEGlassSandboxPreset">Preset</string>
     <string name="OEGlassSandboxPresetCustom">Custom</string>
     <string name="OEGlassSandboxSceneHeader">Header cluster</string>
+    <string name="OEGlassSandboxScenePair">1 button from ⋮</string>
+    <string name="OEGlassSandboxSceneToolbar">Shared pill</string>
     <string name="OEGlassSandboxSceneSolo">Solo / Pulse</string>
     <string name="OEGlassSandboxActionEmerge">Emerge / absorb</string>
     <string name="OEGlassSandboxActionCascade">Cascade</string>

@@ -47,6 +47,8 @@ def main() -> int:
         "crowdDamp",
         "neckRim",
         "1.0 - smoothstep(0.0, nearK, deltaD)",
+        "edgeScale",
+        "aaSd",
     ):
         need(shader, token, f"merge shader missing {token}")
     if "float edgeStable" in shader:
@@ -128,6 +130,7 @@ def main() -> int:
         "relinkForAbsorb(",
         "liveContainmentMargin(",
         "shouldKeepMergeSession(",
+        "setForceMergeZeroK(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     if "velocityStretch" in scene:
@@ -160,6 +163,9 @@ def main() -> int:
         "headerScene.draw(",
         "GlassMorphTextView",
         "mergeFailureReason(",
+        "OEGlassSandboxScenePair",
+        "OEGlassSandboxSceneToolbar",
+        "OEGlassSandboxForceMerge",
     ):
         need(sandbox, token, f"GlassSandboxActivity missing {token}")
     if "beginRecording(" in sandbox:
@@ -175,7 +181,8 @@ def main() -> int:
 
     for locale in ("values/strings_oe_general.xml", "values-ru-rRU/strings_oe_general.xml"):
         xml = read(MAIN / f"res/{locale}")
-        for key in ("OEGeneralDebugHeader", "OEGeneralGlassSandbox", "OEGlassSandboxNewEngine"):
+        for key in ("OEGeneralDebugHeader", "OEGeneralGlassSandbox", "OEGlassSandboxNewEngine",
+                    "OEGlassSandboxForceMerge", "OEGlassSandboxScenePair", "OEGlassSandboxSceneToolbar"):
             need(xml, key, f"{locale} missing {key}")
 
     if errors:

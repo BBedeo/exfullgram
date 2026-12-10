@@ -197,8 +197,8 @@ public class GlassMorphMathTest {
         assertTrue(GlassMorphMath.shouldIncludeInMerge(0.5f, false, 1f));
 
         assertTrue(GlassMorphMath.shouldMergePair(0f, -2f));
-        assertTrue(!GlassMorphMath.shouldMergePair(GlassMorphMath.MERGE_EXIT_K_PX, 0.01f));
-        assertTrue(!GlassMorphMath.shouldMergePair(2.4f, 2f));
+        assertTrue(!GlassMorphMath.shouldMergePair(GlassMorphMath.MERGE_EXIT_K_PX, 2f));
+        assertTrue(GlassMorphMath.shouldMergePair(0.10f, 2f));
         assertTrue(GlassMorphMath.shouldMergePair(2.6f, 2f));
     }
 
@@ -429,10 +429,12 @@ public class GlassMorphMathTest {
 
     @Test
     public void mergeSessionLatchHoldsBetweenWaveLinksAndReleasesOnce() {
-        assertTrue(!GlassMorphMath.shouldKeepMergeSession(false, false, true, false));
-        assertTrue(GlassMorphMath.shouldKeepMergeSession(false, true, false, false));
-        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, true, false));
-        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, false, true));
-        assertTrue(!GlassMorphMath.shouldKeepMergeSession(true, false, false, false));
+        assertTrue(!GlassMorphMath.shouldKeepMergeSession(false, false, true, false, false, 0f));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(false, true, false, false, false, 0f));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(false, false, false, false, false, 0.1f));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, true, false, false, 0f));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, false, true, false, 0f));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, false, false, true, 0f));
+        assertTrue(!GlassMorphMath.shouldKeepMergeSession(true, false, false, false, false, GlassMorphMath.MERGE_EXIT_K_PX));
     }
 }

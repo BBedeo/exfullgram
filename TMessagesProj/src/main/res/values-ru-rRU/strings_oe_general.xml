@@ -275,9 +275,12 @@
     <string name="OEGlassSandboxNewEngineInfo">Пружинный движок морфинга</string>
     <string name="OEGlassSandboxLegacyInfo">Legacy (текущий код)</string>
     <string name="OEGlassSandboxBridge">Жидкая перемычка</string>
+    <string name="OEGlassSandboxForceMerge">Принудительно [merge] (k=0)</string>
     <string name="OEGlassSandboxPreset">Пресет</string>
     <string name="OEGlassSandboxPresetCustom">Свой</string>
     <string name="OEGlassSandboxSceneHeader">Кластер шапки</string>
+    <string name="OEGlassSandboxScenePair">1 кнопка из ⋮</string>
+    <string name="OEGlassSandboxSceneToolbar">Общая пилюля</string>
     <string name="OEGlassSandboxSceneSolo">Соло / Пульс</string>
     <string name="OEGlassSandboxActionEmerge">Выплыть / втечь</string>
     <string name="OEGlassSandboxActionCascade">Каскад</string>

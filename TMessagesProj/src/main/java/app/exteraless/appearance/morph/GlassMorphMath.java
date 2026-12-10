@@ -128,9 +128,9 @@ public final class GlassMorphMath {
         return presence > 0.001f || (transitioning && targetPresence >= 0.5f);
     }
 
-    /** True while two drops overlap or {@code kPx} sustains a connected concave neck across their gap. */
+    /** True while two drops overlap or any visible SDF blend radius remains above {@link #MERGE_EXIT_K_PX}. */
     public static boolean shouldMergePair(float kPx, float edgeGapPx) {
-        return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx * 1.25f);
+        return edgeGapPx <= 0f || kPx > MERGE_EXIT_K_PX;
     }
 
     /**
@@ -185,15 +185,17 @@ public final class GlassMorphMath {
     }
 
     /**
-     * Hysteresis latch keeping Level B active across gaps between queued wave links or approaching absorb drops so
-     * rendering and status transition cleanly once per wave without mid-animation [merge]/[idle] flicker.
+     * Hysteresis latch keeping Level B active continuously while any overlap/bridge remains ({@code k > MERGE_EXIT_K_PX})
+     * or any emerge/absorb transition (including queued wave links) is still alive, exiting to idle only once every neck
+     * has fully decayed to 0 and cluster transitions have finished.
      */
     public static boolean shouldKeepMergeSession(boolean wasMerging, boolean anyUnseparated,
-                                                 boolean anyPendingWave, boolean anyAbsorbing) {
-        if (anyUnseparated) {
+                                                 boolean anyPendingWave, boolean anyAbsorbing,
+                                                 boolean anyActiveTransition, float maxEffectiveKPx) {
+        if (anyUnseparated || maxEffectiveKPx > MERGE_EXIT_K_PX) {
             return true;
         }
-        return wasMerging && (anyPendingWave || anyAbsorbing);
+        return wasMerging && (anyPendingWave || anyAbsorbing || anyActiveTransition);
     }
 
     /**

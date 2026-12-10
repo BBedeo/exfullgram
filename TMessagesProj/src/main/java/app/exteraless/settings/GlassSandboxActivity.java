@@ -3,18 +3,22 @@ package app.exteraless.settings;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +29,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -36,10 +41,12 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
@@ -48,6 +55,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassMorphMath;
 import app.exteraless.appearance.morph.GlassMorphScene;
 import app.exteraless.appearance.morph.GlassMorphTextView;
 import app.exteraless.appearance.morph.LiquidGlassPreset;
@@ -89,24 +97,39 @@ public class GlassSandboxActivity extends BaseFragment {
     private int snapshotW, snapshotH;
     private boolean backdropDirty = true;
 
-    private BlurredBackgroundDrawableViewFactory factory;
-    private GlassMorphScene headerScene, soloScene;
-    private FrameLayout stage, backdrop, headerHost, soloHost;
+    private static final int MODE_HEADER = 0, MODE_PAIR = 1, MODE_TOOLBAR = 2, MODE_SOLO = 3;
 
-    private ImageView menuBtn, searchBtn, downloadBtn, lockBtn, fabBtn;
+    private BlurredBackgroundDrawableViewFactory factory;
+    private GlassMorphScene headerScene, pairScene, soloScene;
+    private FrameLayout stage, backdrop, headerHost, pairHost, toolbarHost, soloHost;
+
+    private ImageView menuBtn, searchBtn, downloadBtn, lockBtn, pairMenuBtn, pairSearchBtn, toolbarMenuBtn, fabBtn;
+    private final ImageView[] toolbarItems = new ImageView[3];
+    private final float[] toolbarBlurs = {-1f, -1f, -1f};
+    private final float[] toolbarSpring = {1f, 0f};
+    private BlurredBackgroundDrawable toolbarGlass;
+    private boolean toolbarExpanded = true;
+    private boolean toolbarRunning;
+    private long toolbarLastNanos;
+    private float toolbarLegacyTime = -1f;
+    private boolean toolbarLegacyIn;
+    private final Choreographer.FrameCallback toolbarFrame = this::onToolbarFrame;
+
     private GlassMorphTextView pulsePill;
-    private TextView headerTabBtn, soloTabBtn, statusView;
-    private TextCheckCell engineToggleCell, bridgeToggleCell;
+    private TextView headerTabBtn, pairTabBtn, toolbarTabBtn, soloTabBtn, statusView;
+    private TextCheckCell engineToggleCell, bridgeToggleCell, forceMergeToggleCell;
     private TextSettingsCell presetCell;
 
-    private boolean soloMode;
+    private int sceneMode = MODE_HEADER;
     private boolean legacyMode;
     private boolean bridgeAllowed = true;
+    private boolean forceMergeZeroK;
     private int presetIndex;
     private LiquidGlassPreset currentPreset = LiquidGlassPreset.IOS_EXACT;
     private boolean pulseEdited;
 
     private boolean clusterVisible = true;
+    private boolean pairVisible = true;
     private boolean soloVisible = true;
     private boolean materializeVisible = true;
 
@@ -183,6 +206,50 @@ public class GlassSandboxActivity extends BaseFragment {
         headerHost.setClipChildren(false);
         stage.addView(headerHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
+        pairHost = new FrameLayout(context) {
+            @Override
+            protected void dispatchDraw(@NonNull Canvas canvas) {
+                final long t0 = System.nanoTime();
+                if (pairScene != null) {
+                    pairScene.draw(canvas);
+                }
+                recordDrawTiming((System.nanoTime() - t0) / 1e6f);
+                super.dispatchDraw(canvas);
+            }
+        };
+        pairHost.setClipChildren(false);
+        pairHost.setVisibility(View.GONE);
+        stage.addView(pairHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+        toolbarHost = new FrameLayout(context) {
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                applyToolbarState();
+            }
+
+            @Override
+            protected void dispatchDraw(@NonNull Canvas canvas) {
+                final long t0 = System.nanoTime();
+                drawToolbarGlass(canvas);
+                recordDrawTiming((System.nanoTime() - t0) / 1e6f);
+                super.dispatchDraw(canvas);
+            }
+        };
+        toolbarHost.setClipChildren(false);
+        toolbarHost.setVisibility(View.GONE);
+        toolbarHost.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(@NonNull View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(@NonNull View v) {
+                stopToolbarLoop();
+            }
+        });
+        stage.addView(toolbarHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
         soloHost = new FrameLayout(context) {
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -199,7 +266,15 @@ public class GlassSandboxActivity extends BaseFragment {
         stage.addView(soloHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         headerScene = new GlassMorphScene(headerHost, factory, colors);
+        pairScene = new GlassMorphScene(pairHost, factory, colors);
         soloScene = new GlassMorphScene(soloHost, factory, colors);
+
+        toolbarGlass = factory.create(toolbarHost, colors);
+        toolbarGlass.setLiquidGlassEffectAllowed();
+        toolbarGlass.setHeaderGlassLens(true);
+        toolbarGlass.setPadding(dp(10));
+        toolbarGlass.setClipToOutline(!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LiquidGlassEffect.engineActive()));
+        toolbarGlass.updateColors();
 
         menuBtn = makeGlassIcon(context, R.drawable.ic_ab_other);
         searchBtn = makeGlassIcon(context, R.drawable.msg_search);
@@ -232,6 +307,32 @@ public class GlassSandboxActivity extends BaseFragment {
                 toggleMaterialize();
             }
         });
+
+        pairMenuBtn = makeGlassIcon(context, R.drawable.ic_ab_other);
+        pairSearchBtn = makeGlassIcon(context, R.drawable.msg_search);
+        pairHost.addView(pairMenuBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
+        pairHost.addView(pairSearchBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 68, 0));
+        pairScene.bind(pairMenuBtn, -1f, GlassMorphScene.ROLE_MENU);
+        pairScene.bind(pairSearchBtn, -1f, GlassMorphScene.ROLE_HEADER);
+        pairMenuBtn.setOnClickListener(v -> togglePairEmerge());
+        pairSearchBtn.setOnClickListener(v -> {
+            if (pairScene.isInteractive(v)) {
+                pairScene.pulse(pairMenuBtn);
+            }
+        });
+
+        toolbarMenuBtn = makeGlassIcon(context, R.drawable.ic_ab_other);
+        toolbarItems[0] = makeGlassIcon(context, R.drawable.msg_search);
+        toolbarItems[1] = makeGlassIcon(context, R.drawable.msg_download);
+        toolbarItems[2] = makeGlassIcon(context, R.drawable.msg_secret);
+        toolbarHost.addView(toolbarMenuBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
+        toolbarHost.addView(toolbarItems[0], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 60, 0));
+        toolbarHost.addView(toolbarItems[1], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 106, 0));
+        toolbarHost.addView(toolbarItems[2], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 152, 0));
+        toolbarMenuBtn.setOnClickListener(v -> toggleToolbarExpand());
+        for (ImageView item : toolbarItems) {
+            item.setOnClickListener(v -> toggleToolbarExpand());
+        }
 
         fabBtn = makeGlassIcon(context, R.drawable.msg_add);
         soloHost.addView(fabBtn, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 18, 22));
@@ -290,6 +391,7 @@ public class GlassSandboxActivity extends BaseFragment {
         engineToggleCell.setOnClickListener(v -> {
             legacyMode = !legacyMode;
             headerScene.setLegacy(legacyMode);
+            pairScene.setLegacy(legacyMode);
             soloScene.setLegacy(legacyMode);
             updateEngineToggleCell();
             updateBridgeToggleState();
@@ -307,10 +409,27 @@ public class GlassSandboxActivity extends BaseFragment {
             bridgeAllowed = !bridgeAllowed;
             bridgeToggleCell.setChecked(bridgeAllowed);
             headerScene.setBridgeAllowed(bridgeAllowed);
+            pairScene.setBridgeAllowed(bridgeAllowed);
             soloScene.setBridgeAllowed(bridgeAllowed);
             refreshStatusText();
         });
         controls.addView(bridgeToggleCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        forceMergeToggleCell = new TextCheckCell(context, getResourceProvider());
+        forceMergeToggleCell.setBackground(Theme.getSelectorDrawable(false));
+        forceMergeToggleCell.setTextAndCheck(getString(R.string.OEGlassSandboxForceMerge), forceMergeZeroK, true);
+        forceMergeToggleCell.setOnClickListener(v -> {
+            if (legacyMode) {
+                return;
+            }
+            forceMergeZeroK = !forceMergeZeroK;
+            forceMergeToggleCell.setChecked(forceMergeZeroK);
+            headerScene.setForceMergeZeroK(forceMergeZeroK);
+            pairScene.setForceMergeZeroK(forceMergeZeroK);
+            soloScene.setForceMergeZeroK(forceMergeZeroK);
+            refreshStatusText();
+        });
+        controls.addView(forceMergeToggleCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         presetCell = new TextSettingsCell(context, getResourceProvider());
         presetCell.setBackground(Theme.getSelectorDrawable(false));
@@ -322,6 +441,7 @@ public class GlassSandboxActivity extends BaseFragment {
                 0.10f, 1.00f, 0.05f, timeScale, val -> String.format(Locale.US, "%.2fx", val), val -> {
                     timeScale = val;
                     headerScene.setTimeScale(val);
+                    pairScene.setTimeScale(val);
                     soloScene.setTimeScale(val);
                     pulsePill.setTimeScale(val);
                 });
@@ -470,25 +590,45 @@ public class GlassSandboxActivity extends BaseFragment {
         if (headerScene != null) {
             headerScene.invalidateGlass();
         }
+        if (pairScene != null) {
+            pairScene.invalidateGlass();
+        }
+        if (toolbarGlass != null) {
+            toolbarGlass.invalidateDisplayList();
+        }
         if (soloScene != null) {
             soloScene.invalidateGlass();
         }
     }
 
     private void addSceneTabs(Context context, LinearLayout parent) {
-        final LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(14), dp(12), dp(14), dp(4));
+        final LinearLayout row1 = new LinearLayout(context);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setPadding(dp(14), dp(12), dp(14), dp(3));
 
         headerTabBtn = makePillButton(context, getString(R.string.OEGlassSandboxSceneHeader), true);
+        pairTabBtn = makePillButton(context, getString(R.string.OEGlassSandboxScenePair), false);
+
+        headerTabBtn.setOnClickListener(v -> setSceneMode(MODE_HEADER));
+        pairTabBtn.setOnClickListener(v -> setSceneMode(MODE_PAIR));
+
+        row1.addView(headerTabBtn, LayoutHelper.createLinear(0, 36, 1f, 0, 0, 6, 0));
+        row1.addView(pairTabBtn, LayoutHelper.createLinear(0, 36, 1f, 6, 0, 0, 0));
+        parent.addView(row1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        final LinearLayout row2 = new LinearLayout(context);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setPadding(dp(14), dp(3), dp(14), dp(4));
+
+        toolbarTabBtn = makePillButton(context, getString(R.string.OEGlassSandboxSceneToolbar), false);
         soloTabBtn = makePillButton(context, getString(R.string.OEGlassSandboxSceneSolo), false);
 
-        headerTabBtn.setOnClickListener(v -> setSoloMode(false));
-        soloTabBtn.setOnClickListener(v -> setSoloMode(true));
+        toolbarTabBtn.setOnClickListener(v -> setSceneMode(MODE_TOOLBAR));
+        soloTabBtn.setOnClickListener(v -> setSceneMode(MODE_SOLO));
 
-        row.addView(headerTabBtn, LayoutHelper.createLinear(0, 36, 1f, 0, 0, 6, 0));
-        row.addView(soloTabBtn, LayoutHelper.createLinear(0, 36, 1f, 6, 0, 0, 0));
-        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        row2.addView(toolbarTabBtn, LayoutHelper.createLinear(0, 36, 1f, 0, 0, 6, 0));
+        row2.addView(soloTabBtn, LayoutHelper.createLinear(0, 36, 1f, 6, 0, 0, 0));
+        parent.addView(row2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
     private void addActionButtons(Context context, LinearLayout parent) {
@@ -500,8 +640,12 @@ public class GlassSandboxActivity extends BaseFragment {
         final TextView cascadeBtn = makePillButton(context, getString(R.string.OEGlassSandboxActionCascade), false);
         final TextView resetBtn = makePillButton(context, getString(R.string.OEGlassSandboxActionReset), false);
         emergeBtn.setOnClickListener(v -> {
-            if (soloMode) {
+            if (sceneMode == MODE_SOLO) {
                 toggleSoloEmerge();
+            } else if (sceneMode == MODE_PAIR) {
+                togglePairEmerge();
+            } else if (sceneMode == MODE_TOOLBAR) {
+                toggleToolbarExpand();
             } else {
                 toggleClusterEmerge();
             }
@@ -606,13 +750,17 @@ public class GlassSandboxActivity extends BaseFragment {
         return binding;
     }
 
-    private void setSoloMode(boolean solo) {
+    private void setSceneMode(int mode) {
         cancelPending();
-        soloMode = solo;
-        headerHost.setVisibility(solo ? View.GONE : View.VISIBLE);
-        soloHost.setVisibility(solo ? View.VISIBLE : View.GONE);
-        stylePillButton(headerTabBtn, !solo);
-        stylePillButton(soloTabBtn, solo);
+        sceneMode = mode;
+        headerHost.setVisibility(mode == MODE_HEADER ? View.VISIBLE : View.GONE);
+        pairHost.setVisibility(mode == MODE_PAIR ? View.VISIBLE : View.GONE);
+        toolbarHost.setVisibility(mode == MODE_TOOLBAR ? View.VISIBLE : View.GONE);
+        soloHost.setVisibility(mode == MODE_SOLO ? View.VISIBLE : View.GONE);
+        stylePillButton(headerTabBtn, mode == MODE_HEADER);
+        stylePillButton(pairTabBtn, mode == MODE_PAIR);
+        stylePillButton(toolbarTabBtn, mode == MODE_TOOLBAR);
+        stylePillButton(soloTabBtn, mode == MODE_SOLO);
         stage.invalidate();
         refreshStatusText();
     }
@@ -632,6 +780,183 @@ public class GlassSandboxActivity extends BaseFragment {
         }
     }
 
+    private void togglePairEmerge() {
+        cancelPending();
+        pairVisible = !pairVisible;
+        if (pairVisible) {
+            pairScene.emerge(pairSearchBtn, pairMenuBtn, 0f);
+        } else {
+            pairScene.absorb(pairSearchBtn, pairMenuBtn, 0f);
+        }
+    }
+
+    private void toggleToolbarExpand() {
+        cancelPending();
+        toolbarExpanded = !toolbarExpanded;
+        if (!LiquidGlassTuning.motionEnabled() || toolbarHost.getWidth() <= 0 || toolbarHost.getHeight() <= 0) {
+            stopToolbarLoop();
+            toolbarLegacyTime = -1f;
+            toolbarSpring[0] = toolbarExpanded ? 1f : 0f;
+            toolbarSpring[1] = 0f;
+            applyToolbarState();
+            toolbarHost.invalidate();
+            return;
+        }
+        if (legacyMode) {
+            toolbarLegacyIn = toolbarExpanded;
+            toolbarLegacyTime = 0f;
+        } else {
+            toolbarLegacyTime = -1f;
+        }
+        if (toolbarExpanded) {
+            for (ImageView item : toolbarItems) {
+                item.setVisibility(View.VISIBLE);
+            }
+        }
+        startToolbarLoop();
+    }
+
+    private void startToolbarLoop() {
+        if (!toolbarRunning) {
+            toolbarRunning = true;
+            toolbarLastNanos = 0;
+            Choreographer.getInstance().postFrameCallback(toolbarFrame);
+        }
+        toolbarHost.invalidate();
+    }
+
+    private void stopToolbarLoop() {
+        toolbarRunning = false;
+        Choreographer.getInstance().removeFrameCallback(toolbarFrame);
+    }
+
+    private void onToolbarFrame(long frameTimeNanos) {
+        if (!toolbarRunning) {
+            return;
+        }
+        float dt = toolbarLastNanos == 0 ? 1f / 120f : (frameTimeNanos - toolbarLastNanos) / 1e9f;
+        toolbarLastNanos = frameTimeNanos;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            final float scale = ValueAnimator.getDurationScale();
+            if (scale > 0f) {
+                dt /= scale;
+            }
+        }
+        dt = Math.max(0f, Math.min(dt, 1f / 30f)) * timeScale;
+        final float target = toolbarExpanded ? 1f : 0f;
+        final boolean moving;
+        if (toolbarLegacyTime >= 0f) {
+            toolbarLegacyTime += dt / 0.35f;
+            final float t = Math.min(1f, toolbarLegacyTime);
+            final float e = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(t);
+            toolbarSpring[0] = toolbarLegacyIn ? e : 1f - e;
+            toolbarSpring[1] = 0f;
+            moving = t < 1f;
+            if (!moving) {
+                toolbarLegacyTime = -1f;
+            }
+        } else {
+            GlassMorphMath.springStep(toolbarSpring, 0, target, currentPreset.stiffness, currentPreset.damping, dt);
+            moving = !GlassMorphMath.atRest(toolbarSpring[0], toolbarSpring[1], target);
+            if (!moving) {
+                toolbarSpring[0] = target;
+                toolbarSpring[1] = 0f;
+            }
+        }
+        applyToolbarState();
+        toolbarHost.invalidate();
+        if (moving) {
+            Choreographer.getInstance().postFrameCallback(toolbarFrame);
+        } else {
+            toolbarRunning = false;
+        }
+    }
+
+    private void applyToolbarState() {
+        if (toolbarHost == null || toolbarHost.getWidth() <= 0) {
+            return;
+        }
+        final int collapsedW = dp(44), expandedW = dp(182);
+        final float curW = Math.max(collapsedW, GlassMorphMath.lerp(collapsedW, expandedW, toolbarSpring[0]));
+        final boolean keepVisible = toolbarExpanded || toolbarRunning;
+        for (int idx = 0; idx < toolbarItems.length; idx++) {
+            final ImageView item = toolbarItems[idx];
+            if (!keepVisible) {
+                item.setVisibility(View.GONE);
+                item.setAlpha(0f);
+                item.setEnabled(false);
+                item.setClickable(false);
+                setToolbarItemBlur(idx, item, 0f);
+                continue;
+            }
+            if (item.getVisibility() != View.VISIBLE) {
+                item.setVisibility(View.VISIBLE);
+            }
+            final float revealStart = dp(44 + idx * 36);
+            final float localU = GlassMorphMath.clamp01((curW - revealStart) / dp(40));
+            final float alpha = GlassMorphMath.smoothstep(0.05f, 0.95f, localU);
+            final float sc = GlassMorphMath.lerp(0.68f, 1f, alpha);
+            item.setAlpha(alpha);
+            item.setScaleX(sc);
+            item.setScaleY(sc);
+            item.setTranslationX(GlassMorphMath.lerp(dp(12), 0f, alpha));
+            setToolbarItemBlur(idx, item,
+                    alpha > 0.001f ? currentPreset.blur * 0.45f * AndroidUtilities.density * (1f - alpha) : 0f);
+            final boolean interactive = toolbarExpanded && alpha >= 0.65f;
+            item.setEnabled(interactive);
+            item.setClickable(interactive);
+        }
+    }
+
+    private void setToolbarItemBlur(int idx, ImageView item, float radius) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        if (radius < 0.1f) {
+            radius = 0f;
+        }
+        final float step = radius < 2f ? 0.05f : 0.2f;
+        if (Math.abs(toolbarBlurs[idx] - radius) < step && (radius == 0f) == (toolbarBlurs[idx] == 0f)) {
+            return;
+        }
+        toolbarBlurs[idx] = radius;
+        item.setRenderEffect(radius == 0f ? null : RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL));
+    }
+
+    private void drawToolbarGlass(Canvas canvas) {
+        if (toolbarGlass == null || toolbarHost.getWidth() <= 0 || toolbarHost.getHeight() <= 0) {
+            return;
+        }
+        final int pad = dp(10);
+        final float collapsedW = dp(44), expandedW = dp(182);
+        final float w = Math.max(collapsedW, GlassMorphMath.lerp(collapsedW, expandedW, toolbarSpring[0]));
+        final float h = dp(44);
+        final float r = toolbarHost.getWidth() - dp(14);
+        final float l = r - w;
+        final float cy = toolbarHost.getHeight() * 0.5f;
+        final float t = cy - h * 0.5f, b = cy + h * 0.5f;
+        final int il = Math.round(l), it = Math.round(t);
+        final int ir = Math.max(il + 1, Math.round(r)), ib = Math.max(it + 1, Math.round(b));
+        final float bw = ir - il, bh = ib - it;
+        final float sx = bw > 0f ? w / bw : 1f, sy = bh > 0f ? h / bh : 1f;
+        final float dx = (l + r) * 0.5f - (il + ir) * 0.5f;
+        final float dy = (t + b) * 0.5f - (it + ib) * 0.5f;
+        final float maxR = Math.min(bw, bh) * 0.5f;
+        toolbarGlass.setClipToOutline(!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LiquidGlassEffect.engineActive()));
+        toolbarGlass.setRadius(Math.min(dp(22) / Math.max(Math.min(sx, sy), 1e-4f), maxR));
+        toolbarGlass.setBounds(il - pad, it - pad, ir + pad, ib + pad);
+        toolbarGlass.setAlpha(255);
+        if (Math.abs(dx) > 1e-4f || Math.abs(dy) > 1e-4f || Math.abs(sx - 1f) > 1e-3f || Math.abs(sy - 1f) > 1e-3f) {
+            canvas.save();
+            canvas.translate(dx, dy);
+            canvas.scale(sx, sy, (il + ir) * 0.5f, (it + ib) * 0.5f);
+            toolbarGlass.draw(canvas);
+            canvas.restore();
+        } else {
+            toolbarGlass.draw(canvas);
+        }
+    }
+
     private void toggleSoloEmerge() {
         cancelPending();
         soloVisible = !soloVisible;
@@ -644,8 +969,8 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void runCascade() {
         cancelPending();
-        if (soloMode) {
-            setSoloMode(false);
+        if (sceneMode != MODE_HEADER) {
+            setSceneMode(MODE_HEADER);
         }
         clusterVisible = !clusterVisible;
         materializeVisible = clusterVisible;
@@ -663,10 +988,13 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void toggleMaterialize() {
         cancelPending();
-        if (soloMode) {
+        if (sceneMode == MODE_SOLO) {
             soloVisible = !soloVisible;
             soloScene.materialize(fabBtn, soloVisible);
         } else {
+            if (sceneMode != MODE_HEADER) {
+                setSceneMode(MODE_HEADER);
+            }
             materializeVisible = !materializeVisible;
             headerScene.materialize(lockBtn, materializeVisible);
         }
@@ -674,11 +1002,16 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void runPulse() {
         cancelPending();
-        if (soloMode) {
+        if (sceneMode == MODE_SOLO) {
             pulseEdited = !pulseEdited;
             pulsePill.setText(getString(pulseEdited ? R.string.OEGlassSandboxPulseDone : R.string.OEGlassSandboxPulseEdit), !legacyMode);
             soloScene.pulse(pulsePill);
+        } else if (sceneMode == MODE_PAIR) {
+            pairScene.pulse(pairMenuBtn);
         } else {
+            if (sceneMode != MODE_HEADER) {
+                setSceneMode(MODE_HEADER);
+            }
             headerScene.pulse(menuBtn);
         }
     }
@@ -687,26 +1020,43 @@ public class GlassSandboxActivity extends BaseFragment {
         cancelPending();
         legacyMode = false;
         bridgeAllowed = true;
+        forceMergeZeroK = false;
         clusterVisible = true;
+        pairVisible = true;
+        toolbarExpanded = true;
         soloVisible = true;
         materializeVisible = true;
         pulseEdited = false;
         timeScale = 1f;
         headerScene.setLegacy(false);
+        pairScene.setLegacy(false);
         soloScene.setLegacy(false);
         headerScene.setBridgeAllowed(true);
+        pairScene.setBridgeAllowed(true);
         soloScene.setBridgeAllowed(true);
+        headerScene.setForceMergeZeroK(false);
+        pairScene.setForceMergeZeroK(false);
+        soloScene.setForceMergeZeroK(false);
         headerScene.setTimeScale(1f);
+        pairScene.setTimeScale(1f);
         soloScene.setTimeScale(1f);
         pulsePill.setTimeScale(1f);
         timeScaleSlider.setValue(1f);
         applyPreset(LiquidGlassPreset.IOS_EXACT, 0);
         updateEngineToggleCell();
         updateBridgeToggleState();
+        forceMergeToggleCell.setChecked(false);
         pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit), false);
         headerScene.emerge(searchBtn, menuBtn, 0f);
         headerScene.emerge(downloadBtn, searchBtn, 0f);
         headerScene.emerge(lockBtn, downloadBtn, 0f);
+        pairScene.emerge(pairSearchBtn, pairMenuBtn, 0f);
+        stopToolbarLoop();
+        toolbarLegacyTime = -1f;
+        toolbarSpring[0] = 1f;
+        toolbarSpring[1] = 0f;
+        applyToolbarState();
+        toolbarHost.invalidate();
         soloScene.emerge(fabBtn, pulsePill, 0f);
         refreshStatusText();
     }
@@ -743,6 +1093,7 @@ public class GlassSandboxActivity extends BaseFragment {
 
         presetCell.setTextAndValue(getString(R.string.OEGlassSandboxPreset), preset.name, true);
         headerScene.setPreset(preset);
+        pairScene.setPreset(preset);
         soloScene.setPreset(preset);
         refreshStatusText();
     }
@@ -754,6 +1105,7 @@ public class GlassSandboxActivity extends BaseFragment {
                 band, refraction, specular, tint, chroma, blur);
         presetCell.setTextAndValue(getString(R.string.OEGlassSandboxPreset), currentPreset.name, true);
         headerScene.setPreset(currentPreset);
+        pairScene.setPreset(currentPreset);
         soloScene.setPreset(currentPreset);
         refreshStatusText();
     }
@@ -767,11 +1119,26 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void updateBridgeToggleState() {
         bridgeToggleCell.setEnabled(!legacyMode, null);
+        forceMergeToggleCell.setEnabled(!legacyMode, null);
+    }
+
+    @Nullable
+    private GlassMorphScene activeScene() {
+        switch (sceneMode) {
+            case MODE_PAIR:
+                return pairScene;
+            case MODE_TOOLBAR:
+                return null;
+            case MODE_SOLO:
+                return soloScene;
+            default:
+                return headerScene;
+        }
     }
 
     private void recordDrawTiming(float ms) {
         lastDrawMs = ms;
-        final GlassMorphScene active = soloMode ? soloScene : headerScene;
+        final GlassMorphScene active = activeScene();
         final boolean nowMerging = active != null && active.isMerging();
         final long now = SystemClock.uptimeMillis();
         if (nowMerging != lastReportedMerging && statusView != null && !statusScheduled) {
@@ -789,7 +1156,7 @@ public class GlassSandboxActivity extends BaseFragment {
         if (statusView == null) {
             return;
         }
-        final GlassMorphScene active = soloMode ? soloScene : headerScene;
+        final GlassMorphScene active = activeScene();
         lastReportedMerging = active != null && active.isMerging();
         final String text;
         if (legacyMode) {
@@ -798,9 +1165,13 @@ public class GlassSandboxActivity extends BaseFragment {
             text = getString(R.string.OEGlassSandboxStatusMotionOff);
         } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             text = getString(R.string.OEGlassSandboxStatusLevelA);
+        } else if (sceneMode == MODE_TOOLBAR) {
+            text = LocaleController.formatString(R.string.OEGlassSandboxStatusLevelB, lastDrawMs) + " [pill]";
         } else if (active != null && active.bridgeAvailable()) {
-            text = LocaleController.formatString(R.string.OEGlassSandboxStatusLevelB, lastDrawMs)
-                    + (lastReportedMerging ? " [merge]" : " [idle]");
+            final String tag = (active.isForceMergeZeroK() && lastReportedMerging)
+                    ? " [merge k=0]"
+                    : (lastReportedMerging ? " [merge]" : " [idle]");
+            text = LocaleController.formatString(R.string.OEGlassSandboxStatusLevelB, lastDrawMs) + tag;
         } else {
             String suffix = "";
             if (bridgeAllowed) {
@@ -842,6 +1213,7 @@ public class GlassSandboxActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         cancelPending();
+        stopToolbarLoop();
         if (statusView != null) {
             statusView.removeCallbacks(statusUpdater);
         }
