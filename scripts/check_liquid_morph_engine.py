@@ -43,6 +43,8 @@ def main() -> int:
         "smallRefract = smoothstep(",
         "neckClarity",
         "blendOverlap",
+        "crowdOverlap",
+        "crowdDamp",
     ):
         need(shader, token, f"merge shader missing {token}")
 
@@ -75,8 +77,9 @@ def main() -> int:
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
     math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
-    for token in ("clamp01(p)", "bridgeRadius(", "isContainedIn(", "chainAnchor(", "crossfadeAlpha(",
-                  "shouldIncludeInMerge(", "shouldMergePair(", "MERGE_EXIT_K_PX", "contentAlpha(", "glassAlpha("):
+    for token in ("clamp01(p)", "bridgeRadius(", "containmentMargin(", "isContainedIn(", "canFinishAbsorb(",
+                  "absorbVisualPresence(", "chainAnchor(", "crossfadeAlpha(", "shouldIncludeInMerge(",
+                  "shouldMergePair(", "MERGE_EXIT_K_PX", "contentAlpha(", "glassAlpha("):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -104,6 +107,9 @@ def main() -> int:
         "ABSORB_FINISH_PRESENCE",
         "shouldIncludeInMerge(",
         "shouldMergePair(",
+        "waitingToAbsorb",
+        "relinkDependents(",
+        "canFinishAbsorb(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     if "velocityStretch" in scene:
@@ -122,6 +128,7 @@ def main() -> int:
 
     math_test = read(TEST / "java/app/exteraless/appearance/morph/GlassMorphMathTest.java")
     need(math_test, "mergeRadiusStaysNonNegativeThroughOvershootBothWays", "GlassMorphMathTest missing overshoot guard test")
+    need(math_test, "absorbInterruptedNearZeroReachesFullPresenceWithoutRollback", "GlassMorphMathTest missing absorb interrupt test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (
