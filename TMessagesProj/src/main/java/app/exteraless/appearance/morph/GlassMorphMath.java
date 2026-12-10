@@ -86,11 +86,11 @@ public final class GlassMorphMath {
      */
     public static float mergeK(float smoothness, float p) {
         final float u = clamp01(p);
-        if (smoothness <= 0f || u <= 0f || u >= 0.86f) {
+        if (smoothness <= 0f || u <= 0f || u >= 0.98f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.10f, u);
-        final float release = smoothstep(0.86f, 0.62f, u);
+        final float rise = smoothstep(0f, 0.08f, u);
+        final float release = smoothstep(0.98f, 0.88f, u);
         return smoothness * rise * release;
     }
 
@@ -112,12 +112,12 @@ public final class GlassMorphMath {
      */
     public static float bridgeRadius(float smoothnessPx, float p, float edgeGapPx) {
         final float u = clamp01(p);
-        if (smoothnessPx <= 0f || u <= 0f || u >= 0.86f) {
+        if (smoothnessPx <= 0f || u <= 0f || u >= 0.98f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.10f, u);
-        final float release = smoothstep(0.86f, 0.62f, u);
-        final float reach = smoothstep(smoothnessPx * 0.48f, smoothnessPx * 0.10f, edgeGapPx);
+        final float rise = smoothstep(0f, 0.08f, u);
+        final float release = smoothstep(0.98f, 0.88f, u);
+        final float reach = smoothstep(smoothnessPx * 0.45f, smoothnessPx * 0.12f, edgeGapPx);
         return Math.max(0f, smoothnessPx * rise * release * reach);
     }
 
@@ -128,7 +128,7 @@ public final class GlassMorphMath {
 
     /** True while two drops overlap or {@code kPx} sustains a connected concave neck across their gap. */
     public static boolean shouldMergePair(float kPx, float edgeGapPx) {
-        return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx * 1.65f);
+        return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx * 1.25f);
     }
 
     /**
@@ -197,7 +197,7 @@ public final class GlassMorphMath {
         if (materialize) {
             return u;
         }
-        return appearing ? smoothstep(0.56f, 0.92f, u) : smoothstep(0.68f, 0.94f, u);
+        return smoothstep(0.22f, 0.78f, u);
     }
 
     /** Synchronized glass backing alpha: strictly 1:1 with {@link #contentAlpha} on materialize (no empty ghost ring). */

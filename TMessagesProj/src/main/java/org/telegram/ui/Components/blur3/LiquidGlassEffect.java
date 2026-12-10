@@ -6,6 +6,7 @@ import android.graphics.RenderNode;
 import android.graphics.RuntimeShader;
 import android.os.Build;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -82,6 +83,7 @@ public class LiquidGlassEffect {
     }
 
     private static Boolean mergeCompiles;
+    private static String mergeError;
     private RuntimeShader mergeShader;
     private boolean merge, mergeChanged;
     private int mergeCount, mergeFillColor;
@@ -133,13 +135,20 @@ public class LiquidGlassEffect {
         if (mergeCompiles == null) {
             try {
                 new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_merge_shader));
+                mergeError = null;
                 mergeCompiles = true;
             } catch (RuntimeException e) {
                 FileLog.e(e);
+                mergeError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 mergeCompiles = false;
             }
         }
         return mergeCompiles;
+    }
+
+    @Nullable
+    public static String mergeFailureReason() {
+        return mergeError;
     }
 
     /**
