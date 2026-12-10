@@ -285,7 +285,8 @@ half4 main(in float2 fragCoord) {
         if (isShape(shapes[i], i) && shapeRole[i].y > 0.001) {
           float4 s = shapes[i];
           float d = sdRoundBox(fragCoord, s, cornerRadius(fragCoord, s, shapeRadii[i], shapeExtra[i].x));
-          float w = exp(-max(d - nearD, 0.0) / reach);
+          float deltaD = max(d - nearD, 0.0);
+          float w = exp(-deltaD / reach) * smoothstep(nearK, 0.0, deltaD);
           float sh = max(min(s.z - s.x, s.w - s.y) * 0.5, 1.0);
           float sc = clamp(shapeRole[i].z, 0.0, 1.0);
           float bv = shapeRole[i].w > 0.001 ? shapeRole[i].w : thickness;
