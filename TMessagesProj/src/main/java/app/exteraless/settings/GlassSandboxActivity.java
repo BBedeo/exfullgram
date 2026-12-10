@@ -39,6 +39,7 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.LiquidGlassEffect;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
@@ -125,6 +126,7 @@ public class GlassSandboxActivity extends BaseFragment {
     private SliderBinding bandSlider, refractionSlider, specularSlider, tintSlider, chromaSlider, blurSlider;
 
     private float lastDrawMs;
+    private boolean lastReportedMerging;
     private long lastStatusUpdateMs;
     private boolean statusScheduled;
     private final Runnable statusUpdater = this::refreshStatusText;
@@ -769,8 +771,13 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void recordDrawTiming(float ms) {
         lastDrawMs = ms;
+        final GlassMorphScene active = soloMode ? soloScene : headerScene;
+        final boolean nowMerging = active != null && active.isMerging();
         final long now = SystemClock.uptimeMillis();
-        if (!statusScheduled && now - lastStatusUpdateMs >= 120L && statusView != null) {
+        if (nowMerging != lastReportedMerging && statusView != null && !statusScheduled) {
+            statusScheduled = true;
+            statusView.post(statusUpdater);
+        } else if (!statusScheduled && now - lastStatusUpdateMs >= 120L && statusView != null) {
             statusScheduled = true;
             statusView.postDelayed(statusUpdater, 120L);
         }
@@ -783,6 +790,7 @@ public class GlassSandboxActivity extends BaseFragment {
             return;
         }
         final GlassMorphScene active = soloMode ? soloScene : headerScene;
+        lastReportedMerging = active != null && active.isMerging();
         final String text;
         if (legacyMode) {
             text = getString(R.string.OEGlassSandboxStatusLegacy);
@@ -791,9 +799,21 @@ public class GlassSandboxActivity extends BaseFragment {
         } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             text = getString(R.string.OEGlassSandboxStatusLevelA);
         } else if (active != null && active.bridgeAvailable()) {
-            text = LocaleController.formatString(R.string.OEGlassSandboxStatusLevelB, lastDrawMs);
+            text = LocaleController.formatString(R.string.OEGlassSandboxStatusLevelB, lastDrawMs)
+                    + (lastReportedMerging ? " [merge]" : " [idle]");
         } else {
-            text = LocaleController.formatString(R.string.OEGlassSandboxStatusBridgeOff, lastDrawMs);
+            String suffix = "";
+            if (bridgeAllowed) {
+                if (!LiquidGlassEffect.engineActive()) {
+                    suffix = " (engine=0)";
+                } else {
+                    final String err = LiquidGlassEffect.mergeFailureReason();
+                    if (err != null) {
+                        suffix = " (" + err.substring(0, Math.min(err.length(), 48)) + ")";
+                    }
+                }
+            }
+            text = LocaleController.formatString(R.string.OEGlassSandboxStatusBridgeOff, lastDrawMs) + suffix;
         }
         if (!TextUtils.equals(statusView.getText(), text)) {
             statusView.setText(text);
