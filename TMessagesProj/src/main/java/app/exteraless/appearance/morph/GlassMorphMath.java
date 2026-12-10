@@ -21,6 +21,8 @@ public final class GlassMorphMath {
     public static final float MERGE_EXIT_K_PX = 0.05f;
     /** Presence threshold under which a cleanly contained drop can fold into its parent without a pop. */
     public static final float ABSORB_SEAMLESS_PRESENCE = 0.15f;
+    /** Remaining fraction of radial slack keeping a budding seed tucked strictly inside its partner's facing edge. */
+    public static final float SEED_INSET_FACTOR = 0.38f;
     /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, coalescence). */
     public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
@@ -171,6 +173,57 @@ public final class GlassMorphMath {
             return springP;
         }
         return Math.max(springP, clamp01(distToAnchor / restDist));
+    }
+
+    /** Allows absorb() to snap straight to GONE only if the drop is still queued to bud and either never drawn or submerged. */
+    public static boolean canHideImmediatelyOnAbsorb(boolean waitingToEmerge, boolean drawnSinceShow,
+                                                     float presence, float containmentMarginPx) {
+        if (!waitingToEmerge) {
+            return false;
+        }
+        return !drawnSinceShow || (presence <= 0.001f && containmentMarginPx >= 0.5f);
+    }
+
+    /**
+     * Hysteresis latch keeping Level B active across gaps between queued wave links or approaching absorb drops so
+     * rendering and status transition cleanly once per wave without mid-animation [merge]/[idle] flicker.
+     */
+    public static boolean shouldKeepMergeSession(boolean wasMerging, boolean anyUnseparated,
+                                                 boolean anyPendingWave, boolean anyAbsorbing) {
+        if (anyUnseparated) {
+            return true;
+        }
+        return wasMerging && (anyPendingWave || anyAbsorbing);
+    }
+
+    /**
+     * Forward-biased seed origin tucked strictly inside {@code partner}'s edge facing {@code target} (at least 0.6 px
+     * radial clearance when slack permits) so emerging drops peek out within the first few frames without a frame-0 stub.
+     */
+    public static void emergeSeedAnchor(float[] partner, float[] target, float seedRadius, float insetFactor, float[] out) {
+        chainAnchor(partner, target, out);
+        final float pw = Math.max(0f, partner[2] - partner[0]);
+        final float ph = Math.max(0f, partner[3] - partner[1]);
+        final float slack = Math.max(0f, Math.min(pw, ph) * 0.5f - Math.max(0f, seedRadius));
+        if (slack <= 0f) {
+            return;
+        }
+        final float tuck = Math.min(slack, Math.max(0.6f, slack * clamp01(insetFactor)));
+        final float offset = Math.max(0f, slack - tuck);
+        if (offset <= 0f) {
+            return;
+        }
+        final float tcx = (target[0] + target[2]) * 0.5f;
+        final float tcy = (target[1] + target[3]) * 0.5f;
+        final float dx = tcx - out[0];
+        final float dy = tcy - out[1];
+        final float dist = (float) Math.hypot(dx, dy);
+        if (dist <= 1e-4f) {
+            return;
+        }
+        final float step = Math.min(offset, dist);
+        out[0] += (dx / dist) * step;
+        out[1] += (dy / dist) * step;
     }
 
     /**

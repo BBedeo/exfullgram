@@ -402,4 +402,37 @@ public class GlassMorphMathTest {
         assertEquals(1f, p[0], 1e-3f);
         assertEquals(1f, GlassMorphMath.contentAlpha(p[0], true, false), 1e-6f);
     }
+
+    @Test
+    public void emergeReversedMidwayNeverHidesImmediatelyAndSeedPeeksCloseToEdge() {
+        final float[] midSamples = {0.5f, 0.65f, 0.8f, 0.9f};
+        for (float p : midSamples) {
+            assertTrue(!GlassMorphMath.canHideImmediatelyOnAbsorb(false, true, p, -12f));
+            assertTrue(!GlassMorphMath.canFinishAbsorb(p, 0f, -12f, 15f, 0.01f));
+        }
+        assertTrue(!GlassMorphMath.canHideImmediatelyOnAbsorb(true, true, 0f, -2f));
+        assertTrue(GlassMorphMath.canHideImmediatelyOnAbsorb(true, false, 0f, -2f));
+        assertTrue(GlassMorphMath.canHideImmediatelyOnAbsorb(true, true, 0f, 3f));
+
+        final float[] partner = {100f, 0f, 144f, 44f};
+        final float[] target = {46f, 0f, 90f, 44f};
+        final float[] centerSeed = new float[2];
+        final float[] forwardSeed = new float[2];
+        final float seedRadius = 44f * 0.58f * 0.5f;
+        GlassMorphMath.chainAnchor(partner, target, centerSeed);
+        GlassMorphMath.emergeSeedAnchor(partner, target, seedRadius, GlassMorphMath.SEED_INSET_FACTOR, forwardSeed);
+        assertTrue("forward seed must move toward target", forwardSeed[0] < centerSeed[0]);
+        assertTrue("forward seed must stay strictly contained inside partner", GlassMorphMath.isContainedIn(
+                new float[] {forwardSeed[0] - seedRadius, forwardSeed[1] - seedRadius,
+                        forwardSeed[0] + seedRadius, forwardSeed[1] + seedRadius}, partner));
+    }
+
+    @Test
+    public void mergeSessionLatchHoldsBetweenWaveLinksAndReleasesOnce() {
+        assertTrue(!GlassMorphMath.shouldKeepMergeSession(false, false, true, false));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(false, true, false, false));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, true, false));
+        assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, false, true));
+        assertTrue(!GlassMorphMath.shouldKeepMergeSession(true, false, false, false));
+    }
 }

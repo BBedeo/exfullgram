@@ -627,8 +627,8 @@ public class GlassSandboxActivity extends BaseFragment {
             headerScene.emerge(lockBtn, downloadBtn, 0.056f);
         } else {
             headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.042f);
-            headerScene.absorb(searchBtn, menuBtn, 0.084f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.030f);
+            headerScene.absorb(searchBtn, menuBtn, 0.060f);
         }
     }
 
@@ -651,13 +651,13 @@ public class GlassSandboxActivity extends BaseFragment {
         materializeVisible = clusterVisible;
         final boolean show = clusterVisible;
         if (show) {
-            headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0.095f);
-            headerScene.emerge(lockBtn, downloadBtn, 0.190f);
+            headerScene.emerge(searchBtn, menuBtn, 0f, true);
+            headerScene.emerge(downloadBtn, searchBtn, 0.090f, true);
+            headerScene.emerge(lockBtn, downloadBtn, 0.180f, true);
         } else {
-            headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.250f);
-            headerScene.absorb(searchBtn, menuBtn, 0.500f);
+            headerScene.absorb(lockBtn, downloadBtn, 0f, true);
+            headerScene.absorb(downloadBtn, searchBtn, 0.180f, true);
+            headerScene.absorb(searchBtn, menuBtn, 0.360f, true);
         }
     }
 

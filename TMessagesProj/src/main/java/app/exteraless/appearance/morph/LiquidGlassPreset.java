@@ -38,7 +38,7 @@ public final class LiquidGlassPreset {
 
     /** iOS-matched concave hourglass bridge: visible neck during separation, clean 0 before rest. */
     public static final LiquidGlassPreset IOS_EXACT = new LiquidGlassPreset("iOS Exact",
-            GlassMorphMath.stiffness(0.42f), GlassMorphMath.dampingRatio(0.24f), 20f, 0.58f,
+            GlassMorphMath.stiffness(0.37f), GlassMorphMath.dampingRatio(0.30f), 20f, 0.58f,
             1f, 1f, 1f, 1f, 0f, 10f);
     /** Wobblier and stickier: thicker liquid neck holds longer. */
     public static final LiquidGlassPreset LIQUID_SOAP = new LiquidGlassPreset("Liquid Soap",
