@@ -138,7 +138,7 @@ float2 outward(float2 f, float rs) {
 float2 outwardSafe(float2 f, float rs) {
   float2 g = gradUnion(f, rs);
   float len = length(g);
-  float damp = smoothstep(0.15, 0.78, len);
+  float damp = smoothstep(0.08, 0.48, len);
   return len > 0.001 ? (g / len) * damp : float2(0.0);
 }
 
@@ -228,12 +228,16 @@ float fillMask(float2 f, float dpUnit) {
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
   float sdRaw = sdUnion(fragCoord, 1.0);
-  // past the edge the lens goes on as at the edge: the coverage below cuts it
-  float depth = -min(sdRaw, 0.0);
+  bool extMode = shapeCount > 0.5 && shapeRole[0].y >= -0.5;
+  float2 edgeG = gradUnion(fragCoord, 1.0);
+  float edgeLen = length(edgeG);
+  float2 edge = edgeLen > 0.001 ? edgeG / edgeLen : float2(0.0, -1.0);
+  float edgeScale = extMode ? clamp(edgeLen, 0.30, 1.0) : 1.0;
+  // past the edge the lens goes on as at the edge: divide algebraic smin by |grad| for true Euclidean px thickness
+  float depth = -min(sdRaw, 0.0) / edgeScale;
   float dpUnit = max(optics.x, 0.001);
   float minHalf = nearestHalf(fragCoord);
   float localThickness = min(thickness, 0.90 * minHalf);
-  bool extMode = shapeCount > 0.5 && shapeRole[0].y >= -0.5;
   float sizeScale = 1.0;
   float localRelY = p.y / max(size.y, 1.0);
   float2 nodeMin = min(center - size + 0.5, center);
@@ -315,13 +319,13 @@ half4 main(in float2 fragCoord) {
       blendOverlap = min(crowdOverlap, 1.0);
     }
 
-    float mergeBlend = smoothstep(0.0, 0.25, blendOverlap);
+    float mergeBlend = smoothstep(0.12, 0.65, blendOverlap);
     foldMin = mix(accMin, nodeMin, mergeBlend);
     foldMax = mix(accMax, nodeMax, mergeBlend);
 
     localThickness = min(baseBevel, 0.90 * minHalf);
-    float crowdDamp = 1.0 - 0.40 * smoothstep(1.05, 1.85, crowdOverlap);
-    float neckClarity = (1.0 - 0.45 * smoothstep(0.18, 0.85, blendOverlap)) * crowdDamp;
+    float crowdDamp = 1.0 - 0.20 * smoothstep(1.05, 1.85, crowdOverlap);
+    float neckClarity = (1.0 - 0.22 * smoothstep(0.18, 0.85, blendOverlap)) * crowdDamp;
     smallRefract = smoothstep(0.15, 0.45, sizeScale) * neckClarity;
     maxShift = 2.0 * minHalf;
   }
@@ -345,9 +349,6 @@ half4 main(in float2 fragCoord) {
   float2 bendDir = extMode ? outwardSafe(fragCoord, 1.5) : outward(fragCoord, 1.5);
   float2 uv = fragCoord - bendDir * shift - p * (0.04 * lift);
 
-  float2 edgeG = gradUnion(fragCoord, 1.0);
-  float edgeLen = length(edgeG);
-  float2 edge = edgeLen > 0.001 ? edgeG / edgeLen : float2(0.0, -1.0);
   float tideDp = max(minHalf / 24.0, 1.0);
   if (shape.y > 0.5) {
     float2 rel = clamp(p / max(size, float2(1.0)), float2(-1.0), float2(1.0));
@@ -413,6 +414,7 @@ half4 main(in float2 fragCoord) {
   }
 
   // no outline clips the drop: the shader cuts it, always antialiased
-  surface *= half((1.0 - smoothstep(-0.85, 0.6, sdRaw)) + 0.0 * (radius.x + arrow.x + arrow_axis.x));
+  float aaSd = sdRaw / edgeScale;
+  surface *= half((1.0 - smoothstep(-0.85, 0.6, aaSd)) + 0.0 * (radius.x + arrow.x + arrow_axis.x));
   return surface;
 }

@@ -108,6 +108,7 @@ public final class GlassMorphScene {
     private boolean merging;
     private boolean legacy;
     private boolean bridgeAllowed = true;
+    private boolean forceMergeZeroK;
     private float timeScale = 1f;
     private boolean running;
     private long lastFrameNanos;
@@ -160,6 +161,18 @@ public final class GlassMorphScene {
     public void setBridgeAllowed(boolean allowed) {
         bridgeAllowed = allowed;
         host.invalidate();
+    }
+
+    /** Debug comparator: renders visible shapes through mergeGlass at rest and in motion with k = 0. */
+    public void setForceMergeZeroK(boolean force) {
+        if (forceMergeZeroK != force) {
+            forceMergeZeroK = force;
+            host.invalidate();
+        }
+    }
+
+    public boolean isForceMergeZeroK() {
+        return forceMergeZeroK;
     }
 
     /** Sandbox: slow motion, 1 for real time. */
@@ -460,6 +473,7 @@ public final class GlassMorphScene {
         boolean anyUnseparated = false;
         boolean anyPendingWave = false;
         boolean anyAbsorbing = false;
+        boolean anyActiveTransition = false;
         float k = 0f;
         int shapes = 0;
         for (int i = 0; i < count; i++) {
@@ -492,6 +506,9 @@ public final class GlassMorphScene {
                 continue;
             }
             if (!blob.critical) {
+                if (blob.transition) {
+                    anyActiveTransition = true;
+                }
                 if (isWaitingToEmerge(blob) || isWaitingToAbsorb(blob)) {
                     anyPendingWave = true;
                 }
@@ -511,10 +528,13 @@ public final class GlassMorphScene {
             float bk = GlassMorphMath.mergeK(smoothPx, visP);
             final Blob partner = resolveLivePartner(blob);
             boolean bridgedNow = false;
+            boolean neckConnected = false;
+            float gap = 0f;
             if (partner != null && partner.placed) {
-                final float gap = GlassMorphMath.edgeGap(blob.rect, partner.rect);
+                gap = GlassMorphMath.edgeGap(blob.rect, partner.rect);
                 bk = GlassMorphMath.bridgeRadius(smoothPx, visP, gap);
                 bridgedNow = GlassMorphMath.shouldMergePair(bk, gap);
+                neckConnected = gap <= 0f || bk > gap * 2f;
                 if (bridgedNow) {
                     anyUnseparated = true;
                 }
@@ -525,11 +545,10 @@ public final class GlassMorphScene {
             } else if (bk > GlassMorphMath.MERGE_EXIT_K_PX) {
                 anyUnseparated = true;
             }
-            if (blob.targetP >= 0.5f && blob.wasBridged && !bridgedNow && partner != null
-                    && GlassMorphMath.edgeGap(blob.rect, partner.rect) > 0f) {
+            if (blob.targetP >= 0.5f && blob.wasBridged && !neckConnected && partner != null && gap > 0f) {
                 kickRecoil(blob, GlassMorphMath.RECOIL_PINCH_KICK);
             }
-            blob.wasBridged = blob.targetP >= 0.5f && bridgedNow;
+            blob.wasBridged = blob.targetP >= 0.5f && neckConnected;
             blobPerK[i] = Math.max(blobPerK[i], bk);
             k = Math.max(k, bk);
         }
@@ -572,8 +591,11 @@ public final class GlassMorphScene {
         }
         final int thicknessDp = LiquidGlassTuning.thicknessDp();
         final boolean wantMerge = GlassMorphMath.shouldKeepMergeSession(
-                merging, transition && anyUnseparated, anyPendingWave, anyAbsorbing);
-        boolean merge = wantMerge && bridgeAvailable();
+                merging, transition && anyUnseparated, anyPendingWave, anyAbsorbing, anyActiveTransition, k);
+        final boolean shaderReady = bridgeAllowed && !legacy
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LiquidGlassEffect.mergeActive();
+        final boolean forcedZero = forceMergeZeroK && shaderReady;
+        boolean merge = forcedZero || (wantMerge && bridgeAvailable());
         if (merge) {
             for (int i = 0; i < count; i++) {
                 final Blob blob = blobs[i];
@@ -598,13 +620,13 @@ public final class GlassMorphScene {
                 packed[o + 3] = bt;
                 packed[o + 4] = rad;
                 packed[o + 15] = blob.role;
-                shapeK[shapes] = blobPerK[i];
+                shapeK[shapes] = forcedZero ? 0f : blobPerK[i];
                 shapeScale[shapes] = GlassMorphMath.clamp01(curMin / restMin);
                 shapeBevel[shapes] = LiquidGlassOptics.bevel(curMin, AndroidUtilities.density, thicknessDp);
                 packedBlobs[shapes] = blob;
                 shapes++;
             }
-            if (shapes > 1) {
+            if (shapes > 1 || (forcedZero && shapes > 0)) {
                 for (int i = 0; i < shapes; i++) {
                     packedBlobs[i].drawnSinceShow = true;
                 }
@@ -619,7 +641,7 @@ public final class GlassMorphScene {
                 mergeGlass.setMergeOptics(preset.opticsAsIs() ? null : preset.roleOptics(optics), preset.chroma);
                 mergeGlass.setMergeShapeSmoothness(shapeK, shapes);
                 mergeGlass.setMergeShapeMetrics(shapeScale, shapeBevel, shapes);
-                mergeGlass.setMergeShapes(packed, shapes, k, 0, STRIDE);
+                mergeGlass.setMergeShapes(packed, shapes, forcedZero ? 0f : k, 0, STRIDE);
                 mergeGlass.draw(canvas);
             } else {
                 merge = false;
