@@ -62,13 +62,13 @@ public class GlassMorphMathTest {
 
     @Test
     public void mergeRadiusIsZeroAtBothEndsAndPastThem() {
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 0f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 0.88f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 1f), 1e-4f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 1.08f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, -0.05f), 1e-6f);
-        assertTrue("no dead-zone on bud start", GlassMorphMath.mergeK(12f, 0.04f) > 0f);
-        assertTrue(GlassMorphMath.mergeK(12f, 0.45f) > 10f);
+        assertEquals(0f, GlassMorphMath.mergeK(20f, 0f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.mergeK(20f, 0.86f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.mergeK(20f, 1f), 1e-4f);
+        assertEquals(0f, GlassMorphMath.mergeK(20f, 1.08f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.mergeK(20f, -0.05f), 1e-6f);
+        assertTrue("immediate swell on bud start", GlassMorphMath.mergeK(20f, 0.05f) > 9f);
+        assertTrue(GlassMorphMath.mergeK(20f, 0.45f) > 19f);
     }
 
     @Test
@@ -174,17 +174,17 @@ public class GlassMorphMathTest {
         final float[] overlapDrop = {80f, 0f, 124f, 44f};
         assertEquals(10f, GlassMorphMath.edgeGap(clearDrop, partner), 1e-4f);
         assertEquals(-24f, GlassMorphMath.edgeGap(overlapDrop, partner), 1e-4f);
-        // engages from p > 0 without dead-zone, holds compact bridge on peel-off, pinches strictly to 0 by 0.88 and at 10 dp
-        assertTrue("no dead-zone at p=0.04", GlassMorphMath.bridgeRadius(11.5f, 0.04f, -5f) > 0f);
-        final float kPeel = GlassMorphMath.bridgeRadius(11.5f, 0.70f, -3.4f);
-        final float kGap = GlassMorphMath.bridgeRadius(11.5f, 0.78f, 0.1f);
-        assertTrue("peel bridge k=" + kPeel, kPeel > 10.5f);
-        assertTrue("gap bridge k=" + kGap, kGap > 5.5f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 0f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 0.88f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 1f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 1.1f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 0.5f, 10f), 1e-6f);
+        // sustained concave hourglass bridge (k > 2 * gap) through early separation, pinching cleanly to 0 before rest
+        assertTrue("immediate bud swell", GlassMorphMath.bridgeRadius(20f, 0.04f, -5f) > 6f);
+        final float kNeck = GlassMorphMath.bridgeRadius(20f, 0.55f, 2.5f);
+        final float kStretch = GlassMorphMath.bridgeRadius(20f, 0.65f, 5.0f);
+        assertTrue("hourglass neck k=" + kNeck, kNeck > 2f * 2.5f);
+        assertTrue("stretched hourglass k=" + kStretch, kStretch > 2f * 5.0f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0.86f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 1f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 1.1f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0.5f, 10f), 1e-6f);
     }
 
     @Test
@@ -196,8 +196,8 @@ public class GlassMorphMathTest {
 
         assertTrue(GlassMorphMath.shouldMergePair(0f, -2f));
         assertTrue(!GlassMorphMath.shouldMergePair(GlassMorphMath.MERGE_EXIT_K_PX, 0.01f));
-        assertTrue(!GlassMorphMath.shouldMergePair(2f, 2.5f));
-        assertTrue(GlassMorphMath.shouldMergePair(3f, 1.5f));
+        assertTrue(!GlassMorphMath.shouldMergePair(3f, 2f));
+        assertTrue(GlassMorphMath.shouldMergePair(4f, 2f));
     }
 
     @Test
@@ -344,5 +344,31 @@ public class GlassMorphMathTest {
         assertEquals(0f, GlassMorphMath.absorbVisualPresence(-0.02f, 0f, 54f), 1e-6f);
         assertEquals(0.25f, GlassMorphMath.absorbVisualPresence(0.25f, 0f, 54f), 1e-6f);
         assertEquals(-0.02f, GlassMorphMath.absorbVisualPresence(-0.02f, 10f, 0f), 1e-6f);
+    }
+
+    @Test
+    public void pinchOffAndCoalescenceRecoilPeaksInRangeAndSettlesCleanly() {
+        final float k = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+        final float z = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
+        final float[] kicks = {
+                GlassMorphMath.RECOIL_BUD_KICK,
+                GlassMorphMath.RECOIL_PINCH_KICK,
+                GlassMorphMath.RECOIL_COALESCE_KICK
+        };
+        for (float kick : kicks) {
+            final float[] s = {0f, kick};
+            float peak = 0f;
+            boolean settled = false;
+            for (int i = 0; i < 360; i++) {
+                GlassMorphMath.springStep(s, 0, 0f, k, z, DT);
+                peak = Math.max(peak, s[0]);
+                if (GlassMorphMath.atRest(s[0], s[1], 0f)) {
+                    settled = true;
+                    break;
+                }
+            }
+            assertTrue("recoil peak out of range: " + peak, peak >= 0.025f && peak <= 0.055f);
+            assertTrue("recoil did not settle cleanly", settled);
+        }
     }
 }

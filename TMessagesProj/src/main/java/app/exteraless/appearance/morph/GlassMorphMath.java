@@ -21,6 +21,9 @@ public final class GlassMorphMath {
     public static final float MERGE_EXIT_K_PX = 0.05f;
     /** Presence threshold under which a cleanly contained drop can fold into its parent without a pop. */
     public static final float ABSORB_SEAMLESS_PRESENCE = 0.15f;
+    /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, coalescence). */
+    public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
+    public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
     public static float stiffness(float response) {
@@ -83,11 +86,11 @@ public final class GlassMorphMath {
      */
     public static float mergeK(float smoothness, float p) {
         final float u = clamp01(p);
-        if (smoothness <= 0f || u <= 0f || u >= 0.88f) {
+        if (smoothness <= 0f || u <= 0f || u >= 0.86f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.22f, u);
-        final float release = smoothstep(0.88f, 0.70f, u);
+        final float rise = smoothstep(0f, 0.10f, u);
+        final float release = smoothstep(0.86f, 0.62f, u);
         return smoothness * rise * release;
     }
 
@@ -109,12 +112,12 @@ public final class GlassMorphMath {
      */
     public static float bridgeRadius(float smoothnessPx, float p, float edgeGapPx) {
         final float u = clamp01(p);
-        if (smoothnessPx <= 0f || u <= 0f || u >= 0.88f) {
+        if (smoothnessPx <= 0f || u <= 0f || u >= 0.86f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.22f, u);
-        final float release = smoothstep(0.88f, 0.70f, u);
-        final float reach = smoothstep(smoothnessPx * 0.58f, smoothnessPx * 0.12f, edgeGapPx);
+        final float rise = smoothstep(0f, 0.10f, u);
+        final float release = smoothstep(0.86f, 0.62f, u);
+        final float reach = smoothstep(smoothnessPx * 0.48f, smoothnessPx * 0.10f, edgeGapPx);
         return Math.max(0f, smoothnessPx * rise * release * reach);
     }
 
@@ -123,9 +126,9 @@ public final class GlassMorphMath {
         return presence > 0.001f || (transitioning && targetPresence >= 0.5f);
     }
 
-    /** True while two drops overlap or {@code kPx} exceeds both {@link #MERGE_EXIT_K_PX} and their positive edge gap. */
+    /** True while two drops overlap or {@code kPx} sustains a connected concave neck across their gap. */
     public static boolean shouldMergePair(float kPx, float edgeGapPx) {
-        return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx);
+        return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx * 1.65f);
     }
 
     /**

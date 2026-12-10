@@ -319,12 +319,11 @@ half4 main(in float2 fragCoord) {
     foldMin = mix(accMin, nodeMin, mergeBlend);
     foldMax = mix(accMax, nodeMax, mergeBlend);
 
-    float smallBevel = min(baseBevel * max(sizeScale / 0.78, 0.15), 0.44 * minHalf);
-    localThickness = mix(smallBevel, min(baseBevel, 0.90 * minHalf), smoothstep(0.52, 0.78, sizeScale));
-    float crowdDamp = 1.0 - 0.85 * smoothstep(0.85, 1.65, crowdOverlap);
-    float neckClarity = (1.0 - 0.84 * smoothstep(0.05, 0.68, blendOverlap)) * crowdDamp;
-    smallRefract = smoothstep(0.30, 0.78, sizeScale) * neckClarity;
-    maxShift = mix(0.65 * minHalf, 2.0 * minHalf, smoothstep(0.52, 0.78, sizeScale));
+    localThickness = min(baseBevel, 0.90 * minHalf);
+    float crowdDamp = 1.0 - 0.40 * smoothstep(1.05, 1.85, crowdOverlap);
+    float neckClarity = (1.0 - 0.45 * smoothstep(0.18, 0.85, blendOverlap)) * crowdDamp;
+    smallRefract = smoothstep(0.15, 0.45, sizeScale) * neckClarity;
+    maxShift = 2.0 * minHalf;
   }
 
   float lift = clamp(glass_press, 0.0, 1.0);
@@ -392,11 +391,12 @@ half4 main(in float2 fragCoord) {
 
   float angle = -2.356 + (glass_light_angle - 5.4978) + 0.42 * move;
   float facing = abs(dot(edge, float2(cos(angle), sin(angle))));
-  float diagGlint = gaussian((gDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48 * edgeStable;
+  float diagGlint = gaussian((gDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
   float baseHairline = gaussian((gDp - 0.65) / 0.65) * 0.15;
   float lipGlow = gaussian((gDp - 1.55) / 0.85) * 0.07 * darkTint;
   float skySheen = smoothstep(0.6, -0.8, localRelY) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
-  float glint = diagGlint + baseHairline + lipGlow + skySheen;
+  float neckRim = extMode ? gaussian((gDp - 0.85) / 0.65) * 0.14 * smoothstep(0.05, 0.45, blendOverlap) : 0.0;
+  float glint = diagGlint + baseHairline + lipGlow + skySheen + neckRim;
   if (shape.y > 0.5) {
     float pillDp = depth / (tideDp * softK);
     float arcs = smoothstep(-0.05, 0.85, edge.x) * smoothstep(-0.75, 0.92, edge.y + move * 0.42)

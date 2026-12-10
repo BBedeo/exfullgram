@@ -52,7 +52,7 @@ public final class GlassMorphScene {
     private static final float LEGACY_DURATION = 0.35f, LEGACY_SCALE = 0.4f;
 
     // a spring per channel: position, velocity
-    private static final int CX = 0, CY = 2, W = 4, H = 6, P = 8, MS = 10, RISE = 12, FW = 14, FH = 16, CHANNELS = 18;
+    private static final int CX = 0, CY = 2, W = 4, H = 6, P = 8, MS = 10, RISE = 12, FW = 14, FH = 16, RECOIL = 18, CHANNELS = 20;
 
     private static final class Blob {
         View view;
@@ -71,6 +71,8 @@ public final class GlassMorphScene {
         boolean needsSeedSnap;
         /** True while reverse-chain absorb waits for delay or an upstream absorbing child. */
         boolean waitingToAbsorb;
+        /** True while an emerging drop is actively merged with its partner, to fire pinch-off recoil. */
+        boolean wasBridged;
         /** Materializing: no bounce. */
         boolean critical;
         boolean hideAtRest;
@@ -268,6 +270,7 @@ public final class GlassMorphScene {
         }
         blob.partner = source;
         blob.waitingToAbsorb = false;
+        blob.wasBridged = false;
         blob.hideAtRest = false;
         blob.critical = false;
         blob.legacyTime = -1f;
@@ -280,6 +283,7 @@ public final class GlassMorphScene {
             blob.needsSeedSnap = true;
             if (blob.delay <= 0f) {
                 snapSeedToPartner(blob, false);
+                kickRecoil(resolveLivePartner(blob), GlassMorphMath.RECOIL_BUD_KICK);
             }
             apply(blob);
         } else {
@@ -348,6 +352,7 @@ public final class GlassMorphScene {
         blob.targetMs = 1f;
         blob.delay = fromRest ? Math.max(0f, delaySec) : 0f;
         blob.waitingToAbsorb = fromRest && delaySec > 0f;
+        blob.wasBridged = false;
         setEnabled(blob, false);
         start();
     }
@@ -372,6 +377,7 @@ public final class GlassMorphScene {
                 Math.max(view.getWidth(), view.getHeight()) / AndroidUtilities.density);
         blob.needsSeedSnap = false;
         blob.waitingToAbsorb = false;
+        blob.wasBridged = false;
         blob.partner = null;
         blob.transition = false;
         blob.critical = true;
@@ -469,19 +475,26 @@ public final class GlassMorphScene {
             transition = true;
             float bk = GlassMorphMath.mergeK(smoothPx, visP);
             final Blob partner = resolveLivePartner(blob);
+            boolean bridgedNow = false;
             if (partner != null && partner.placed) {
                 final float gap = GlassMorphMath.edgeGap(blob.rect, partner.rect);
                 bk = GlassMorphMath.bridgeRadius(smoothPx, visP, gap);
-                if (GlassMorphMath.shouldMergePair(bk, gap)) {
+                bridgedNow = GlassMorphMath.shouldMergePair(bk, gap);
+                if (bridgedNow) {
                     anyUnseparated = true;
                 }
                 final int pid = indexOf(partner);
-                if (pid >= 0 && bk > GlassMorphMath.MERGE_EXIT_K_PX) {
+                if (pid >= 0 && bk > 0.001f) {
                     blobPerK[pid] = Math.max(blobPerK[pid], bk);
                 }
             } else if (bk > GlassMorphMath.MERGE_EXIT_K_PX) {
                 anyUnseparated = true;
             }
+            if (blob.targetP >= 0.5f && blob.wasBridged && !bridgedNow && partner != null
+                    && GlassMorphMath.edgeGap(blob.rect, partner.rect) > 0f) {
+                kickRecoil(blob, GlassMorphMath.RECOIL_PINCH_KICK);
+            }
+            blob.wasBridged = blob.targetP >= 0.5f && bridgedNow;
             blobPerK[i] = Math.max(blobPerK[i], bk);
             k = Math.max(k, bk);
         }
@@ -637,6 +650,14 @@ public final class GlassMorphScene {
         for (int i = 0; i < count; i++) {
             apply(blobs[i]);
         }
+        if (!busy) {
+            for (int i = 0; i < count; i++) {
+                if (blobs[i].s[RECOIL] != 0f || blobs[i].s[RECOIL + 1] != 0f) {
+                    busy = true;
+                    break;
+                }
+            }
+        }
         host.invalidate();
         if (busy) {
             Choreographer.getInstance().postFrameCallback(frame);
@@ -707,6 +728,16 @@ public final class GlassMorphScene {
                 moving = true;
             }
         }
+        if (!GlassMorphMath.atRest(blob.s[RECOIL], blob.s[RECOIL + 1], 0f)) {
+            GlassMorphMath.springStep(blob.s, RECOIL, 0f,
+                    GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE),
+                    GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE), dt);
+            if (GlassMorphMath.atRest(blob.s[RECOIL], blob.s[RECOIL + 1], 0f)) {
+                setChannel(blob, RECOIL, 0f);
+            } else {
+                moving = true;
+            }
+        }
         if (blob.needsSeedSnap) {
             final float remDt = Math.max(0f, dt - blob.delay);
             blob.delay = Math.max(0f, blob.delay - dt);
@@ -720,6 +751,7 @@ public final class GlassMorphScene {
                 return true;
             }
             snapSeedToPartner(blob, true);
+            kickRecoil(resolveLivePartner(blob), GlassMorphMath.RECOIL_BUD_KICK);
             dt = remDt;
             if (dt <= 1e-5f) {
                 return true;
@@ -813,10 +845,15 @@ public final class GlassMorphScene {
             blob.critical = false;
             blob.needsSeedSnap = false;
             blob.waitingToAbsorb = false;
+            blob.wasBridged = false;
             discardBlurHost(blob);
             if (blob.hideAtRest && blob.targetP == 0f) {
                 // the one GONE rule: only once the drop rests inside its neighbour or has dematerialized
                 blob.hideAtRest = false;
+                final Blob receiver = absorbPartner != null ? absorbPartner : resolveRootAnchor(blob);
+                if (receiver != null && receiver != blob) {
+                    kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
+                }
                 relinkDependents(blob, blob.partner);
                 blob.partner = null;
                 blob.view.setVisibility(View.GONE);
@@ -893,6 +930,7 @@ public final class GlassMorphScene {
             blob.pulseTime = -1f;
             blob.delay = 0f;
             blob.waitingToAbsorb = false;
+            blob.wasBridged = false;
             if (blob.hideAtRest && blob.targetP == 0f) {
                 blob.view.setVisibility(View.GONE);
                 blob.view.setAlpha(0f);
@@ -969,6 +1007,7 @@ public final class GlassMorphScene {
         blob.pendingDelay = 0f;
         blob.needsSeedSnap = false;
         blob.waitingToAbsorb = false;
+        blob.wasBridged = false;
         relinkDependents(blob, blob.partner);
         blob.partner = null;
         blob.transition = false;
@@ -981,6 +1020,7 @@ public final class GlassMorphScene {
         }
         setChannel(blob, P, presence);
         setChannel(blob, MS, 1f);
+        setChannel(blob, RECOIL, 0f);
         discardBlurHost(blob);
         blob.s[RISE] = blob.s[RISE + 1] = blob.s[FW + 1] = blob.s[FH + 1] = 0f;
         blob.s[FW] = blob.s[FH] = 1f;
@@ -1161,6 +1201,9 @@ public final class GlassMorphScene {
             w *= GlassMorphMath.pulseScale(s[RISE], s[FW], GlassMorphMath.pulseM(s[W] / AndroidUtilities.density));
             h *= GlassMorphMath.pulseScale(s[RISE], s[FH], GlassMorphMath.pulseM(s[H] / AndroidUtilities.density));
         }
+        final float recoilScale = 1f + s[RECOIL];
+        w *= recoilScale;
+        h *= recoilScale;
         final float[] r = blob.rect;
         r[0] = s[CX] - w / 2f;
         r[1] = s[CY] - h / 2f;
@@ -1304,6 +1347,14 @@ public final class GlassMorphScene {
             node.discardDisplayList();
             lastBlur = -1f;
         }
+    }
+
+    private void kickRecoil(@Nullable Blob blob, float velocity) {
+        if (blob == null || legacy || !LiquidGlassTuning.motionEnabled()) {
+            return;
+        }
+        blob.s[RECOIL + 1] = Math.max(-2.2f, Math.min(2.2f, blob.s[RECOIL + 1] + velocity));
+        start();
     }
 
     @Nullable
