@@ -48,6 +48,7 @@ import java.util.Locale;
 
 import app.exteraless.appearance.LiquidGlassTuning;
 import app.exteraless.appearance.morph.GlassMorphScene;
+import app.exteraless.appearance.morph.GlassMorphTextView;
 import app.exteraless.appearance.morph.LiquidGlassPreset;
 
 /**
@@ -92,7 +93,7 @@ public class GlassSandboxActivity extends BaseFragment {
     private FrameLayout stage, backdrop, headerHost, soloHost;
 
     private ImageView menuBtn, searchBtn, downloadBtn, lockBtn, fabBtn;
-    private TextView pulsePill;
+    private GlassMorphTextView pulsePill;
     private TextView headerTabBtn, soloTabBtn, statusView;
     private TextCheckCell engineToggleCell, bridgeToggleCell;
     private TextSettingsCell presetCell;
@@ -221,14 +222,14 @@ public class GlassSandboxActivity extends BaseFragment {
         fabBtn = makeGlassIcon(context, R.drawable.msg_add);
         soloHost.addView(fabBtn, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 18, 22));
 
-        pulsePill = new TextView(context);
+        pulsePill = new GlassMorphTextView(context);
         pulsePill.setTextColor(getThemedColor(Theme.key_glass_defaultIcon));
         pulsePill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         pulsePill.setTypeface(AndroidUtilities.bold());
         pulsePill.setGravity(Gravity.CENTER);
         pulsePill.setMinWidth(dp(92));
         pulsePill.setPadding(dp(20), 0, dp(20), 0);
-        pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit));
+        pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit), false);
         soloHost.addView(pulsePill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.LEFT | Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
 
         soloScene.bind(fabBtn, -1f, GlassMorphScene.ROLE_ENGINE);
@@ -304,6 +305,7 @@ public class GlassSandboxActivity extends BaseFragment {
                     timeScale = val;
                     headerScene.setTimeScale(val);
                     soloScene.setTimeScale(val);
+                    pulsePill.setTimeScale(val);
                 });
         stiffnessSlider = addSliderRow(context, controls, getString(R.string.OEGlassSandboxStiffness),
                 80f, 600f, 1f, stiffness, val -> String.format(Locale.US, "%.0f", val), val -> {
@@ -603,12 +605,12 @@ public class GlassSandboxActivity extends BaseFragment {
         materializeVisible = clusterVisible;
         if (clusterVisible) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0.065f);
-            headerScene.emerge(lockBtn, downloadBtn, 0.130f);
+            headerScene.emerge(downloadBtn, searchBtn, 0f);
+            headerScene.emerge(lockBtn, downloadBtn, 0f);
         } else {
             headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.060f);
-            headerScene.absorb(searchBtn, menuBtn, 0.120f);
+            headerScene.absorb(downloadBtn, searchBtn, 0f);
+            headerScene.absorb(searchBtn, menuBtn, 0f);
         }
     }
 
@@ -632,12 +634,12 @@ public class GlassSandboxActivity extends BaseFragment {
         final boolean show = clusterVisible;
         if (show) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0.110f);
-            headerScene.emerge(lockBtn, downloadBtn, 0.220f);
+            headerScene.emerge(downloadBtn, searchBtn, 0.095f);
+            headerScene.emerge(lockBtn, downloadBtn, 0.190f);
         } else {
             headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.100f);
-            headerScene.absorb(searchBtn, menuBtn, 0.200f);
+            headerScene.absorb(downloadBtn, searchBtn, 0.090f);
+            headerScene.absorb(searchBtn, menuBtn, 0.180f);
         }
     }
 
@@ -656,7 +658,7 @@ public class GlassSandboxActivity extends BaseFragment {
         cancelPending();
         if (soloMode) {
             pulseEdited = !pulseEdited;
-            pulsePill.setText(getString(pulseEdited ? R.string.OEGlassSandboxPulseDone : R.string.OEGlassSandboxPulseEdit));
+            pulsePill.setText(getString(pulseEdited ? R.string.OEGlassSandboxPulseDone : R.string.OEGlassSandboxPulseEdit), !legacyMode);
             soloScene.pulse(pulsePill);
         } else {
             headerScene.pulse(menuBtn);
@@ -678,11 +680,12 @@ public class GlassSandboxActivity extends BaseFragment {
         soloScene.setBridgeAllowed(true);
         headerScene.setTimeScale(1f);
         soloScene.setTimeScale(1f);
+        pulsePill.setTimeScale(1f);
         timeScaleSlider.setValue(1f);
         applyPreset(LiquidGlassPreset.IOS_EXACT, 0);
         updateEngineToggleCell();
         updateBridgeToggleState();
-        pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit));
+        pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit), false);
         headerScene.emerge(searchBtn, menuBtn, 0f);
         headerScene.emerge(downloadBtn, searchBtn, 0f);
         headerScene.emerge(lockBtn, downloadBtn, 0f);

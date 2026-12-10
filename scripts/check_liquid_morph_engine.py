@@ -73,7 +73,7 @@ def main() -> int:
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
     math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
-    for token in ("clamp01(p)", "bridgeRadius(", "isContainedIn(", "contentAlpha(", "glassAlpha("):
+    for token in ("clamp01(p)", "bridgeRadius(", "isContainedIn(", "chainAnchor(", "crossfadeAlpha(", "contentAlpha(", "glassAlpha("):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -94,10 +94,23 @@ def main() -> int:
         "setMergeShapeSmoothness(",
         "setMergeShapeMetrics(",
         "MATERIALIZE_STIFFNESS_SCALE",
+        "BLUR_EPSILON",
+        "drawGlassSubpixel(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     if "velocityStretch" in scene:
         errors.append("GlassMorphScene must not retain velocityStretch")
+    if "swallowed[" in scene:
+        errors.append("GlassMorphScene must not retain binary swallowed[] pop-in")
+
+    morph_text = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphTextView.java")
+    for token in (
+        "crossfadeAlpha(",
+        "ValueAnimator.getDurationScale()",
+        "Build.VERSION_CODES.TIRAMISU",
+        "public void setText(",
+    ):
+        need(morph_text, token, f"GlassMorphTextView missing {token}")
 
     math_test = read(TEST / "java/app/exteraless/appearance/morph/GlassMorphMathTest.java")
     need(math_test, "mergeRadiusStaysNonNegativeThroughOvershootBothWays", "GlassMorphMathTest missing overshoot guard test")
@@ -108,6 +121,7 @@ def main() -> int:
         "topPanelChatActivity(",
         "invalidateGlass()",
         "headerScene.draw(",
+        "GlassMorphTextView",
     ):
         need(sandbox, token, f"GlassSandboxActivity missing {token}")
     if "beginRecording(" in sandbox:

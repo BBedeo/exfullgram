@@ -63,12 +63,12 @@ public class GlassMorphMathTest {
     @Test
     public void mergeRadiusIsZeroAtBothEndsAndPastThem() {
         assertEquals(0f, GlassMorphMath.mergeK(12f, 0f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 0.05f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 0.80f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.mergeK(12f, 0.90f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, 1f), 1e-4f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, 1.08f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, -0.05f), 1e-6f);
-        assertTrue(GlassMorphMath.mergeK(12f, 0.42f) > 10f);
+        assertTrue("no dead-zone on bud start", GlassMorphMath.mergeK(12f, 0.04f) > 0f);
+        assertTrue(GlassMorphMath.mergeK(12f, 0.45f) > 10f);
     }
 
     @Test
@@ -174,17 +174,17 @@ public class GlassMorphMathTest {
         final float[] overlapDrop = {80f, 0f, 124f, 44f};
         assertEquals(10f, GlassMorphMath.edgeGap(clearDrop, partner), 1e-4f);
         assertEquals(-24f, GlassMorphMath.edgeGap(overlapDrop, partner), 1e-4f);
-        // strong viscous neck right at peel-off, bridges narrow gap cleanly, zero well before resting gap (10) and hand-over (0.80)
-        final float kPeel = GlassMorphMath.bridgeRadius(14f, 0.59f, 0.1f);
-        final float kGap = GlassMorphMath.bridgeRadius(14f, 0.68f, 2.3f);
-        assertTrue("peel bridge k=" + kPeel, kPeel > 13f);
-        assertTrue("gap bridge k=" + kGap, kGap > 8f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(14f, 0f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(14f, 0.05f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(14f, 0.80f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(14f, 1f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(14f, 1.1f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(14f, 0.5f, 10f), 1e-6f);
+        // engages from p > 0 without dead-zone, holds clean neck across separation, pinches to 0 before rest
+        assertTrue("no dead-zone at p=0.04", GlassMorphMath.bridgeRadius(16f, 0.04f, -5f) > 0f);
+        final float kSep = GlassMorphMath.bridgeRadius(16f, 0.78f, 0f);
+        final float kGap = GlassMorphMath.bridgeRadius(16f, 0.83f, 2.3f);
+        assertTrue("separation bridge k=" + kSep, kSep > 11f);
+        assertTrue("gap bridge k=" + kGap, kGap > 4.5f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 0f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 0.90f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 1f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 1.1f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 0.5f, 10f), 1e-6f);
     }
 
     @Test
@@ -194,21 +194,15 @@ public class GlassMorphMathTest {
         assertTrue(GlassMorphMath.isContainedIn(strictlyInside, parent));
         final float[] protrudingOldInset = {97.8f, 14.5f, 112.8f, 29.5f};
         assertTrue(!GlassMorphMath.isContainedIn(protrudingOldInset, parent));
-        final float[] point = new float[2];
-        final float seedSize = 44f * 0.28f;
-        GlassMorphMath.transitionAnchor(parent, new float[] {46f, 0f, 90f, 44f}, seedSize * 0.65f, point);
-        final float halfSeed = seedSize * 0.5f;
-        final float[] anchoredSeed = {point[0] - halfSeed, point[1] - halfSeed, point[0] + halfSeed, point[1] + halfSeed};
-        assertTrue(GlassMorphMath.isContainedIn(anchoredSeed, parent));
         // wide horizontal pill contains a seed placed near its capsule arc
         final float[] widePill = {20f, 20f, 160f, 64f};
         assertTrue(GlassMorphMath.isContainedIn(new float[] {35f, 35f, 49f, 49f}, widePill));
 
-        // emerged icon stays hidden inside parent; absorbed icon vanishes before edge contact (p <= 0.62)
-        assertEquals(0f, GlassMorphMath.contentAlpha(0.42f, true, false), 1e-6f);
-        assertEquals(1f, GlassMorphMath.contentAlpha(0.84f, true, false), 1e-6f);
-        assertEquals(0f, GlassMorphMath.contentAlpha(0.62f, false, false), 1e-6f);
-        assertEquals(1f, GlassMorphMath.contentAlpha(0.92f, false, false), 1e-6f);
+        // emerged icon stays hidden inside shared drop; absorbed icon vanishes cleanly before re-entry
+        assertEquals(0f, GlassMorphMath.contentAlpha(0.56f, true, false), 1e-6f);
+        assertEquals(1f, GlassMorphMath.contentAlpha(0.92f, true, false), 1e-6f);
+        assertEquals(0f, GlassMorphMath.contentAlpha(0.68f, false, false), 1e-6f);
+        assertEquals(1f, GlassMorphMath.contentAlpha(0.94f, false, false), 1e-6f);
 
         // materialize icon and glass share identical 1:1 linear mapping in both directions
         final float[] probes = {0f, 0.12f, 0.35f, 0.5f, 0.85f, 1f};
@@ -218,5 +212,87 @@ public class GlassMorphMathTest {
             assertEquals(p, GlassMorphMath.glassAlpha(p, true, true), 1e-6f);
             assertEquals(p, GlassMorphMath.glassAlpha(p, false, true), 1e-6f);
         }
+    }
+
+    @Test
+    public void tightAtRestAndPulseSettleWithoutFinalJump() {
+        assertTrue(!GlassMorphMath.atRest(1f - 0.002f, 0f, 1f));
+        assertTrue(!GlassMorphMath.atRest(1f, 0.01f, 1f));
+        assertTrue(GlassMorphMath.atRest(1f - 0.0004f, 0.002f, 1f));
+
+        final float m = GlassMorphMath.pulseM(44f);
+        final float[] rise = {0f, 0f}, fh = {1f, 0f}, fw = {1f, 0f};
+        final float upK = GlassMorphMath.stiffness(GlassMorphMath.PULSE_UP_RESPONSE);
+        final float upZ = GlassMorphMath.dampingRatio(GlassMorphMath.PULSE_UP_BOUNCE);
+        final float dnK = GlassMorphMath.stiffness(GlassMorphMath.PULSE_DOWN_RESPONSE);
+        final float dnHz = GlassMorphMath.dampingRatio(GlassMorphMath.PULSE_DOWN_HEIGHT_BOUNCE);
+        final float dnWz = GlassMorphMath.dampingRatio(GlassMorphMath.PULSE_DOWN_WIDTH_BOUNCE);
+
+        float t = 0f, prevSy = 1f, lastDelta = 0f;
+        boolean settled = false;
+        for (int i = 0; i < 360; i++) {
+            t += DT;
+            GlassMorphMath.springStep(rise, 0, 1f, upK, upZ, DT);
+            if (t >= GlassMorphMath.PULSE_DOWN_HEIGHT_DELAY) {
+                GlassMorphMath.springStep(fh, 0, 0f, dnK, dnHz, DT);
+            }
+            if (t >= GlassMorphMath.PULSE_DOWN_WIDTH_DELAY) {
+                GlassMorphMath.springStep(fw, 0, 0f, dnK, dnWz, DT);
+            }
+            final float sy = GlassMorphMath.pulseScale(rise[0], fh[0], m);
+            final float sx = GlassMorphMath.pulseScale(rise[0], fw[0], m);
+            lastDelta = Math.abs(sy - prevSy);
+            prevSy = sy;
+            if (t >= GlassMorphMath.PULSE_DOWN_WIDTH_DELAY
+                    && GlassMorphMath.atRest(rise[0], rise[1], 1f)
+                    && GlassMorphMath.atRest(fw[0], fw[1], 0f)
+                    && GlassMorphMath.atRest(fh[0], fh[1], 0f)
+                    && Math.abs(sx - 1f) <= 0.0005f
+                    && Math.abs(sy - 1f) <= 0.0005f) {
+                assertTrue("pulse settle step delta=" + lastDelta, lastDelta <= 0.0005f);
+                settled = true;
+                break;
+            }
+        }
+        assertTrue("pulse did not settle cleanly within 3s", settled);
+    }
+
+    @Test
+    public void chainAnchorKeepsSeedSubmergedForCirclesAndCapsules() {
+        final float[] out = new float[2];
+        final float[] circle = {100f, 10f, 144f, 54f};
+        GlassMorphMath.chainAnchor(circle, new float[] {46f, 10f, 90f, 54f}, out);
+        assertEquals(122f, out[0], 1e-4f);
+        assertEquals(32f, out[1], 1e-4f);
+        final float seedHalf = 44f * 0.60f * 0.5f;
+        assertTrue(GlassMorphMath.isContainedIn(
+                new float[] {out[0] - seedHalf, out[1] - seedHalf, out[0] + seedHalf, out[1] + seedHalf}, circle));
+
+        final float[] widePill = {20f, 20f, 160f, 64f};
+        GlassMorphMath.chainAnchor(widePill, new float[] {200f, 20f, 244f, 64f}, out);
+        assertEquals(138f, out[0], 1e-4f);
+        assertEquals(42f, out[1], 1e-4f);
+        assertTrue(GlassMorphMath.isContainedIn(
+                new float[] {out[0] - seedHalf, out[1] - seedHalf, out[0] + seedHalf, out[1] + seedHalf}, widePill));
+
+        final float[] tallPill = {20f, 20f, 64f, 160f};
+        GlassMorphMath.chainAnchor(tallPill, new float[] {20f, -40f, 64f, 4f}, out);
+        assertEquals(42f, out[0], 1e-4f);
+        assertEquals(42f, out[1], 1e-4f);
+    }
+
+    @Test
+    public void crossfadeAlphaIsSymmetricAndBounded() {
+        assertEquals(0f, GlassMorphMath.crossfadeAlpha(0f), 1e-6f);
+        assertEquals(1f, GlassMorphMath.crossfadeAlpha(1f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.crossfadeAlpha(-0.2f), 1e-6f);
+        assertEquals(1f, GlassMorphMath.crossfadeAlpha(1.2f), 1e-6f);
+        float prev = 0f;
+        for (int i = 1; i <= 10; i++) {
+            final float cur = GlassMorphMath.crossfadeAlpha(i / 10f);
+            assertTrue(cur >= prev);
+            prev = cur;
+        }
+        assertEquals(GlassMorphMath.crossfadeAlpha(0.37f), GlassMorphMath.crossfadeAlpha(1f - 0.63f), 1e-5f);
     }
 }
