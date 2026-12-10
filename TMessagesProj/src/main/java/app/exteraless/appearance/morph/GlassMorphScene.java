@@ -71,6 +71,10 @@ public final class GlassMorphScene {
         boolean needsSeedSnap;
         /** True while reverse-chain absorb waits for delay or an upstream absorbing child. */
         boolean waitingToAbsorb;
+        /** True only for explicit stepped cascades that wait on partner progress or absorbing children. */
+        boolean chainedWait;
+        /** True once rendered since becoming VISIBLE, so mid-flight absorb never snaps straight to GONE. */
+        boolean drawnSinceShow;
         /** True while an emerging drop is actively merged with its partner, to fire pinch-off recoil. */
         boolean wasBridged;
         /** Materializing: no bounce. */
@@ -97,6 +101,7 @@ public final class GlassMorphScene {
     private final BlurredBackgroundDrawableViewFactory factory;
     private final @Nullable BlurredBackgroundColorProvider colors;
     private final Blob[] blobs = new Blob[MAX];
+    private final Blob[] packedBlobs = new Blob[MAX];
     private int count;
     private LiquidGlassPreset preset = LiquidGlassPreset.DEFAULT;
     private @Nullable BlurredBackgroundDrawable mergeGlass;
@@ -193,6 +198,7 @@ public final class GlassMorphScene {
         blob.glass.updateColors();
         setOutlineClipped(blob, !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LiquidGlassEffect.engineActive()));
         blob.s[P] = view.getVisibility() == View.VISIBLE ? 1f : 0f;
+        blob.drawnSinceShow = view.getVisibility() == View.VISIBLE;
         blob.targetP = blob.s[P];
         blob.s[MS] = 1f;
         blob.s[FW] = blob.s[FH] = 1f;
@@ -243,11 +249,19 @@ public final class GlassMorphScene {
 
     /** Staggered {@link #emerge(View, View)}: waits {@code delaySec} (scaled by timeScale) before budding out of {@code from}. */
     public void emerge(@NonNull View view, @Nullable View from, float delaySec) {
+        emerge(view, from, delaySec, false);
+    }
+
+    /** Staggered {@link #emerge(View, View)} with optional explicit partner-progress chain wait for stepped cascades. */
+    public void emerge(@NonNull View view, @Nullable View from, float delaySec, boolean waitForPartner) {
         final Blob blob = find(view), source = from != null ? find(from) : null;
         if (blob == null) {
             return;
         }
         final boolean wasHidden = view.getVisibility() != View.VISIBLE;
+        if (wasHidden) {
+            blob.drawnSinceShow = false;
+        }
         view.setVisibility(View.VISIBLE);
         if (startInstantOrLegacy(blob, true, from, delaySec)) {
             return;
@@ -257,14 +271,17 @@ public final class GlassMorphScene {
             return;
         }
         final boolean submergedAtSource;
-        if (!wasHidden && blob.s[P] <= ABSORB_FINISH_PRESENCE) {
-            computeRect(blob);
-            if (source.view.getVisibility() == View.VISIBLE && !isWaitingToEmerge(source)) {
+        if (!wasHidden) {
+            if (!blob.drawnSinceShow) {
+                submergedAtSource = true;
+            } else if (blob.s[P] <= ABSORB_FINISH_PRESENCE
+                    && source.view.getVisibility() == View.VISIBLE && !isWaitingToEmerge(source)) {
+                computeRect(blob);
                 drawnRect(source, a);
+                submergedAtSource = GlassMorphMath.isContainedIn(blob.rect, a);
             } else {
-                layoutRect(source, a);
+                submergedAtSource = false;
             }
-            submergedAtSource = GlassMorphMath.isContainedIn(blob.rect, a);
         } else {
             submergedAtSource = false;
         }
@@ -282,6 +299,7 @@ public final class GlassMorphScene {
             setChannel(blob, P, 0f);
             blob.delay = Math.max(0f, delaySec);
             blob.needsSeedSnap = true;
+            blob.chainedWait = waitForPartner;
             if (blob.delay <= 0f) {
                 snapSeedToPartner(blob, false);
                 kickRecoil(resolveLivePartner(blob), GlassMorphMath.RECOIL_BUD_KICK);
@@ -292,6 +310,7 @@ public final class GlassMorphScene {
             blob.s[P] = GlassMorphMath.clamp01(blob.s[P]);
             blob.delay = 0f;
             blob.needsSeedSnap = false;
+            blob.chainedWait = false;
             apply(blob);
         }
         setEnabled(blob, isBlobInteractive(blob));
@@ -300,25 +319,24 @@ public final class GlassMorphScene {
 
     /** Hides {@code view} flowing into {@code into}; GONE only once it rests there. Without a bound {@code into} it dematerializes. */
     public void absorb(@NonNull View view, @Nullable View into) {
-        final Blob blob = find(view), target = into != null ? find(into) : null;
-        float delay = 0f;
-        if (blob != null && target != null && target != blob && blob.placed && target.placed
-                && blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f) {
-            drawnRect(blob, a);
-            drawnRect(target, b);
-            final float d = (float) Math.hypot((a[0] + a[2] - b[0] - b[2]) / 2f, (a[1] + a[3] - b[1] - b[3]) / 2f);
-            delay = GlassMorphMath.matchedDelay(d, (float) Math.hypot(host.getWidth(), host.getHeight()));
-        }
-        absorb(view, into, delay);
+        absorb(view, into, 0f, false);
     }
 
     /** Staggered {@link #absorb(View, View)} with an explicit wave delay in seconds (scaled by timeScale). */
     public void absorb(@NonNull View view, @Nullable View into, float delaySec) {
+        absorb(view, into, delaySec, false);
+    }
+
+    /** Staggered {@link #absorb(View, View)} with optional explicit child-wait sequencing for stepped cascades. */
+    public void absorb(@NonNull View view, @Nullable View into, float delaySec, boolean waitForChildren) {
         final Blob blob = find(view), target = into != null ? find(into) : null;
         if (blob == null) {
             return;
         }
-        if (isWaitingToEmerge(blob) && blob.s[P] <= 0.001f) {
+        final float liveMargin = liveContainmentMargin(blob, target);
+        if (GlassMorphMath.canHideImmediatelyOnAbsorb(isWaitingToEmerge(blob), blob.drawnSinceShow, blob.s[P], liveMargin)) {
+            relinkForAbsorb(blob, target);
+            blob.drawnSinceShow = false;
             blob.view.setVisibility(View.GONE);
             blob.view.setAlpha(0f);
             settle(blob, 0f);
@@ -330,6 +348,8 @@ public final class GlassMorphScene {
             return;
         }
         if (view.getVisibility() != View.VISIBLE && blob.s[P] <= ABSORB_FINISH_PRESENCE) {
+            relinkForAbsorb(blob, target);
+            blob.drawnSinceShow = false;
             settle(blob, 0f);
             setEnabled(blob, false);
             return;
@@ -342,7 +362,6 @@ public final class GlassMorphScene {
             return;
         }
         final boolean fromRest = blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f;
-        final boolean waitForChild = hasActiveAbsorbingChild(blob) && blob.s[P] > 0.70f;
         blob.needsSeedSnap = false;
         blob.partner = target;
         blob.hideAtRest = true;
@@ -350,8 +369,9 @@ public final class GlassMorphScene {
         blob.transition = true;
         blob.targetP = 0f;
         blob.targetMs = 1f;
+        blob.chainedWait = fromRest && waitForChildren;
         blob.delay = fromRest ? Math.max(0f, delaySec) : 0f;
-        blob.waitingToAbsorb = (fromRest && delaySec > 0f) || waitForChild;
+        blob.waitingToAbsorb = (fromRest && delaySec > 0f) || (blob.chainedWait && hasActiveAbsorbingChild(blob));
         blob.wasBridged = false;
         blob.s[RECOIL + 1] = 0f;
         setEnabled(blob, false);
@@ -378,6 +398,7 @@ public final class GlassMorphScene {
                 Math.max(view.getWidth(), view.getHeight()) / AndroidUtilities.density);
         blob.needsSeedSnap = false;
         blob.waitingToAbsorb = false;
+        blob.chainedWait = false;
         blob.wasBridged = false;
         blob.partner = null;
         blob.transition = false;
@@ -437,6 +458,8 @@ public final class GlassMorphScene {
     public void draw(@NonNull Canvas canvas) {
         boolean transition = false;
         boolean anyUnseparated = false;
+        boolean anyPendingWave = false;
+        boolean anyAbsorbing = false;
         float k = 0f;
         int shapes = 0;
         for (int i = 0; i < count; i++) {
@@ -465,8 +488,19 @@ public final class GlassMorphScene {
         final float smoothPx = preset.smoothness * AndroidUtilities.density;
         for (int i = 0; i < count; i++) {
             final Blob blob = blobs[i];
-            if (!blob.placed || !blob.transition || isWaitingToEmerge(blob) || isWaitingToAbsorb(blob)
-                    || blob.view.getVisibility() != View.VISIBLE) {
+            if (!blob.placed || blob.view.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            if (!blob.critical) {
+                if (isWaitingToEmerge(blob) || isWaitingToAbsorb(blob)) {
+                    anyPendingWave = true;
+                }
+                if (blob.transition && blob.targetP == 0f && blob.hideAtRest
+                        && GlassMorphMath.shouldIncludeInMerge(visualPresence(blob), blob.transition, blob.targetP)) {
+                    anyAbsorbing = true;
+                }
+            }
+            if (!blob.transition || isWaitingToEmerge(blob) || isWaitingToAbsorb(blob)) {
                 continue;
             }
             final float visP = visualPresence(blob);
@@ -537,7 +571,9 @@ public final class GlassMorphScene {
             }
         }
         final int thicknessDp = LiquidGlassTuning.thicknessDp();
-        boolean merge = transition && anyUnseparated && bridgeAvailable();
+        final boolean wantMerge = GlassMorphMath.shouldKeepMergeSession(
+                merging, transition && anyUnseparated, anyPendingWave, anyAbsorbing);
+        boolean merge = wantMerge && bridgeAvailable();
         if (merge) {
             for (int i = 0; i < count; i++) {
                 final Blob blob = blobs[i];
@@ -565,9 +601,13 @@ public final class GlassMorphScene {
                 shapeK[shapes] = blobPerK[i];
                 shapeScale[shapes] = GlassMorphMath.clamp01(curMin / restMin);
                 shapeBevel[shapes] = LiquidGlassOptics.bevel(curMin, AndroidUtilities.density, thicknessDp);
+                packedBlobs[shapes] = blob;
                 shapes++;
             }
             if (shapes > 1) {
+                for (int i = 0; i < shapes; i++) {
+                    packedBlobs[i].drawnSinceShow = true;
+                }
                 if (mergeGlass == null) {
                     mergeGlass = factory.create(host, colors);
                     mergeGlass.setLiquidGlassEffectAllowed();
@@ -629,9 +669,11 @@ public final class GlassMorphScene {
                     hostNode = new MaterializeBlurHost();
                     blob.blurHost = hostNode;
                 }
+                blob.drawnSinceShow = true;
                 hostNode.draw(canvas, glass, blob.rect, padding, blurPx, alpha);
             } else {
                 discardBlurHost(blob);
+                blob.drawnSinceShow = true;
                 glass.setAlpha(Math.round(255f * alpha));
                 drawGlassSubpixel(canvas, glass, blob.rect, padding);
             }
@@ -675,7 +717,7 @@ public final class GlassMorphScene {
         if (hidAny) {
             for (int i = 0; i < count; i++) {
                 final Blob b0 = blobs[i];
-                if (b0.waitingToAbsorb && b0.delay <= 0f && !hasActiveAbsorbingChild(b0)) {
+                if (b0.waitingToAbsorb && b0.delay <= 0f && (!b0.chainedWait || !hasActiveAbsorbingChild(b0))) {
                     busy |= step(b0, dt);
                 }
             }
@@ -715,6 +757,8 @@ public final class GlassMorphScene {
             if (t >= 1f) {
                 blob.legacyTime = -1f;
                 if (!blob.legacyIn) {
+                    blob.drawnSinceShow = false;
+                    blob.chainedWait = false;
                     blob.view.setVisibility(View.GONE);
                     blob.view.setAlpha(0f);
                     setEnabled(blob, false);
@@ -775,7 +819,7 @@ public final class GlassMorphScene {
             final float remDt = Math.max(0f, dt - blob.delay);
             blob.delay = Math.max(0f, blob.delay - dt);
             final Blob direct = blob.partner;
-            final boolean partnerReady = direct == null || !direct.placed || direct.targetP < 0.5f
+            final boolean partnerReady = !blob.chainedWait || direct == null || !direct.placed || direct.targetP < 0.5f
                     || direct.view.getVisibility() != View.VISIBLE
                     || (!isWaitingToEmerge(direct) && direct.s[P] >= CHAIN_RELEASE_PROGRESS);
             if (blob.delay > 0f || !partnerReady) {
@@ -792,7 +836,7 @@ public final class GlassMorphScene {
         } else if (blob.waitingToAbsorb) {
             final float remDt = Math.max(0f, dt - blob.delay);
             blob.delay = Math.max(0f, blob.delay - dt);
-            if (blob.delay > 0f || hasActiveAbsorbingChild(blob)) {
+            if (blob.delay > 0f || (blob.chainedWait && hasActiveAbsorbingChild(blob))) {
                 return true;
             }
             blob.waitingToAbsorb = false;
@@ -849,25 +893,20 @@ public final class GlassMorphScene {
             GlassMorphMath.springStep(s, MS, blob.targetMs, k, Math.max(1f, z), dt);
         }
         final boolean materializeVanished = blob.critical && blob.targetP == 0f && s[P] <= ALPHA_EPSILON;
+        final boolean absorbingHide = blob.transition && blob.targetP == 0f && blob.hideAtRest;
+        final float bestMargin = absorbingHide ? liveContainmentMargin(blob, absorbPartner) : -Float.MAX_VALUE;
         boolean absorbedInside = false;
-        if (blob.transition && blob.targetP == 0f && blob.hideAtRest && s[P] <= GlassMorphMath.ABSORB_SEAMLESS_PRESENCE) {
-            computeRect(blob);
-            float bestMargin = -Float.MAX_VALUE;
-            if (absorbPartner != null && absorbPartner.placed) {
-                bestMargin = Math.max(bestMargin, GlassMorphMath.containmentMargin(blob.rect, a));
-            }
-            final Blob root = resolveRootAnchor(blob);
-            if (root != null && root != absorbPartner && root.placed) {
-                drawnRect(root, a);
-                bestMargin = Math.max(bestMargin, GlassMorphMath.containmentMargin(blob.rect, a));
-            }
+        if (absorbingHide && s[P] <= GlassMorphMath.ABSORB_SEAMLESS_PRESENCE) {
             final float absorbK = GlassMorphMath.mergeK(preset.smoothness * AndroidUtilities.density, s[P]);
             absorbedInside = GlassMorphMath.canFinishAbsorb(s[P], blob.targetP, bestMargin, absorbK, ABSORB_FINISH_PRESENCE);
         }
-        final boolean rest = materializeVanished || absorbedInside || (restPx(s, CX, tcx) && restPx(s, CY, tcy)
+        final boolean springsAtRest = restPx(s, CX, tcx) && restPx(s, CY, tcy)
                 && restPx(s, W, tw) && restPx(s, H, th)
                 && GlassMorphMath.atRest(s[P], s[P + 1], blob.targetP)
-                && GlassMorphMath.atRest(s[MS], s[MS + 1], blob.targetMs));
+                && GlassMorphMath.atRest(s[MS], s[MS + 1], blob.targetMs);
+        final boolean hasAnchor = absorbPartner != null || resolveRootAnchor(blob) != null;
+        final boolean rest = materializeVanished || absorbedInside
+                || (springsAtRest && (!absorbingHide || bestMargin >= -0.25f || !hasAnchor));
         if (rest) {
             setChannel(blob, CX, tcx);
             setChannel(blob, CY, tcy);
@@ -879,11 +918,13 @@ public final class GlassMorphScene {
             blob.critical = false;
             blob.needsSeedSnap = false;
             blob.waitingToAbsorb = false;
+            blob.chainedWait = false;
             blob.wasBridged = false;
             discardBlurHost(blob);
             if (blob.hideAtRest && blob.targetP == 0f) {
                 // the one GONE rule: only once the drop rests inside its neighbour or has dematerialized
                 blob.hideAtRest = false;
+                blob.drawnSinceShow = false;
                 final Blob receiver = absorbPartner != null ? absorbPartner : resolveRootAnchor(blob);
                 if (receiver != null && receiver != blob) {
                     kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
@@ -964,8 +1005,10 @@ public final class GlassMorphScene {
             blob.pulseTime = -1f;
             blob.delay = 0f;
             blob.waitingToAbsorb = false;
+            blob.chainedWait = false;
             blob.wasBridged = false;
             if (blob.hideAtRest && blob.targetP == 0f) {
+                blob.drawnSinceShow = false;
                 blob.view.setVisibility(View.GONE);
                 blob.view.setAlpha(0f);
                 setEnabled(blob, false);
@@ -995,6 +1038,7 @@ public final class GlassMorphScene {
         final boolean placed = place(blob);
         if (!LiquidGlassTuning.motionEnabled() || !placed && !show) {
             if (!show) {
+                blob.drawnSinceShow = false;
                 blob.view.setVisibility(View.GONE);
                 blob.view.setAlpha(0f);
                 setEnabled(blob, false);
@@ -1020,6 +1064,7 @@ public final class GlassMorphScene {
         if (legacy) {
             blob.needsSeedSnap = false;
             blob.waitingToAbsorb = false;
+            blob.chainedWait = false;
             blob.partner = null;
             blob.transition = false;
             blob.hideAtRest = false;
@@ -1041,7 +1086,11 @@ public final class GlassMorphScene {
         blob.pendingDelay = 0f;
         blob.needsSeedSnap = false;
         blob.waitingToAbsorb = false;
+        blob.chainedWait = false;
         blob.wasBridged = false;
+        if (presence <= 0.001f) {
+            blob.drawnSinceShow = false;
+        }
         relinkDependents(blob, blob.partner);
         blob.partner = null;
         blob.transition = false;
@@ -1080,7 +1129,7 @@ public final class GlassMorphScene {
                 rw > 0f ? Math.min(rw * baseScale, pw) / rw : baseScale,
                 rh > 0f ? Math.min(rh * baseScale, ph) / rh : baseScale);
         final float sw = rw * uni, sh = rh * uni;
-        GlassMorphMath.chainAnchor(a, b, point);
+        GlassMorphMath.emergeSeedAnchor(a, b, Math.min(sw, sh) * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, point);
         setChannel(blob, CX, point[0]);
         setChannel(blob, CY, point[1]);
         setChannel(blob, W, sw);
@@ -1095,6 +1144,9 @@ public final class GlassMorphScene {
                 final float proj = Math.max(0f, p.s[CX + 1] * ux + p.s[CY + 1] * uy);
                 blob.s[CX + 1] = ux * proj;
                 blob.s[CY + 1] = uy * proj;
+                if (len > 8f) {
+                    blob.s[P + 1] = Math.min(4f, proj / len);
+                }
             }
         }
     }
@@ -1170,6 +1222,33 @@ public final class GlassMorphScene {
                 && blob.view.getVisibility() == View.VISIBLE
                 && blob.rect[2] - blob.rect[0] >= 0.5f
                 && GlassMorphMath.shouldIncludeInMerge(visualPresence(blob), blob.transition, blob.targetP);
+    }
+
+    private void relinkForAbsorb(Blob blob, @Nullable Blob target) {
+        if (target != null && target != blob && !partnerChainContains(target, blob)) {
+            blob.partner = target;
+        }
+    }
+
+    private float liveContainmentMargin(Blob blob, @Nullable Blob preferred) {
+        if (!blob.placed) {
+            return -Float.MAX_VALUE;
+        }
+        computeRect(blob);
+        float best = -Float.MAX_VALUE;
+        final Blob primary = (preferred != null && preferred != blob && preferred.placed
+                && preferred.view.getVisibility() == View.VISIBLE && !isWaitingToEmerge(preferred))
+                ? preferred : resolveLivePartner(blob);
+        if (primary != null && primary.placed) {
+            drawnRect(primary, a);
+            best = Math.max(best, GlassMorphMath.containmentMargin(blob.rect, a));
+        }
+        final Blob root = resolveRootAnchor(blob);
+        if (root != null && root != primary && root.placed) {
+            drawnRect(root, a);
+            best = Math.max(best, GlassMorphMath.containmentMargin(blob.rect, a));
+        }
+        return best;
     }
 
     private float visualPresence(Blob blob) {
