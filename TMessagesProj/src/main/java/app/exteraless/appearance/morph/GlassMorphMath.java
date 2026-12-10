@@ -17,6 +17,8 @@ public final class GlassMorphMath {
     /** iOS: the most a drop grows over its size when it materializes without a neighbour, and the points it adds. */
     public static final float MATERIALIZE_MAX_SCALE = 1.2f;
     public static final float MATERIALIZE_EXTRA = 16f;
+    /** Floor (px) for keeping the merge union active across positive gaps before clean Level B hand-over. */
+    public static final float MERGE_EXIT_K_PX = 0.05f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
     public static float stiffness(float response) {
@@ -79,11 +81,11 @@ public final class GlassMorphMath {
      */
     public static float mergeK(float smoothness, float p) {
         final float u = clamp01(p);
-        if (smoothness <= 0f || u <= 0f || u >= 0.90f) {
+        if (smoothness <= 0f || u <= 0f || u >= 0.88f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.25f, u);
-        final float release = smoothstep(0.90f, 0.72f, u);
+        final float rise = smoothstep(0f, 0.22f, u);
+        final float release = smoothstep(0.88f, 0.70f, u);
         return smoothness * rise * release;
     }
 
@@ -105,13 +107,23 @@ public final class GlassMorphMath {
      */
     public static float bridgeRadius(float smoothnessPx, float p, float edgeGapPx) {
         final float u = clamp01(p);
-        if (smoothnessPx <= 0f || u <= 0f || u >= 0.90f) {
+        if (smoothnessPx <= 0f || u <= 0f || u >= 0.88f) {
             return 0f;
         }
-        final float rise = smoothstep(0f, 0.25f, u);
-        final float release = smoothstep(0.90f, 0.72f, u);
+        final float rise = smoothstep(0f, 0.22f, u);
+        final float release = smoothstep(0.88f, 0.70f, u);
         final float reach = smoothstep(smoothnessPx * 0.58f, smoothnessPx * 0.12f, edgeGapPx);
         return Math.max(0f, smoothnessPx * rise * release * reach);
+    }
+
+    /** Excludes hidden/rested blobs ({@code presence <= 0.001}) unless actively emerging toward visible. */
+    public static boolean shouldIncludeInMerge(float presence, boolean transitioning, float targetPresence) {
+        return presence > 0.001f || (transitioning && targetPresence >= 0.5f);
+    }
+
+    /** True while two drops overlap or {@code kPx} exceeds both {@link #MERGE_EXIT_K_PX} and their positive edge gap. */
+    public static boolean shouldMergePair(float kPx, float edgeGapPx) {
+        return edgeGapPx <= 0f || (kPx > MERGE_EXIT_K_PX && kPx > edgeGapPx);
     }
 
     /** True when the inscribed circle of {@code inner} lies strictly inside the capsule of {@code outer} (0.5 px margin). */

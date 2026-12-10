@@ -63,7 +63,7 @@ public class GlassMorphMathTest {
     @Test
     public void mergeRadiusIsZeroAtBothEndsAndPastThem() {
         assertEquals(0f, GlassMorphMath.mergeK(12f, 0f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(12f, 0.90f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.mergeK(12f, 0.88f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, 1f), 1e-4f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, 1.08f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(12f, -0.05f), 1e-6f);
@@ -174,17 +174,30 @@ public class GlassMorphMathTest {
         final float[] overlapDrop = {80f, 0f, 124f, 44f};
         assertEquals(10f, GlassMorphMath.edgeGap(clearDrop, partner), 1e-4f);
         assertEquals(-24f, GlassMorphMath.edgeGap(overlapDrop, partner), 1e-4f);
-        // engages from p > 0 without dead-zone, holds clean neck across separation, pinches to 0 before rest
-        assertTrue("no dead-zone at p=0.04", GlassMorphMath.bridgeRadius(16f, 0.04f, -5f) > 0f);
-        final float kSep = GlassMorphMath.bridgeRadius(16f, 0.78f, 0f);
-        final float kGap = GlassMorphMath.bridgeRadius(16f, 0.83f, 2.3f);
-        assertTrue("separation bridge k=" + kSep, kSep > 11f);
-        assertTrue("gap bridge k=" + kGap, kGap > 4.5f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 0f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 0.90f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 1f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 1.1f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(16f, 0.5f, 10f), 1e-6f);
+        // engages from p > 0 without dead-zone, holds compact bridge on peel-off, pinches strictly to 0 by 0.88 and at 10 dp
+        assertTrue("no dead-zone at p=0.04", GlassMorphMath.bridgeRadius(11.5f, 0.04f, -5f) > 0f);
+        final float kPeel = GlassMorphMath.bridgeRadius(11.5f, 0.70f, -3.4f);
+        final float kGap = GlassMorphMath.bridgeRadius(11.5f, 0.78f, 0.1f);
+        assertTrue("peel bridge k=" + kPeel, kPeel > 10.5f);
+        assertTrue("gap bridge k=" + kGap, kGap > 5.5f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 0f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 0.88f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 1f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 1.1f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(11.5f, 0.5f, 10f), 1e-6f);
+    }
+
+    @Test
+    public void hiddenBlobsExcludedAndLevelBExitsEarly() {
+        assertTrue(!GlassMorphMath.shouldIncludeInMerge(0f, false, 0f));
+        assertTrue(!GlassMorphMath.shouldIncludeInMerge(0.001f, true, 0f));
+        assertTrue(GlassMorphMath.shouldIncludeInMerge(0f, true, 1f));
+        assertTrue(GlassMorphMath.shouldIncludeInMerge(0.5f, false, 1f));
+
+        assertTrue(GlassMorphMath.shouldMergePair(0f, -2f));
+        assertTrue(!GlassMorphMath.shouldMergePair(GlassMorphMath.MERGE_EXIT_K_PX, 0.01f));
+        assertTrue(!GlassMorphMath.shouldMergePair(2f, 2.5f));
+        assertTrue(GlassMorphMath.shouldMergePair(3f, 1.5f));
     }
 
     @Test
