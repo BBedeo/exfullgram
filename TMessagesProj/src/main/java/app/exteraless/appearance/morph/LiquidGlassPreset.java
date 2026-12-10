@@ -36,21 +36,21 @@ public final class LiquidGlassPreset {
         this.blur = blur;
     }
 
-    /** iOS-matched concentric dividing bridge: clean buds (0.60x) pinch clear of 10 dp resting gaps. */
+    /** iOS-matched concentric dividing bridge: compact 11.5 dp bridge avoids 4-button glue. */
     public static final LiquidGlassPreset IOS_EXACT = new LiquidGlassPreset("iOS Exact",
-            GlassMorphMath.stiffness(0.42f), GlassMorphMath.dampingRatio(0.24f), 16f, 0.60f,
+            GlassMorphMath.stiffness(0.42f), GlassMorphMath.dampingRatio(0.24f), 11.5f, 0.58f,
             1f, 1f, 1f, 1f, 0f, 10f);
     /** Wobblier and stickier: thicker liquid neck holds longer. */
     public static final LiquidGlassPreset LIQUID_SOAP = new LiquidGlassPreset("Liquid Soap",
-            GlassMorphMath.stiffness(0.50f), GlassMorphMath.dampingRatio(0.32f), 22f, 0.58f,
+            GlassMorphMath.stiffness(0.50f), GlassMorphMath.dampingRatio(0.32f), 17f, 0.58f,
             1f, 1f, 1f, 1f, 0f, 10f);
     /** Slower, gentler neck with minimal overshoot. */
     public static final LiquidGlassPreset SOFT = new LiquidGlassPreset("Soft",
-            GlassMorphMath.stiffness(0.52f), GlassMorphMath.dampingRatio(0.10f), 14f, 0.62f,
+            GlassMorphMath.stiffness(0.52f), GlassMorphMath.dampingRatio(0.10f), 10.5f, 0.60f,
             1f, 1f, 1f, 1f, 0f, 8f);
     /** Quick and short: compact viscous bridge. */
     public static final LiquidGlassPreset TIGHT = new LiquidGlassPreset("Tight",
-            GlassMorphMath.stiffness(0.35f), GlassMorphMath.dampingRatio(0.16f), 12f, 0.62f,
+            GlassMorphMath.stiffness(0.35f), GlassMorphMath.dampingRatio(0.16f), 8.5f, 0.60f,
             1f, 1f, 1f, 1f, 0f, 10f);
 
     public static final LiquidGlassPreset DEFAULT = IOS_EXACT;
