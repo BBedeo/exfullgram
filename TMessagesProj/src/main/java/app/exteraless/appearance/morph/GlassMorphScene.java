@@ -271,6 +271,7 @@ public final class GlassMorphScene {
         blob.partner = source;
         blob.waitingToAbsorb = false;
         blob.wasBridged = false;
+        blob.s[RECOIL + 1] = 0f;
         blob.hideAtRest = false;
         blob.critical = false;
         blob.legacyTime = -1f;
@@ -288,9 +289,7 @@ public final class GlassMorphScene {
             apply(blob);
         } else {
             // interrupted absorb midway: turn around smoothly with existing velocity
-            if (blob.s[P] < 0f) {
-                blob.s[P] = 0f;
-            }
+            blob.s[P] = GlassMorphMath.clamp01(blob.s[P]);
             blob.delay = 0f;
             blob.needsSeedSnap = false;
             apply(blob);
@@ -343,6 +342,7 @@ public final class GlassMorphScene {
             return;
         }
         final boolean fromRest = blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f;
+        final boolean waitForChild = hasActiveAbsorbingChild(blob) && blob.s[P] > 0.70f;
         blob.needsSeedSnap = false;
         blob.partner = target;
         blob.hideAtRest = true;
@@ -351,8 +351,9 @@ public final class GlassMorphScene {
         blob.targetP = 0f;
         blob.targetMs = 1f;
         blob.delay = fromRest ? Math.max(0f, delaySec) : 0f;
-        blob.waitingToAbsorb = fromRest && delaySec > 0f;
+        blob.waitingToAbsorb = (fromRest && delaySec > 0f) || waitForChild;
         blob.wasBridged = false;
+        blob.s[RECOIL + 1] = 0f;
         setEnabled(blob, false);
         start();
     }
@@ -498,18 +499,49 @@ public final class GlassMorphScene {
             blobPerK[i] = Math.max(blobPerK[i], bk);
             k = Math.max(k, bk);
         }
+        for (int i = 0; i < count; i++) {
+            final Blob bi = blobs[i];
+            if (!isMergeCandidate(bi)) {
+                continue;
+            }
+            final boolean activeI = bi.transition && !isWaitingToAbsorb(bi);
+            final float visPi = activeI ? visualPresence(bi) : 0f;
+            for (int j = i + 1; j < count; j++) {
+                final Blob bj = blobs[j];
+                if (!isMergeCandidate(bj)) {
+                    continue;
+                }
+                final float gap = GlassMorphMath.edgeGap(bi.rect, bj.rect);
+                final boolean activeJ = bj.transition && !isWaitingToAbsorb(bj);
+                final float ki = activeI ? GlassMorphMath.bridgeRadius(smoothPx, visPi, gap) : 0f;
+                final float kj = activeJ ? GlassMorphMath.bridgeRadius(smoothPx, visualPresence(bj), gap) : 0f;
+                float pairK = Math.max(ki, kj);
+                if (gap <= 0f && (bi.transition || bj.transition || bi.s[RECOIL] != 0f || bj.s[RECOIL] != 0f)) {
+                    transition = true;
+                    anyUnseparated = true;
+                    if (pairK <= 0.001f && !GlassMorphMath.isContainedIn(bi.rect, bj.rect)
+                            && !GlassMorphMath.isContainedIn(bj.rect, bi.rect)) {
+                        pairK = GlassMorphMath.bridgeRadius(smoothPx, 0.5f, gap);
+                    }
+                    if (pairK > 0.001f) {
+                        blobPerK[i] = Math.max(blobPerK[i], pairK);
+                        blobPerK[j] = Math.max(blobPerK[j], pairK);
+                        k = Math.max(k, pairK);
+                    }
+                } else if (gap > 0f && (activeI || activeJ) && GlassMorphMath.shouldMergePair(pairK, gap)) {
+                    anyUnseparated = true;
+                    blobPerK[i] = Math.max(blobPerK[i], pairK);
+                    blobPerK[j] = Math.max(blobPerK[j], pairK);
+                    k = Math.max(k, pairK);
+                }
+            }
+        }
         final int thicknessDp = LiquidGlassTuning.thicknessDp();
         boolean merge = transition && anyUnseparated && bridgeAvailable();
         if (merge) {
             for (int i = 0; i < count; i++) {
                 final Blob blob = blobs[i];
-                if (!blob.placed || blob.critical || isWaitingToEmerge(blob)
-                        || blob.view.getVisibility() != View.VISIBLE
-                        || blob.rect[2] - blob.rect[0] < 0.5f) {
-                    continue;
-                }
-                final float visP = visualPresence(blob);
-                if (!GlassMorphMath.shouldIncludeInMerge(visP, blob.transition, blob.targetP)) {
+                if (!isMergeCandidate(blob)) {
                     continue;
                 }
                 final int o = shapes * STRIDE;
@@ -541,6 +573,7 @@ public final class GlassMorphScene {
                     mergeGlass.setLiquidGlassEffectAllowed();
                     mergeGlass.setHeaderGlassLens(true);
                     mergeGlass.setPadding(padding);
+                    mergeGlass.setClipToOutline(false);
                     mergeGlass.updateColors();
                 }
                 mergeGlass.setMergeOptics(preset.opticsAsIs() ? null : preset.roleOptics(optics), preset.chroma);
@@ -785,7 +818,8 @@ public final class GlassMorphScene {
         final Blob absorbPartner = (blob.partner != null && blob.targetP == 0f) ? resolveLivePartner(blob) : null;
         if (absorbPartner != null && absorbPartner.placed) {
             drawnRect(absorbPartner, a);
-            final float pw = Math.max(1f, a[2] - a[0]), ph = Math.max(1f, a[3] - a[1]);
+            final float pw = Math.max(1f, absorbPartner.s[W] * absorbPartner.s[MS]);
+            final float ph = Math.max(1f, absorbPartner.s[H] * absorbPartner.s[MS]);
             final float baseScale = preset.matchScale;
             final float uni = Math.min(
                     tw > 0f ? Math.min(tw * baseScale, pw) / tw : baseScale,
@@ -895,7 +929,7 @@ public final class GlassMorphScene {
         } else if (blob.transition) {
             view.setScaleX((r[2] - r[0]) / lw);
             view.setScaleY((r[3] - r[1]) / lh);
-            final float iconA = GlassMorphMath.contentAlpha(blob.s[P], blob.targetP >= 0.5f, false);
+            final float iconA = GlassMorphMath.contentAlpha(visualPresence(blob), blob.targetP >= 0.5f, false);
             view.setAlpha(iconA);
             setBlur(blob, iconA > ALPHA_EPSILON ? preset.blur * 0.45f * AndroidUtilities.density * (1f - iconA) : 0f);
             setEnabled(blob, isBlobInteractive(blob));
@@ -1129,6 +1163,13 @@ public final class GlassMorphScene {
             }
         }
         return false;
+    }
+
+    private boolean isMergeCandidate(Blob blob) {
+        return blob.placed && !blob.critical && !isWaitingToEmerge(blob)
+                && blob.view.getVisibility() == View.VISIBLE
+                && blob.rect[2] - blob.rect[0] >= 0.5f
+                && GlassMorphMath.shouldIncludeInMerge(visualPresence(blob), blob.transition, blob.targetP);
     }
 
     private float visualPresence(Blob blob) {

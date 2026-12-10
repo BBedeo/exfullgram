@@ -63,7 +63,7 @@ public class GlassMorphMathTest {
     @Test
     public void mergeRadiusIsZeroAtBothEndsAndPastThem() {
         assertEquals(0f, GlassMorphMath.mergeK(20f, 0f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.mergeK(20f, 0.86f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.mergeK(20f, 0.98f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(20f, 1f), 1e-4f);
         assertEquals(0f, GlassMorphMath.mergeK(20f, 1.08f), 1e-6f);
         assertEquals(0f, GlassMorphMath.mergeK(20f, -0.05f), 1e-6f);
@@ -174,14 +174,16 @@ public class GlassMorphMathTest {
         final float[] overlapDrop = {80f, 0f, 124f, 44f};
         assertEquals(10f, GlassMorphMath.edgeGap(clearDrop, partner), 1e-4f);
         assertEquals(-24f, GlassMorphMath.edgeGap(overlapDrop, partner), 1e-4f);
-        // sustained concave hourglass bridge (k > 2 * gap) through early separation, pinching cleanly to 0 before rest
+        // sustained concave hourglass bridge (k > 2 * gap) across real separation gap, pinching cleanly to 0 before rest
         assertTrue("immediate bud swell", GlassMorphMath.bridgeRadius(20f, 0.04f, -5f) > 6f);
-        final float kNeck = GlassMorphMath.bridgeRadius(20f, 0.55f, 2.5f);
-        final float kStretch = GlassMorphMath.bridgeRadius(20f, 0.65f, 5.0f);
-        assertTrue("hourglass neck k=" + kNeck, kNeck > 2f * 2.5f);
-        assertTrue("stretched hourglass k=" + kStretch, kStretch > 2f * 5.0f);
+        final float[] sepProbes = {0.80f, 0.86f, 0.89f};
+        for (float p : sepProbes) {
+            final float gap = 44.76f * p - 34.76f;
+            final float bk = GlassMorphMath.bridgeRadius(20f, p, gap);
+            assertTrue("hourglass neck at p=" + p + " gap=" + gap + " bk=" + bk, bk > 2f * gap);
+        }
         assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0f, 2f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0.86f, 2f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0.98f, 2f), 1e-6f);
         assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 1f, 2f), 1e-6f);
         assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 1.1f, 2f), 1e-6f);
         assertEquals(0f, GlassMorphMath.bridgeRadius(20f, 0.5f, 10f), 1e-6f);
@@ -196,8 +198,8 @@ public class GlassMorphMathTest {
 
         assertTrue(GlassMorphMath.shouldMergePair(0f, -2f));
         assertTrue(!GlassMorphMath.shouldMergePair(GlassMorphMath.MERGE_EXIT_K_PX, 0.01f));
-        assertTrue(!GlassMorphMath.shouldMergePair(3f, 2f));
-        assertTrue(GlassMorphMath.shouldMergePair(4f, 2f));
+        assertTrue(!GlassMorphMath.shouldMergePair(2.4f, 2f));
+        assertTrue(GlassMorphMath.shouldMergePair(2.6f, 2f));
     }
 
     @Test
@@ -211,11 +213,15 @@ public class GlassMorphMathTest {
         final float[] widePill = {20f, 20f, 160f, 64f};
         assertTrue(GlassMorphMath.isContainedIn(new float[] {35f, 35f, 49f, 49f}, widePill));
 
-        // emerged icon stays hidden inside shared drop; absorbed icon vanishes cleanly before re-entry
-        assertEquals(0f, GlassMorphMath.contentAlpha(0.56f, true, false), 1e-6f);
-        assertEquals(1f, GlassMorphMath.contentAlpha(0.92f, true, false), 1e-6f);
-        assertEquals(0f, GlassMorphMath.contentAlpha(0.68f, false, false), 1e-6f);
-        assertEquals(1f, GlassMorphMath.contentAlpha(0.94f, false, false), 1e-6f);
+        // symmetric icon fade stays readable until entering neighbour and recovers promptly on reversal
+        assertEquals(0f, GlassMorphMath.contentAlpha(0.22f, true, false), 1e-6f);
+        assertEquals(1f, GlassMorphMath.contentAlpha(0.78f, true, false), 1e-6f);
+        final float[] symProbes = {0f, 0.22f, 0.35f, 0.5f, 0.61f, 0.78f, 1f};
+        for (float sp : symProbes) {
+            assertEquals(GlassMorphMath.contentAlpha(sp, true, false),
+                    GlassMorphMath.contentAlpha(sp, false, false), 1e-6f);
+        }
+        assertTrue(GlassMorphMath.contentAlpha(0.61f, false, false) > 0.7f);
 
         // materialize icon and glass share identical 1:1 linear mapping in both directions
         final float[] probes = {0f, 0.12f, 0.35f, 0.5f, 0.85f, 1f};
@@ -370,5 +376,30 @@ public class GlassMorphMathTest {
             assertTrue("recoil peak out of range: " + peak, peak >= 0.025f && peak <= 0.055f);
             assertTrue("recoil did not settle cleanly", settled);
         }
+    }
+
+    @Test
+    public void rapidReversalKeepsSymmetricIconVisibilityAndPositiveBridge() {
+        final float[] p = {1f, 0f};
+        final float[] targets = {0f, 1f, 0f, 1f};
+        for (int seg = 0; seg < targets.length; seg++) {
+            final float target = targets[seg];
+            final int steps = seg < 3 ? 16 : 360;
+            for (int i = 0; i < steps; i++) {
+                GlassMorphMath.springStep(p, 0, target, K, Z, DT);
+                final float aIn = GlassMorphMath.contentAlpha(p[0], true, false);
+                final float aOut = GlassMorphMath.contentAlpha(p[0], false, false);
+                assertEquals(aIn, aOut, 1e-6f);
+                if (p[0] >= 0.45f) {
+                    assertTrue("icon alpha too low at p=" + p[0], aIn > 0.3f);
+                }
+                final float gap = 44.76f * GlassMorphMath.clamp01(p[0]) - 34.76f;
+                if (gap <= 0f) {
+                    assertTrue(GlassMorphMath.shouldMergePair(0f, gap));
+                }
+            }
+        }
+        assertEquals(1f, p[0], 1e-3f);
+        assertEquals(1f, GlassMorphMath.contentAlpha(p[0], true, false), 1e-6f);
     }
 }

@@ -46,8 +46,11 @@ def main() -> int:
         "crowdOverlap",
         "crowdDamp",
         "neckRim",
+        "1.0 - smoothstep(0.0, nearK, deltaD)",
     ):
         need(shader, token, f"merge shader missing {token}")
+    if "float edgeStable" in shader:
+        errors.append("merge shader must not retain dead float edgeStable")
 
     effect = read(MAIN / "java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java")
     for token in (
@@ -63,6 +66,7 @@ def main() -> int:
         'setFloatUniform("mergeChroma"',
         "setMergeShapes(shapes, count, mergeK, fillColor, MERGE_STRIDE);",
         "mergeRolesOn = false;",
+        "mergeFailureReason(",
     ):
         need(effect, token, f"LiquidGlassEffect missing {token}")
 
@@ -74,13 +78,16 @@ def main() -> int:
         "public BlurredBackgroundDrawable setMergeShapeMetrics(",
         "hasMergeRoleOptics",
         "hasMergeRoleOptics = false;",
+        "mergeStride < LiquidGlassEffect.MERGE_STRIDE_EXT",
+        "extPad",
     ):
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
     math = read(MAIN / "java/app/exteraless/appearance/morph/GlassMorphMath.java")
     for token in ("clamp01(p)", "bridgeRadius(", "containmentMargin(", "isContainedIn(", "canFinishAbsorb(",
                   "absorbVisualPresence(", "chainAnchor(", "crossfadeAlpha(", "shouldIncludeInMerge(",
-                  "shouldMergePair(", "MERGE_EXIT_K_PX", "RECOIL_PINCH_KICK", "contentAlpha(", "glassAlpha("):
+                  "shouldMergePair(", "MERGE_EXIT_K_PX", "RECOIL_PINCH_KICK", "contentAlpha(", "glassAlpha(",
+                  "smoothstep(0.22f, 0.78f, u)"):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -113,6 +120,8 @@ def main() -> int:
         "canFinishAbsorb(",
         "kickRecoil(",
         "wasBridged",
+        "mergeGlass.setClipToOutline(false);",
+        "isMergeCandidate(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     if "velocityStretch" in scene:
@@ -133,6 +142,7 @@ def main() -> int:
     need(math_test, "mergeRadiusStaysNonNegativeThroughOvershootBothWays", "GlassMorphMathTest missing overshoot guard test")
     need(math_test, "absorbInterruptedNearZeroReachesFullPresenceWithoutRollback", "GlassMorphMathTest missing absorb interrupt test")
     need(math_test, "pinchOffAndCoalescenceRecoilPeaksInRangeAndSettlesCleanly", "GlassMorphMathTest missing recoil test")
+    need(math_test, "rapidReversalKeepsSymmetricIconVisibilityAndPositiveBridge", "GlassMorphMathTest missing rapid reversal test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (
@@ -141,6 +151,7 @@ def main() -> int:
         "invalidateGlass()",
         "headerScene.draw(",
         "GlassMorphTextView",
+        "mergeFailureReason(",
     ):
         need(sandbox, token, f"GlassSandboxActivity missing {token}")
     if "beginRecording(" in sandbox:
