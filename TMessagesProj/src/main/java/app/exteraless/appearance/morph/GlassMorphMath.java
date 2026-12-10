@@ -64,9 +64,9 @@ public final class GlassMorphMath {
         state[o + 1] = (float) v;
     }
 
-    /** A spring of a 0..1 channel at rest: close to its target and slow. Pixel channels pass a larger {@code scale}. */
+    /** Tight rest gate so springs settle asymptotically without a visible last-frame jump. */
     public static boolean atRest(float position, float velocity, float target, float scale) {
-        return Math.abs(position - target) < 0.002f * scale && Math.abs(velocity) < 0.01f * scale;
+        return Math.abs(position - target) <= 0.0005f * scale && Math.abs(velocity) <= 0.003f * scale;
     }
 
     public static boolean atRest(float position, float velocity, float target) {
@@ -74,17 +74,16 @@ public final class GlassMorphMath {
     }
 
     /**
-     * The radius of the union of the drops at morph progress {@code p}: none at the ends, where the drops are the
-     * glass drawn the usual way, the most halfway. {@code p} is clamped: a bouncy spring flies past 0 and 1, and
-     * {@code sin} would turn the radius negative there.
+     * The radius of the union of the drops at morph progress {@code p}: rises immediately from 0 as a drop buds,
+     * peaks mid-separation, and pinches cleanly to 0 before final rest. {@code p} is clamped against bounce overshoot.
      */
     public static float mergeK(float smoothness, float p) {
         final float u = clamp01(p);
-        if (smoothness <= 0f || u <= 0.05f || u >= 0.80f) {
+        if (smoothness <= 0f || u <= 0f || u >= 0.90f) {
             return 0f;
         }
-        final float rise = smoothstep(0.05f, 0.22f, u);
-        final float release = smoothstep(0.80f, 0.58f, u);
+        final float rise = smoothstep(0f, 0.25f, u);
+        final float release = smoothstep(0.90f, 0.72f, u);
         return smoothness * rise * release;
     }
 
@@ -101,17 +100,17 @@ public final class GlassMorphMath {
     }
 
     /**
-     * Viscous SDF union radius (px) from progress {@code p} and edge gap {@code edgeGapPx}: forms only during actual
-     * peel-off / entry and pinches to strictly 0 well before resting hand-over.
+     * Viscous SDF union radius (px) from progress {@code p} and edge gap {@code edgeGapPx}: forms smoothly as a drop
+     * peels off from its neighbour and pinches strictly to 0 well before resting hand-over.
      */
     public static float bridgeRadius(float smoothnessPx, float p, float edgeGapPx) {
         final float u = clamp01(p);
-        if (smoothnessPx <= 0f || u <= 0.05f || u >= 0.80f) {
+        if (smoothnessPx <= 0f || u <= 0f || u >= 0.90f) {
             return 0f;
         }
-        final float rise = smoothstep(0.05f, 0.22f, u);
-        final float release = smoothstep(0.80f, 0.62f, u);
-        final float reach = smoothstep(smoothnessPx * 0.65f, smoothnessPx * 0.20f, edgeGapPx);
+        final float rise = smoothstep(0f, 0.25f, u);
+        final float release = smoothstep(0.90f, 0.72f, u);
+        final float reach = smoothstep(smoothnessPx * 0.58f, smoothnessPx * 0.12f, edgeGapPx);
         return Math.max(0f, smoothnessPx * rise * release * reach);
     }
 
@@ -134,13 +133,31 @@ public final class GlassMorphMath {
         return Math.hypot(dx, dy) + ir <= or - 0.5f;
     }
 
-    /** Content icon/label alpha: hidden while inside a partner on emerge, faded out before edge touch on absorb. */
+    /**
+     * Concentric anchor on {@code partner}'s inner capsule spine nearest to {@code target}'s centre: exact centre for
+     * circles, nearest rounded-cap centre for wide capsules, keeping seeds of diameter {@code <= min(w, h)} submerged.
+     */
+    public static void chainAnchor(float[] partner, float[] target, float[] out) {
+        final float ocx = (partner[0] + partner[2]) * 0.5f;
+        final float ocy = (partner[1] + partner[3]) * 0.5f;
+        final float ohw = Math.max(0f, (partner[2] - partner[0]) * 0.5f);
+        final float ohh = Math.max(0f, (partner[3] - partner[1]) * 0.5f);
+        final float or = Math.min(ohw, ohh);
+        final float sx = ohw - or;
+        final float sy = ohh - or;
+        final float tcx = (target[0] + target[2]) * 0.5f;
+        final float tcy = (target[1] + target[3]) * 0.5f;
+        out[0] = Math.max(ocx - sx, Math.min(ocx + sx, tcx));
+        out[1] = Math.max(ocy - sy, Math.min(ocy + sy, tcy));
+    }
+
+    /** Content icon/label alpha: stays hidden while sharing a drop with its partner, clears smoothly once separated. */
     public static float contentAlpha(float p, boolean appearing, boolean materialize) {
         final float u = clamp01(p);
         if (materialize) {
             return u;
         }
-        return appearing ? smoothstep(0.42f, 0.84f, u) : smoothstep(0.62f, 0.92f, u);
+        return appearing ? smoothstep(0.56f, 0.92f, u) : smoothstep(0.68f, 0.94f, u);
     }
 
     /** Synchronized glass backing alpha: strictly 1:1 with {@link #contentAlpha} on materialize (no empty ghost ring). */
@@ -150,6 +167,11 @@ public final class GlassMorphMath {
             return u;
         }
         return smoothstep(0f, 0.35f, u);
+    }
+
+    /** Symmetric crossfade alpha for capsule label swaps (incoming uses {@code u}, outgoing uses {@code 1 - u}). */
+    public static float crossfadeAlpha(float u) {
+        return smoothstep(0.18f, 0.96f, clamp01(u));
     }
 
     /** iOS: the scale a drop starts from when it materializes without a neighbour; {@code length} in dp. */
