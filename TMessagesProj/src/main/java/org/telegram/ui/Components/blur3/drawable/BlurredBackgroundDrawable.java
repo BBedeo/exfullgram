@@ -453,10 +453,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         // shortcut: one band for all drops, from the smallest (the circles and buttons); a tall field gets their band
         float minSide = Float.MAX_VALUE;
         float maxMinSide = 0f;
+        int activeCount = 0;
+        float effectiveMaxK = 0f;
+        final float globalK = Math.max(0f, mergeK);
         for (int i = 0; i < count; i++) {
             final int o = i * stride;
             if (shapes[o + 2] - shapes[o] < 0.5f || shapes[o + 3] - shapes[o + 1] < 0.5f) {
                 continue;
+            }
+            final float ki = hasMergeShapeK ? mergeShapeK[i] : globalK;
+            if (ki > 0.001f) {
+                activeCount++;
+                effectiveMaxK = Math.max(effectiveMaxK, ki);
             }
             left = Math.min(left, shapes[o]);
             top = Math.min(top, shapes[o + 1]);
@@ -490,7 +498,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             renderNodeImpl.setClipToOutline(clipToOutline);
         }
         final int padding = boundProps.padding;
-        final int extPad = (ext && hasShapes) ? (int) Math.ceil(Math.max(0f, mergeK) * 0.28f) + 3 : 0;
+        float bulge = 0f;
+        for (int i = 1; i < activeCount; i++) {
+            final float h = Math.max(0f, 1f - bulge);
+            bulge += h * h * 0.25f;
+        }
+        final int extPad = (ext && hasShapes) ? (int) Math.ceil(effectiveMaxK * bulge) + Math.max(4, dp(3)) : 0;
         setBounds((int) Math.floor(left) - extPad - padding, (int) Math.floor(top) - extPad - padding,
             (int) Math.ceil(right) + extPad + padding, (int) Math.ceil(bottom) + extPad + padding);
         invalidateDisplayList();
@@ -520,7 +533,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return this;
     }
 
-    /** Optional per-shape smooth-union radius (px) for extended shapes, see {@link LiquidGlassEffect#setMergeShapeSmoothness}. */
+    /**
+     * Optional per-shape smooth-union radius (px) for extended shapes, see {@link LiquidGlassEffect#setMergeShapeSmoothness}.
+     * Call before {@link #setMergeShapes(float[], int, float, int, int)} so union bounds include per-shape {@code k}.
+     */
     public BlurredBackgroundDrawable setMergeShapeSmoothness(float[] shapeK, int count) {
         final boolean on = shapeK != null;
         final int n = on ? Math.min(count, mergeShapeK.length) : 0;
@@ -1561,8 +1577,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private LiquidGlassEffect liquidGlassEffect;
         private boolean invalidated = true;
         private boolean clipToOutline = true;
+        private int lastAaPad;
         private final RectF sourceBounds = new RectF();
         private float[] nodeShapes = new float[0];
+
+        private int floatingAaPad() {
+            return !merging && !clipToOutline && liquidGlassEffect != null
+                    && headerGlassLens && !elasticPillLens
+                    && !boundProps.hasArrow() && !boundProps.boundsWithPadding.isEmpty()
+                    && Color.alpha(backgroundColor) < 255
+                    && Build.VERSION.SDK_INT >= 33 && LiquidGlassEffect.engineActive()
+                    ? Math.max(2, dp(1)) : 0;
+        }
 
         /** How much the lens is downsampled: as the source is. */
         private int getLensDownsample() {
@@ -1592,6 +1618,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             this.clipToOutline = clipToOutline;
             // the arrow's path is not an outline every Android clips by: the canvas clips it; merged shapes cut themselves
             renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow() && !merging);
+            if (floatingAaPad() != lastAaPad) {
+                invalidated = true;
+            }
         }
 
         @Override
@@ -1633,8 +1662,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             outline.setAlpha(1);
 
             if (!b.isEmpty()) {
-                renderNodeFill.setPosition(0, 0, b.width(), b.height());
-                renderNode.setPosition(0, 0, b.width(), b.height());
+                final int aa = floatingAaPad();
+                lastAaPad = aa;
+                renderNodeFill.setPosition(0, 0, b.width() + aa * 2, b.height() + aa * 2);
+                renderNode.setPosition(0, 0, b.width() + aa * 2, b.height() + aa * 2);
                 renderNode.setOutline(outline);
                 renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow() && !merging);
                 invalidated = true;
@@ -1649,11 +1680,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         @Override
         void record() {
             invalidated = false;
+            final int aa = floatingAaPad();
+            lastAaPad = aa;
             final Rect b = boundProps.boundsWithPadding;
-            final float sL = b.left + getSourceOffsetX();
-            final float sT = b.top + getSourceOffsetY();
-            final float sR = b.right + getSourceOffsetX();
-            final float sB = b.bottom + getSourceOffsetY();
+            final float sL = b.left - aa + getSourceOffsetX();
+            final float sT = b.top - aa + getSourceOffsetY();
+            final float sR = b.right + aa + getSourceOffsetX();
+            final float sB = b.bottom + aa + getSourceOffsetY();
 
             // the lens works in the pixels of the source, on their grid, as a progressive blur does
             final int downsample = getLensDownsample();
@@ -1668,8 +1701,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             } else {
                 originX = sL;
                 originY = sT;
-                renderNodeFill.setPosition(0, 0, b.width(), b.height());
+                renderNodeFill.setPosition(0, 0, b.width() + aa * 2, b.height() + aa * 2);
             }
+            renderNode.setPosition(0, 0, b.width() + aa * 2, b.height() + aa * 2);
             renderNodeFill.setPivotX(0f);
             renderNodeFill.setPivotY(0f);
             renderNodeFill.setScaleX(downsample);
@@ -1743,7 +1777,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         : LiquidGlassOptics.bend(LiquidGlassTuning.refractionScale());
                 liquidGlassEffect.update(
                     body.width(), body.height(),
-                    body.left - b.left, body.top - b.top,
+                    body.left - (b.left - aa), body.top - (b.top - aa),
                     boundProps.shaderRadii[0], boundProps.shaderRadii[2], boundProps.shaderRadii[4], boundProps.shaderRadii[6],
                     lensThickness,
                     lensIntensity,
@@ -1796,7 +1830,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void draw(Canvas canvas, GlassSource source) {
-            if (!renderNode.hasDisplayList() || invalidated) {
+            if (floatingAaPad() != lastAaPad || !renderNode.hasDisplayList() || invalidated) {
                 record();
             }
 
@@ -1818,7 +1852,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (boundProps.hasArrow()) {
                 canvas.clipPath(boundProps.path);
             }
-            canvas.translate(b.left, b.top);
+            canvas.translate(b.left - lastAaPad, b.top - lastAaPad);
             canvas.drawRenderNode(renderNode);
             canvas.restore();
         }
