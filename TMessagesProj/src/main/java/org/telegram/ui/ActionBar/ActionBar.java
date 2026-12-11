@@ -3369,7 +3369,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         final float titleAlpha = tv.getAlpha() * (container != null ? container.getAlpha() : 1f);
-        final int alphaInt = Math.round(255 * Math.max(0f, Math.min(1f, titleAlpha * normalPillFade)));
+        final float fade = isHeaderGlassMorphActive() ? 1f : normalPillFade;
+        final int alphaInt = Math.round(255 * Math.max(0f, Math.min(1f, titleAlpha * fade)));
         if (alphaInt <= 0) {
             return;
         }
@@ -3877,7 +3878,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int jellyX = Math.round(dp(3.0f) * titleJelly);
                 final int jellyY = Math.round(-dp(1.4f) * titleJelly);
                 syncPillOutlineClip(glassDrawable);
-                glassDrawable.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, titleTextView[0].getAlpha() * normalPillFade))));
+                glassDrawable.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, titleTextView[0].getAlpha() * (morphActionMode ? 1f : normalPillFade)))));
                 glassDrawable.setBounds(drawLeft - swell - jellyX, drawTop - swell - jellyY, drawRight + swell + jellyX, drawBottom + swell + jellyY);
                 if (headerGlassLens) {
                     glassDrawable.setElasticPressProgress(titlePress * 0.85f);
@@ -4445,7 +4446,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private void drawActionModePill(Canvas canvas, int index, int left, int right, int t, int b, int alpha, @Nullable View pressTarget) {
         final BlurredBackgroundDrawable pill = actionModePill(index);
-        if (pill == null || alpha <= 0 || right <= left) {
+        if (pill == null) {
+            return;
+        }
+        if (alpha <= 0 || right <= left) {
+            pill.setAlpha(0);
+            pill.setBounds(0, 0, 0, 0);
             return;
         }
         final boolean morphActive = isHeaderGlassMorphActive();
