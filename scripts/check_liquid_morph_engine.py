@@ -90,7 +90,8 @@ def main() -> int:
                   "absorbVisualPresence(", "chainAnchor(", "crossfadeAlpha(", "shouldIncludeInMerge(",
                   "shouldMergePair(", "MERGE_EXIT_K_PX", "RECOIL_PINCH_KICK", "contentAlpha(", "glassAlpha(",
                   "smoothstep(0.22f, 0.78f, u)", "SEED_INSET_FACTOR", "emergeSeedAnchor(",
-                  "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession(", "effectiveWaveDelay("):
+                  "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession(", "effectiveWaveDelay(",
+                  "anchorClearance(", "neighborClearance(", "blendReceiverMask("):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -133,6 +134,8 @@ def main() -> int:
         "setForceMergeZeroK(",
         "blob.delay = 0f;",
         "public boolean isClusterAtRest(",
+        "private float spatialClearance(",
+        "private Blob resolveChainRoot(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     emerge_block = scene.split("public void emerge(@NonNull View view, @Nullable View from, float delaySec, boolean waitForPartner)", 1)[1].split("public void absorb(", 1)[0]
@@ -142,6 +145,8 @@ def main() -> int:
     need(absorb_block, "if (view.getVisibility() != View.VISIBLE)", "GlassMorphScene.absorb must early-noop on GONE views")
     need(absorb_block, "!blob.transition", "GlassMorphScene.absorb must require !blob.transition for fromRest")
     need(absorb_block, "effectiveWaveDelay(", "GlassMorphScene.absorb must call effectiveWaveDelay()")
+    vis_block = scene.split("private float visualPresence(Blob blob)", 1)[1].split("private int indexOf(", 1)[0]
+    need(vis_block, "computeRect(blob);", "visualPresence must refresh computeRect(blob) before isContainedIn")
     snap_block = scene.split("private void snapSeedToPartner(", 1)[1].split("private Blob resolveLivePartner(", 1)[0]
     need(snap_block, "drawnRect(p, a);", "snapSeedToPartner must read drawnRect(p, a)")
     if "layoutRect(p, a)" in snap_block:
@@ -170,6 +175,7 @@ def main() -> int:
     need(math_test, "spamTapReversalsAndRepeatedHiddenAbsorbNeverLockCluster", "GlassMorphMathTest missing spam-tap cluster regression test")
     need(math_test, "noOvertakingOnAbsorb", "GlassMorphMathTest missing absorb order invariant test")
     need(math_test, "effectiveWaveDelayIsZeroForInFlightReversals", "GlassMorphMathTest missing in-flight zero delay test")
+    need(math_test, "spatialClearanceSuppressesIconOverlapWithoutHidePop", "GlassMorphMathTest missing spatial clearance test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (

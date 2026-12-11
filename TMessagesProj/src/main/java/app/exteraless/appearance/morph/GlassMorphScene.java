@@ -776,6 +776,11 @@ public final class GlassMorphScene {
             }
         }
         for (int i = 0; i < count; i++) {
+            if (blobs[i].placed) {
+                computeRect(blobs[i]);
+            }
+        }
+        for (int i = 0; i < count; i++) {
             apply(blobs[i]);
         }
         if (!busy) {
@@ -1027,7 +1032,8 @@ public final class GlassMorphScene {
         } else if (blob.transition) {
             view.setScaleX((r[2] - r[0]) / lw);
             view.setScaleY((r[3] - r[1]) / lh);
-            final float iconA = GlassMorphMath.contentAlpha(visualPresence(blob), blob.targetP >= 0.5f, false);
+            final float iconA = GlassMorphMath.contentAlpha(visualPresence(blob), blob.targetP >= 0.5f, false)
+                    * spatialClearance(blob, Math.min(lw, lh));
             view.setAlpha(iconA);
             setBlur(blob, iconA > ALPHA_EPSILON ? preset.blur * 0.45f * AndroidUtilities.density * (1f - iconA) : 0f);
             setEnabled(blob, isBlobInteractive(blob));
@@ -1235,6 +1241,134 @@ public final class GlassMorphScene {
         return null;
     }
 
+    @Nullable
+    private Blob resolveChainRoot(Blob blob) {
+        Blob cur = blob.partner;
+        Blob root = null;
+        for (int step = 0; step < MAX && cur != null && cur != blob; step++) {
+            if (cur.placed && cur.view.getVisibility() == View.VISIBLE && !isWaitingToEmerge(cur)) {
+                root = cur;
+                if (cur.partner == null) {
+                    return cur;
+                }
+            }
+            cur = cur.partner;
+        }
+        return root;
+    }
+
+    private static float distanceToSpine(float px, float py, float l, float t, float r, float bt) {
+        final float ocx = (l + r) * 0.5f, ocy = (t + bt) * 0.5f;
+        final float ohw = Math.max(0f, (r - l) * 0.5f), ohh = Math.max(0f, (bt - t) * 0.5f);
+        final float or = Math.min(ohw, ohh);
+        final float sx = ohw - or, sy = ohh - or;
+        final float qx = Math.max(ocx - sx, Math.min(ocx + sx, px));
+        final float qy = Math.max(ocy - sy, Math.min(ocy + sy, py));
+        return (float) Math.hypot(px - qx, py - qy);
+    }
+
+    private static float minorLayoutSize(Blob blob) {
+        final View v = blob.view;
+        return Math.max(0f, Math.min(v.getRight() - v.getLeft(), v.getBottom() - v.getTop()));
+    }
+
+    private float receiverMask(Blob other, float otherSizePx, Blob receiver, Blob anchor) {
+        computeRect(receiver);
+        final float rl = receiver.rect[0], rt = receiver.rect[1], rr = receiver.rect[2], rb = receiver.rect[3];
+        final float recvLive = Math.max(0f, Math.min(rr - rl, rb - rt));
+        final float dist = distanceToSpine(other.s[CX], other.s[CY], rl, rt, rr, rb);
+        final float start = GlassMorphMath.NEIGHBOR_MASK_START * recvLive;
+        final float endFactor = receiver == anchor
+                ? GlassMorphMath.ANCHOR_CLEAR_START : GlassMorphMath.NEIGHBOR_CLEAR_START;
+        final float end = Math.max(start + 1e-3f, endFactor * Math.max(otherSizePx, recvLive));
+        return GlassMorphMath.smoothstep(start, end, dist);
+    }
+
+    private float spatialClearance(Blob blob, float blobSizePx) {
+        final Blob anchor = resolveChainRoot(blob);
+        if (anchor == null || !anchor.placed || blobSizePx <= 0f) {
+            return 1f;
+        }
+        computeRect(anchor);
+        final float al = anchor.rect[0], at = anchor.rect[1], ar = anchor.rect[2], ab = anchor.rect[3];
+        final float anchorLive = Math.max(0f, Math.min(ar - al, ab - at));
+        final float selfCx = blob.s[CX], selfCy = blob.s[CY];
+        final float anchorClear = GlassMorphMath.anchorClearance(
+                distanceToSpine(selfCx, selfCy, al, at, ar, ab), blobSizePx, anchorLive);
+        if (anchorClear <= 0f) {
+            return 0f;
+        }
+        final View av = anchor.view;
+        final float all = av.getLeft(), alt = av.getTop(), alr = av.getRight(), alb = av.getBottom();
+        final View bv = blob.view;
+        final float selfRestDist = distanceToSpine(
+                (bv.getLeft() + bv.getRight()) * 0.5f, (bv.getTop() + bv.getBottom()) * 0.5f, all, alt, alr, alb);
+        final int selfIdx = indexOf(blob);
+        float minNeighborClear = 1f;
+        for (int i = 0; i < count; i++) {
+            final Blob other = blobs[i];
+            if (other == blob || other == anchor || !other.placed || other.critical
+                    || other.view.getVisibility() != View.VISIBLE || isWaitingToEmerge(other)) {
+                continue;
+            }
+            final float otherSize = minorLayoutSize(other);
+            final boolean otherSettled = !other.transition && other.legacyTime < 0f && other.s[P] > ALPHA_EPSILON;
+            if (!otherSettled) {
+                if (resolveChainRoot(other) != anchor) {
+                    continue;
+                }
+                final View ov = other.view;
+                final float otherRestDist = distanceToSpine(
+                        (ov.getLeft() + ov.getRight()) * 0.5f, (ov.getTop() + ov.getBottom()) * 0.5f, all, alt, alr, alb);
+                final boolean higherPriority = otherRestDist < selfRestDist - 1f
+                        || (Math.abs(otherRestDist - selfRestDist) <= 1f
+                        && (otherSize > blobSizePx + 0.5f
+                        || (Math.abs(otherSize - blobSizePx) <= 0.5f && i < selfIdx)));
+                if (!higherPriority) {
+                    continue;
+                }
+                if (!GlassMorphMath.shouldIncludeInMerge(visualPresence(other), other.transition, other.targetP)) {
+                    continue;
+                }
+            }
+            final float distToOther = (float) Math.hypot(selfCx - other.s[CX], selfCy - other.s[CY]);
+            final float pairSize = 0.5f * (blobSizePx + otherSize);
+            final float mask;
+            if (otherSettled) {
+                mask = 1f;
+            } else {
+                Blob primary = resolveLivePartner(other);
+                if (primary == null) {
+                    primary = anchor;
+                }
+                final float mPrim = receiverMask(other, otherSize, primary, anchor);
+                final Blob root = resolveRootAnchor(other);
+                if (root == null || root == primary) {
+                    mask = mPrim;
+                } else {
+                    final float mRoot = receiverMask(other, otherSize, root, anchor);
+                    computeRect(primary);
+                    final float primLive = Math.max(0f,
+                            Math.min(primary.rect[2] - primary.rect[0], primary.rect[3] - primary.rect[1]));
+                    computeRect(root);
+                    final float rl = root.rect[0], rt = root.rect[1], rr = root.rect[2], rb = root.rect[3];
+                    final float rootLive = Math.max(0f, Math.min(rr - rl, rb - rt));
+                    final float pStart = Math.max(0f, 0.5f * (rootLive - primLive));
+                    final float pEndFactor = root == anchor
+                            ? GlassMorphMath.ANCHOR_CLEAR_START : GlassMorphMath.NEIGHBOR_CLEAR_START;
+                    final float pEnd = Math.max(pStart + 1e-3f,
+                            pEndFactor * Math.max(minorLayoutSize(primary), rootLive));
+                    final float pMask = GlassMorphMath.smoothstep(pStart, pEnd,
+                            distanceToSpine(primary.s[CX], primary.s[CY], rl, rt, rr, rb));
+                    mask = GlassMorphMath.blendReceiverMask(mPrim, mRoot, pMask);
+                }
+            }
+            minNeighborClear = Math.min(minNeighborClear,
+                    GlassMorphMath.neighborClearance(distToOther, pairSize, mask));
+        }
+        return anchorClear * minNeighborClear;
+    }
+
     private static boolean isWaitingToEmerge(Blob blob) {
         return blob.transition && blob.targetP == 1f && (blob.needsSeedSnap || blob.delay > 0f);
     }
@@ -1321,6 +1455,7 @@ public final class GlassMorphScene {
         if (anchor == null || !anchor.placed) {
             return blob.s[P];
         }
+        computeRect(blob);
         drawnRect(anchor, a);
         if (GlassMorphMath.isContainedIn(blob.rect, a)) {
             return blob.s[P];
