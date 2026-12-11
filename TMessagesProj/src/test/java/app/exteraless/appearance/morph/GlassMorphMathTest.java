@@ -437,4 +437,219 @@ public class GlassMorphMathTest {
         assertTrue(GlassMorphMath.shouldKeepMergeSession(true, false, false, false, true, 0f));
         assertTrue(!GlassMorphMath.shouldKeepMergeSession(true, false, false, false, false, GlassMorphMath.MERGE_EXIT_K_PX));
     }
+
+    @Test
+    public void spamTapReversalsAndRepeatedHiddenAbsorbNeverLockCluster() {
+        final float dtScaled = (1f / 60f) * 0.40f;
+        final float[] anchor = {100f, 0f, 144f, 44f};
+        final float[][] layouts = {
+                {46f, 0f, 90f, 44f},
+                {-8f, 0f, 36f, 44f},
+                {-62f, 0f, -18f, 44f},
+        };
+        final float[] emergeDelays = {0f, 0.025f, 0.050f};
+        final float[] absorbDelays = {0.070f, 0.035f, 0f};
+
+        final boolean[] visible = {true, true, true};
+        final boolean[] transition = {false, false, false};
+        final boolean[] needsSeedSnap = {false, false, false};
+        final boolean[] waitingToAbsorb = {false, false, false};
+        final boolean[] hideAtRest = {false, false, false};
+        final boolean[] drawnSinceShow = {true, true, true};
+        final float[] targetP = {1f, 1f, 1f};
+        final float[] delay = {0f, 0f, 0f};
+        final float[][] p = {{1f, 0f}, {1f, 0f}, {1f, 0f}};
+        final float[][] cx = {{68f, 0f}, {14f, 0f}, {-40f, 0f}};
+        final float[][] size = {{44f, 0f}, {44f, 0f}, {44f, 0f}};
+        final float[] out = new float[2];
+
+        // 6 rapid emerge <-> absorb reversals at 0.40x time scale, stopping on absorb to fold into the anchor.
+        for (int tap = 0; tap < 6; tap++) {
+            final boolean show = (tap % 2) == 1;
+            for (int idx = 0; idx < 3; idx++) {
+                if (show) {
+                    final boolean wasHidden = !visible[idx];
+                    if (wasHidden) {
+                        drawnSinceShow[idx] = false;
+                    }
+                    visible[idx] = true;
+                    waitingToAbsorb[idx] = false;
+                    hideAtRest[idx] = false;
+                    transition[idx] = true;
+                    targetP[idx] = 1f;
+                    if (wasHidden) {
+                        p[idx][0] = 0f;
+                        p[idx][1] = 0f;
+                        delay[idx] = emergeDelays[idx];
+                        needsSeedSnap[idx] = true;
+                        if (delay[idx] <= 0f) {
+                            needsSeedSnap[idx] = false;
+                            final float sw = 44f * 0.56f;
+                            GlassMorphMath.emergeSeedAnchor(anchor, layouts[idx], sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, out);
+                            cx[idx][0] = out[0];
+                            cx[idx][1] = 0f;
+                            size[idx][0] = sw;
+                            size[idx][1] = 0f;
+                        }
+                    } else {
+                        p[idx][0] = GlassMorphMath.clamp01(p[idx][0]);
+                        delay[idx] = 0f;
+                        needsSeedSnap[idx] = false;
+                    }
+                } else if (visible[idx]) {
+                    final boolean wte = transition[idx] && targetP[idx] == 1f && (needsSeedSnap[idx] || delay[idx] > 0f);
+                    final float sw = size[idx][0];
+                    final float[] curRect = {cx[idx][0] - sw * 0.5f, 22f - sw * 0.5f, cx[idx][0] + sw * 0.5f, 22f + sw * 0.5f};
+                    final float margin = GlassMorphMath.containmentMargin(curRect, anchor);
+                    if (GlassMorphMath.canHideImmediatelyOnAbsorb(wte, drawnSinceShow[idx], p[idx][0], margin)) {
+                        visible[idx] = false;
+                        drawnSinceShow[idx] = false;
+                        transition[idx] = false;
+                        hideAtRest[idx] = false;
+                        needsSeedSnap[idx] = false;
+                        waitingToAbsorb[idx] = false;
+                        delay[idx] = 0f;
+                        targetP[idx] = 0f;
+                        p[idx][0] = 0f;
+                        p[idx][1] = 0f;
+                    } else {
+                        final boolean fromRest = p[idx][0] >= 0.999f && Math.abs(p[idx][1]) < 0.01f;
+                        needsSeedSnap[idx] = false;
+                        hideAtRest[idx] = true;
+                        transition[idx] = true;
+                        targetP[idx] = 0f;
+                        delay[idx] = fromRest ? absorbDelays[idx] : 0f;
+                        waitingToAbsorb[idx] = fromRest && delay[idx] > 0f;
+                    }
+                }
+            }
+            for (int f = 0; f < 5; f++) {
+                for (int idx = 0; idx < 3; idx++) {
+                    if (!visible[idx]) {
+                        continue;
+                    }
+                    if (!(transition[idx] && targetP[idx] == 1f && (needsSeedSnap[idx] || delay[idx] > 0f))) {
+                        drawnSinceShow[idx] = true;
+                    }
+                    if (needsSeedSnap[idx]) {
+                        delay[idx] = Math.max(0f, delay[idx] - dtScaled);
+                        if (delay[idx] <= 0f) {
+                            needsSeedSnap[idx] = false;
+                            final float sw = 44f * 0.56f;
+                            GlassMorphMath.emergeSeedAnchor(anchor, layouts[idx], sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, out);
+                            cx[idx][0] = out[0];
+                            cx[idx][1] = 0f;
+                            size[idx][0] = sw;
+                            size[idx][1] = 0f;
+                        }
+                        continue;
+                    }
+                    if (waitingToAbsorb[idx]) {
+                        delay[idx] = Math.max(0f, delay[idx] - dtScaled);
+                        if (delay[idx] <= 0f) {
+                            waitingToAbsorb[idx] = false;
+                        }
+                        continue;
+                    }
+                    final float tcx = targetP[idx] >= 0.5f ? (layouts[idx][0] + layouts[idx][2]) * 0.5f : 122f;
+                    final float tw = targetP[idx] >= 0.5f ? 44f : 44f * 0.56f;
+                    GlassMorphMath.springStep(cx[idx], 0, tcx, K, Z, dtScaled);
+                    GlassMorphMath.springStep(size[idx], 0, tw, K, Z, dtScaled);
+                    GlassMorphMath.springStep(p[idx], 0, targetP[idx], K, Z, dtScaled);
+                    if (hideAtRest[idx] && targetP[idx] == 0f) {
+                        final float sw = size[idx][0];
+                        final float[] curRect = {cx[idx][0] - sw * 0.5f, 22f - sw * 0.5f, cx[idx][0] + sw * 0.5f, 22f + sw * 0.5f};
+                        final float margin = GlassMorphMath.containmentMargin(curRect, anchor);
+                        final float ak = GlassMorphMath.mergeK(20f, p[idx][0]);
+                        if (GlassMorphMath.canFinishAbsorb(p[idx][0], 0f, margin, ak, 0.01f)) {
+                            visible[idx] = false;
+                            drawnSinceShow[idx] = false;
+                            transition[idx] = false;
+                            hideAtRest[idx] = false;
+                            p[idx][0] = 0f;
+                            p[idx][1] = 0f;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Let the cluster finish folding into the stationary anchor.
+        for (int f = 0; f < 400; f++) {
+            for (int idx = 0; idx < 3; idx++) {
+                if (!visible[idx]) {
+                    continue;
+                }
+                if (waitingToAbsorb[idx]) {
+                    delay[idx] = Math.max(0f, delay[idx] - dtScaled);
+                    if (delay[idx] <= 0f) {
+                        waitingToAbsorb[idx] = false;
+                    }
+                    continue;
+                }
+                GlassMorphMath.springStep(cx[idx], 0, 122f, K, Z, dtScaled);
+                GlassMorphMath.springStep(size[idx], 0, 44f * 0.56f, K, Z, dtScaled);
+                GlassMorphMath.springStep(p[idx], 0, 0f, K, Z, dtScaled);
+                final float sw = size[idx][0];
+                final float[] curRect = {cx[idx][0] - sw * 0.5f, 22f - sw * 0.5f, cx[idx][0] + sw * 0.5f, 22f + sw * 0.5f};
+                final float margin = GlassMorphMath.containmentMargin(curRect, anchor);
+                final float ak = GlassMorphMath.mergeK(20f, p[idx][0]);
+                if (GlassMorphMath.canFinishAbsorb(p[idx][0], 0f, margin, ak, 0.01f)) {
+                    visible[idx] = false;
+                    drawnSinceShow[idx] = false;
+                    transition[idx] = false;
+                    hideAtRest[idx] = false;
+                    p[idx][0] = 0f;
+                    p[idx][1] = 0f;
+                }
+            }
+        }
+        for (int idx = 0; idx < 3; idx++) {
+            assertTrue("blob must settle hidden after spam-taps idx=" + idx, !visible[idx]);
+            assertEquals(0f, p[idx][0], 1e-6f);
+            assertTrue(!GlassMorphMath.shouldIncludeInMerge(p[idx][0], false, 0f));
+        }
+
+        // Repeated absorb() on already-hidden cluster must remain a pure no-op (no bump, no merge session).
+        assertTrue(!GlassMorphMath.shouldKeepMergeSession(false, false, false, false, false, 0f));
+
+        // Single subsequent emerge() must unconditionally reach full p = 1.0 for every button without rollback.
+        for (int idx = 0; idx < 3; idx++) {
+            visible[idx] = true;
+            drawnSinceShow[idx] = false;
+            transition[idx] = true;
+            hideAtRest[idx] = false;
+            waitingToAbsorb[idx] = false;
+            targetP[idx] = 1f;
+            delay[idx] = emergeDelays[idx];
+            needsSeedSnap[idx] = delay[idx] > 0f;
+            p[idx][0] = 0f;
+            p[idx][1] = 0f;
+            final float sw = 44f * 0.56f;
+            GlassMorphMath.emergeSeedAnchor(anchor, layouts[idx], sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, out);
+            cx[idx][0] = out[0];
+            cx[idx][1] = 0f;
+            size[idx][0] = sw;
+            size[idx][1] = 0f;
+        }
+        for (int f = 0; f < 400; f++) {
+            for (int idx = 0; idx < 3; idx++) {
+                if (needsSeedSnap[idx]) {
+                    delay[idx] = Math.max(0f, delay[idx] - dtScaled);
+                    if (delay[idx] > 0f) {
+                        continue;
+                    }
+                    needsSeedSnap[idx] = false;
+                }
+                GlassMorphMath.springStep(cx[idx], 0, (layouts[idx][0] + layouts[idx][2]) * 0.5f, K, Z, dtScaled);
+                GlassMorphMath.springStep(size[idx], 0, 44f, K, Z, dtScaled);
+                GlassMorphMath.springStep(p[idx], 0, 1f, K, Z, dtScaled);
+            }
+        }
+        for (int idx = 0; idx < 3; idx++) {
+            assertTrue("blob must stay visible idx=" + idx, visible[idx]);
+            assertEquals("blob must reach full presence idx=" + idx, 1f, p[idx][0], 1e-3f);
+            assertEquals(1f, GlassMorphMath.contentAlpha(p[idx][0], true, false), 1e-6f);
+        }
+    }
 }
