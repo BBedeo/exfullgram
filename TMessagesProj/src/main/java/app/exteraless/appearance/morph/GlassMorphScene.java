@@ -114,6 +114,7 @@ public final class GlassMorphScene {
     private int fanCount;
     private final float[] fanState = new float[2];
     private float fanTarget;
+    private float fanPeakT;
     private LiquidGlassPreset preset = LiquidGlassPreset.DEFAULT;
     private @Nullable BlurredBackgroundDrawable mergeGlass;
     private boolean merging;
@@ -503,7 +504,7 @@ public final class GlassMorphScene {
         }
         if (!pressed) {
             if (legacy || !LiquidGlassTuning.motionEnabled() || !blob.placed
-                    || blob.view.getVisibility() != View.VISIBLE) {
+                    || !blob.view.isShown()) {
                 final boolean hadNonZero = blob.s[PRESS] != 0f || blob.s[PRESS + 1] != 0f
                         || blob.targetPress != 0f || blob.pressPendingRelease;
                 clearPressState(blob);
@@ -666,6 +667,7 @@ public final class GlassMorphScene {
         fanCount = selected;
         fanState[0] = allGone ? 0f : 1f;
         fanState[1] = 0f;
+        fanPeakT = fanState[0];
         fanTarget = show ? 1f : 0f;
         fanActive = true;
         for (int i = 0; i < fanCount; i++) {
@@ -1453,10 +1455,10 @@ public final class GlassMorphScene {
             clearFan();
             return false;
         }
-        final float prevT = fanState[0];
         GlassMorphMath.springStep(fanState, 0, fanTarget,
                 GlassMorphMath.fanStiffness(preset.stiffness),
                 GlassMorphMath.fanDamping(preset.damping), dt);
+        fanPeakT = Math.max(fanPeakT, fanState[0]);
         final float endVel = fanState[1];
         final boolean reachedOpen = fanTarget >= 0.5f && (GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
                 || (GlassMorphMath.fanProgress(fanState[0], 1f) >= 0.9997f && Math.abs(fanState[1]) <= 0.05f));
@@ -1502,9 +1504,10 @@ public final class GlassMorphScene {
                 setBlur(b0, 0f);
                 setEnabled(b0, false);
             }
+            final float peakT = fanPeakT;
             clearFan();
             fanHidAny = true;
-            if (prevT > 0.01f && endVel <= 0.01f && receiver != null) {
+            if (peakT > 0.01f && endVel <= 0.01f && receiver != null) {
                 kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
             }
             return false;
@@ -1580,6 +1583,7 @@ public final class GlassMorphScene {
         fanActive = false;
         fanState[0] = 0f;
         fanState[1] = 0f;
+        fanPeakT = 0f;
     }
 
     private void delegateFan(View anchorView, boolean show, View[] memberViews) {
