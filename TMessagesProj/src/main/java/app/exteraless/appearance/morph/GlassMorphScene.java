@@ -1337,12 +1337,15 @@ public final class GlassMorphScene {
             return false;
         }
         final float prevT = fanState[0];
-        GlassMorphMath.springStep(fanState, 0, fanTarget, preset.stiffness, preset.damping, dt);
-        final boolean reachedOpen = fanTarget >= 0.5f && (fanState[0] >= 1f
-                || GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
+        GlassMorphMath.springStep(fanState, 0, fanTarget,
+                GlassMorphMath.fanStiffness(preset.stiffness),
+                GlassMorphMath.fanDamping(preset.damping), dt);
+        final float endVel = fanState[1];
+        final boolean reachedOpen = fanTarget >= 0.5f && (GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
                 || (GlassMorphMath.fanProgress(fanState[0], 1f) >= 0.9997f && Math.abs(fanState[1]) <= 0.05f));
-        final boolean reachedClose = fanTarget < 0.5f && (fanState[0] <= 0f
-                || GlassMorphMath.atRest(fanState[0], fanState[1], 0f));
+        final boolean reachedClose = fanTarget < 0.5f && (GlassMorphMath.atRest(fanState[0], fanState[1], 0f)
+                || (fanState[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                        && Math.abs(fanState[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V));
         final float t = reachedOpen ? 1f : (reachedClose ? 0f : GlassMorphMath.clamp01(fanState[0]));
         applyFanGeometry(t, !reachedOpen && !reachedClose);
         if (reachedOpen) {
@@ -1383,7 +1386,7 @@ public final class GlassMorphScene {
             }
             clearFan();
             fanHidAny = true;
-            if (prevT > 0.001f && receiver != null) {
+            if (prevT > 0.01f && endVel <= 0.01f && receiver != null) {
                 kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
             }
             return false;

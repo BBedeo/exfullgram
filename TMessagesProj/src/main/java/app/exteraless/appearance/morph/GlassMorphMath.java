@@ -28,6 +28,8 @@ public final class GlassMorphMath {
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
     /** Master-spring fan curve top C1 ease-out knee width and tight anchor-body icon fade multiples. */
     public static final float FAN_TOP_KNEE = 0.22f;
+    public static final float FAN_STIFFNESS_SCALE = 0.45f;
+    public static final float FAN_CLOSE_SETTLE_T = 0.004f, FAN_CLOSE_SETTLE_V = 0.06f;
     public static final float FAN_ANCHOR_CLEAR_START = 0.55f, FAN_ANCHOR_CLEAR_END = 0.72f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
@@ -335,6 +337,17 @@ public final class GlassMorphMath {
         }
         out[0] = cx + dx * t;
         out[1] = cy + dy * t;
+    }
+
+    /** Softened stiffness for the synchronous cluster master spring so open/close glide without premature cutoff. */
+    public static float fanStiffness(float presetStiffness) {
+        final float scaled = presetStiffness * FAN_STIFFNESS_SCALE;
+        return (Float.isFinite(scaled) && scaled > 1f) ? scaled : 1f;
+    }
+
+    /** Critically damped (or overdamped when configured higher) damping ratio for the cluster master spring. */
+    public static float fanDamping(float presetDamping) {
+        return (Float.isFinite(presetDamping) && presetDamping > 1f) ? presetDamping : 1f;
     }
 
     /** Saturation threshold {@code b_i} in {@code (0, 1]} from nearest member ({@code 0}) to farthest ({@code count - 1}). */

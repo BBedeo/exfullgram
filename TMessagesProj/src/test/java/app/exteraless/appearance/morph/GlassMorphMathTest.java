@@ -708,10 +708,14 @@ public class GlassMorphMathTest {
             final float sx = seed[0];
             final float[] master = {1f, 0f};
             final int[] firstMove = {-1, -1, -1};
+            final float fanK = GlassMorphMath.fanStiffness(preset.stiffness);
+            final float fanZ = GlassMorphMath.fanDamping(preset.damping);
             for (int f = 1; f <= 2000; f++) {
-                GlassMorphMath.springStep(master, 0, 0f, preset.stiffness, preset.damping, dt);
+                GlassMorphMath.springStep(master, 0, 0f, fanK, fanZ, dt);
                 final float t = Math.max(0f, Math.min(1f, master[0]));
-                if (t <= 0f) {
+                if (GlassMorphMath.atRest(master[0], master[1], 0f)
+                        || (master[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                                && Math.abs(master[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V)) {
                     break;
                 }
                 final float[] x = new float[3];
@@ -744,10 +748,12 @@ public class GlassMorphMathTest {
         float target = 1f;
         final java.util.Random rng = new java.util.Random(42L);
         int aboveHalfSamples = 0;
+        final float iosFanK = GlassMorphMath.fanStiffness(ios.stiffness);
+        final float iosFanZ = GlassMorphMath.fanDamping(ios.damping);
         for (int rev = 0; rev < 10; rev++) {
             final int frames = 12 + rng.nextInt(45);
             for (int f = 0; f < frames; f++) {
-                GlassMorphMath.springStep(master, 0, target, ios.stiffness, ios.damping, dt);
+                GlassMorphMath.springStep(master, 0, target, iosFanK, iosFanZ, dt);
                 final float t = Math.max(0f, Math.min(1f, master[0]));
                 if (t > 0.5f) {
                     aboveHalfSamples++;
@@ -765,10 +771,99 @@ public class GlassMorphMathTest {
             }
             final float posBefore = master[0], velBefore = master[1];
             target = target > 0.5f ? 0f : 1f;
-            GlassMorphMath.springStep(master, 0, target, ios.stiffness, ios.damping, 1e-4f);
+            GlassMorphMath.springStep(master, 0, target, iosFanK, iosFanZ, 1e-4f);
             assertEquals("position jump on reversal", posBefore, master[0], 1e-3f);
             assertEquals("velocity jump on reversal", velBefore, master[1], 0.1f);
         }
         assertTrue("expected reversal samples with t > 0.5", aboveHalfSamples > 20);
+    }
+
+    @Test
+    public void fanClusterPacingTakesFullCriticallyDampedDuration() {
+        assertEquals(1f, GlassMorphMath.fanStiffness(Float.NaN), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanStiffness(0f), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanStiffness(1.5f), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanDamping(Float.NaN), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanDamping(0.25f), 1e-6f);
+        assertEquals(1.30f, GlassMorphMath.fanDamping(1.30f), 1e-6f);
+
+        final float dt = 1f / 120f;
+        final LiquidGlassPreset ios = LiquidGlassPreset.IOS_EXACT;
+        final float iosK = GlassMorphMath.fanStiffness(ios.stiffness);
+        final float iosZ = GlassMorphMath.fanDamping(ios.damping);
+        final float[] open = {0f, 0f};
+        float open95 = -1f, openEnd = -1f;
+        for (int f = 1; f <= 300; f++) {
+            final float sec = f * dt;
+            GlassMorphMath.springStep(open, 0, 1f, iosK, iosZ, dt);
+            if (open95 < 0f && open[0] >= 0.95f) {
+                open95 = sec;
+            }
+            if (GlassMorphMath.atRest(open[0], open[1], 1f)
+                    || (GlassMorphMath.fanProgress(open[0], 1f) >= 0.9997f && Math.abs(open[1]) <= 0.05f)) {
+                openEnd = sec;
+                break;
+            }
+        }
+        assertTrue("iOS Exact fan open 95% too fast/slow: " + open95, open95 >= 0.35f && open95 <= 0.55f);
+        assertTrue("iOS Exact fan open failed to settle smoothly: " + openEnd, openEnd > open95 && openEnd < 1.0f);
+
+        final float[] close = {1f, 0f};
+        float close05 = -1f, closeEnd = -1f;
+        for (int f = 1; f <= 300; f++) {
+            final float sec = f * dt;
+            GlassMorphMath.springStep(close, 0, 0f, iosK, iosZ, dt);
+            if (close05 < 0f && close[0] <= 0.05f) {
+                close05 = sec;
+            }
+            if (GlassMorphMath.atRest(close[0], close[1], 0f)
+                    || (close[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                            && Math.abs(close[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V)) {
+                closeEnd = sec;
+                break;
+            }
+        }
+        assertTrue("iOS Exact fan close 5% too fast/slow: " + close05, close05 >= 0.35f && close05 <= 0.55f);
+        assertTrue("iOS Exact fan close failed to settle smoothly: " + closeEnd, closeEnd > close05 && closeEnd < 1.0f);
+
+        // Every built-in preset and overdamped damping = 1.30 settles cleanly in both directions.
+        final float[][] configs = new float[LiquidGlassPreset.ALL.length + 1][2];
+        for (int i = 0; i < LiquidGlassPreset.ALL.length; i++) {
+            configs[i][0] = GlassMorphMath.fanStiffness(LiquidGlassPreset.ALL[i].stiffness);
+            configs[i][1] = GlassMorphMath.fanDamping(LiquidGlassPreset.ALL[i].damping);
+        }
+        configs[LiquidGlassPreset.ALL.length][0] = iosK;
+        configs[LiquidGlassPreset.ALL.length][1] = GlassMorphMath.fanDamping(1.30f);
+        for (float[] cfg : configs) {
+            final float[] sOpen = {0f, 0f}, sClose = {1f, 0f};
+            boolean doneOpen = false, doneClose = false;
+            for (int f = 1; f <= 400 && (!doneOpen || !doneClose); f++) {
+                if (!doneOpen) {
+                    GlassMorphMath.springStep(sOpen, 0, 1f, cfg[0], cfg[1], dt);
+                    doneOpen = GlassMorphMath.atRest(sOpen[0], sOpen[1], 1f)
+                            || (GlassMorphMath.fanProgress(sOpen[0], 1f) >= 0.9997f && Math.abs(sOpen[1]) <= 0.05f);
+                }
+                if (!doneClose) {
+                    GlassMorphMath.springStep(sClose, 0, 0f, cfg[0], cfg[1], dt);
+                    doneClose = GlassMorphMath.atRest(sClose[0], sClose[1], 0f)
+                            || (sClose[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                                    && Math.abs(sClose[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V);
+                }
+            }
+            assertTrue("fan open did not settle for k=" + cfg[0] + " z=" + cfg[1], doneOpen);
+            assertTrue("fan close did not settle for k=" + cfg[0] + " z=" + cfg[1], doneClose);
+        }
+
+        // At FAN_CLOSE_SETTLE_T even at max matchScale = 0.80, the farthest circle stays submerged inside anchor.
+        final float btn = 44f, half = btn * 0.5f, sw = btn * 0.80f;
+        final float[] anchor = {-half, -half, half, half};
+        final float[] seed = new float[2];
+        GlassMorphMath.emergeSeedAnchor(anchor, new float[] {-162f - half, -half, -162f + half, half},
+                sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, seed);
+        final float pi = GlassMorphMath.fanProgress(GlassMorphMath.FAN_CLOSE_SETTLE_T, 1f);
+        final float cx = GlassMorphMath.lerp(seed[0], -162f, pi);
+        final float rad = 0.5f * GlassMorphMath.lerp(sw, btn, pi);
+        final float margin = GlassMorphMath.containmentMargin(new float[] {cx - rad, -rad, cx + rad, rad}, anchor);
+        assertTrue("farthest drop must stay submerged at close settle t, margin=" + margin, margin >= 0.5f);
     }
 }
