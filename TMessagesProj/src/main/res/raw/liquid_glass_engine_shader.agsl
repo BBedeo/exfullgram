@@ -176,7 +176,7 @@ half4 main(in float2 fragCoord) {
   float diagGlint = gaussian((gDp - 0.95) / 0.58) * pow(facing, 3.8) * 0.48;
   float baseHairline = gaussian((gDp - 0.65) / 0.65) * 0.15;
   float lipGlow = gaussian((gDp - 1.55) / 0.85) * 0.07 * darkTint;
-  float skySheen = smoothstep(0.6, -0.8, p.y / max(size.y, 1.0)) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
+  float skySheen = (1.0 - smoothstep(-0.8, 0.6, p.y / max(size.y, 1.0))) * (0.028 * darkTint + 0.045 * (1.0 - darkTint)) * rimClear;
   float glint = diagGlint + baseHairline + lipGlow + skySheen;
   if (shape.y > 0.5) {
     float pillDp = depth / (tideDp * softK);
@@ -190,7 +190,7 @@ half4 main(in float2 fragCoord) {
   surface.rgb = min(half3(surface.a), surface.rgb + half3(glint * glass_highlight * surfA));
 
   if (shape.x > 0.5) {
-    surface *= half(smoothstep(0.6, -0.85, sdRaw));
+    surface *= half(1.0 - smoothstep(-0.85, 0.6, sdRaw));
   }
   return surface;
 }

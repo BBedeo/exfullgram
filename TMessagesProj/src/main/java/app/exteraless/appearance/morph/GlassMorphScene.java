@@ -129,7 +129,7 @@ public final class GlassMorphScene {
     private final float[] blobPerK = new float[MAX];
     private final float[] optics = new float[16];
     private final float[] a = new float[4], b = new float[4], point = new float[2];
-    private final int padding = AndroidUtilities.dp(10);
+    private final int padding = AndroidUtilities.dp(12);
 
     private final Choreographer.FrameCallback frame = this::onFrame;
 
