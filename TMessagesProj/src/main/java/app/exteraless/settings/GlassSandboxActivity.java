@@ -20,7 +20,9 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Choreographer;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -290,11 +292,16 @@ public class GlassSandboxActivity extends BaseFragment {
         headerHost.addView(searchBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 68, 0));
         headerHost.addView(downloadBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 122, 0));
         headerHost.addView(lockBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 176, 0));
+        menuBtn.bringToFront();
 
         headerScene.bind(menuBtn, -1f, GlassMorphScene.ROLE_MENU);
         headerScene.bind(searchBtn, -1f, GlassMorphScene.ROLE_HEADER);
         headerScene.bind(downloadBtn, -1f, GlassMorphScene.ROLE_HEADER);
         headerScene.bind(lockBtn, -1f, GlassMorphScene.ROLE_HEADER);
+        attachPress(headerScene, menuBtn);
+        attachPress(headerScene, searchBtn);
+        attachPress(headerScene, downloadBtn);
+        attachPress(headerScene, lockBtn);
 
         menuBtn.setOnClickListener(v -> toggleClusterEmerge());
         searchBtn.setOnClickListener(v -> {
@@ -317,8 +324,11 @@ public class GlassSandboxActivity extends BaseFragment {
         pairSearchBtn = makeGlassIcon(context, R.drawable.msg_search);
         pairHost.addView(pairMenuBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
         pairHost.addView(pairSearchBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 68, 0));
+        pairMenuBtn.bringToFront();
         pairScene.bind(pairMenuBtn, -1f, GlassMorphScene.ROLE_MENU);
         pairScene.bind(pairSearchBtn, -1f, GlassMorphScene.ROLE_HEADER);
+        attachPress(pairScene, pairMenuBtn);
+        attachPress(pairScene, pairSearchBtn);
         pairMenuBtn.setOnClickListener(v -> togglePairEmerge());
         pairSearchBtn.setOnClickListener(v -> {
             if (pairScene.isInteractive(v)) {
@@ -334,6 +344,7 @@ public class GlassSandboxActivity extends BaseFragment {
         toolbarHost.addView(toolbarItems[0], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 60, 0));
         toolbarHost.addView(toolbarItems[1], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 106, 0));
         toolbarHost.addView(toolbarItems[2], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 152, 0));
+        toolbarMenuBtn.bringToFront();
         toolbarMenuBtn.setOnClickListener(v -> toggleToolbarExpand());
         for (ImageView item : toolbarItems) {
             item.setOnClickListener(v -> toggleToolbarExpand());
@@ -354,6 +365,8 @@ public class GlassSandboxActivity extends BaseFragment {
 
         soloScene.bind(fabBtn, -1f, GlassMorphScene.ROLE_ENGINE);
         soloScene.bind(pulsePill, -1f, GlassMorphScene.ROLE_PILL);
+        attachPress(soloScene, fabBtn);
+        attachPress(soloScene, pulsePill);
 
         fabBtn.setOnClickListener(v -> {
             if (soloScene.isInteractive(v)) {
@@ -566,6 +579,66 @@ public class GlassSandboxActivity extends BaseFragment {
         return tv;
     }
 
+    private static void attachPress(GlassMorphScene scene, View view) {
+        final float slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+        final float slopSq = slop * slop;
+        final int[] activePointer = {MotionEvent.INVALID_POINTER_ID};
+        final float[] downRaw = new float[2];
+        final boolean[] tracking = new boolean[1];
+        view.setOnTouchListener((v, e) -> {
+            final int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                activePointer[0] = e.getPointerId(0);
+                downRaw[0] = e.getRawX();
+                downRaw[1] = e.getRawY();
+                tracking[0] = true;
+                scene.setPressed(v, true);
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                if (tracking[0]) {
+                    final int idx = e.findPointerIndex(activePointer[0]);
+                    if (idx < 0) {
+                        tracking[0] = false;
+                        activePointer[0] = MotionEvent.INVALID_POINTER_ID;
+                        scene.setPressed(v, false);
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || idx == 0) {
+                        final float rx = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? e.getRawX(idx) : e.getRawX();
+                        final float ry = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? e.getRawY(idx) : e.getRawY();
+                        final float dx = rx - downRaw[0], dy = ry - downRaw[1];
+                        if (dx * dx + dy * dy > slopSq) {
+                            tracking[0] = false;
+                            activePointer[0] = MotionEvent.INVALID_POINTER_ID;
+                            scene.setPressed(v, false);
+                        }
+                    }
+                }
+            } else if (action == MotionEvent.ACTION_POINTER_UP) {
+                if (tracking[0] && e.getPointerId(e.getActionIndex()) == activePointer[0]) {
+                    tracking[0] = false;
+                    activePointer[0] = MotionEvent.INVALID_POINTER_ID;
+                    scene.setPressed(v, false);
+                }
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (tracking[0]) {
+                    tracking[0] = false;
+                    activePointer[0] = MotionEvent.INVALID_POINTER_ID;
+                    scene.setPressed(v, false);
+                }
+            }
+            return false;
+        });
+    }
+
+    private void clearSandboxPress() {
+        headerScene.setPressed(menuBtn, false);
+        headerScene.setPressed(searchBtn, false);
+        headerScene.setPressed(downloadBtn, false);
+        headerScene.setPressed(lockBtn, false);
+        pairScene.setPressed(pairMenuBtn, false);
+        pairScene.setPressed(pairSearchBtn, false);
+        soloScene.setPressed(fabBtn, false);
+        soloScene.setPressed(pulsePill, false);
+    }
+
     private ImageView makeGlassIcon(Context context, int resId) {
         final ImageView iv = new ImageView(context);
         iv.setScaleType(ImageView.ScaleType.CENTER);
@@ -765,6 +838,7 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void setSceneMode(int mode) {
         cancelPending();
+        clearSandboxPress();
         sceneMode = mode;
         headerHost.setVisibility(mode == MODE_HEADER ? View.VISIBLE : View.GONE);
         pairHost.setVisibility(mode == MODE_PAIR ? View.VISIBLE : View.GONE);
@@ -780,7 +854,7 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void toggleClusterEmerge() {
         cancelPending();
-        clusterVisible = !clusterVisible;
+        clusterVisible = !headerScene.isClusterExpanded(menuBtn, searchBtn, downloadBtn, lockBtn);
         materializeVisible = clusterVisible;
         headerScene.fanCluster(menuBtn, clusterVisible, searchBtn, downloadBtn, lockBtn);
     }
@@ -977,7 +1051,7 @@ public class GlassSandboxActivity extends BaseFragment {
         if (sceneMode != MODE_HEADER) {
             setSceneMode(MODE_HEADER);
         }
-        clusterVisible = !clusterVisible;
+        clusterVisible = !headerScene.isClusterExpanded(menuBtn, searchBtn, downloadBtn, lockBtn);
         materializeVisible = clusterVisible;
         final boolean show = clusterVisible;
         if (show) {
@@ -1023,6 +1097,7 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void resetSandbox() {
         cancelPending();
+        clearSandboxPress();
         legacyMode = false;
         bridgeAllowed = true;
         forceMergeZeroK = false;

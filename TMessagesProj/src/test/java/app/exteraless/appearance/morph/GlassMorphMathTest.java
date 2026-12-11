@@ -866,4 +866,67 @@ public class GlassMorphMathTest {
         final float margin = GlassMorphMath.containmentMargin(new float[] {cx - rad, -rad, cx + rad, rad}, anchor);
         assertTrue("farthest drop must stay submerged at close settle t, margin=" + margin, margin >= 0.5f);
     }
+
+    @Test
+    public void pressSpringLiftsQuickTapSettlesCleanlyAndIsIndependentOfFanState() {
+        final float dt = 1f / 120f;
+        final float[] holds = {0.03f, 0.05f, 0.15f};
+        for (float hold : holds) {
+            final float[] press = {0f, 0f};
+            float peak = 0f;
+            boolean settled = false;
+            for (int f = 1; f <= 200; f++) {
+                final float sec = f * dt;
+                final float target = sec <= hold ? 1f : 0f;
+                GlassMorphMath.pressStep(press, 0, target, dt);
+                peak = Math.max(peak, press[0]);
+                if (target == 0f && GlassMorphMath.atRest(press[0], press[1], 0f)) {
+                    press[0] = 0f;
+                    press[1] = 0f;
+                    settled = true;
+                    break;
+                }
+            }
+            assertTrue("press peak too weak for hold=" + hold + ": " + peak,
+                    peak * GlassMorphMath.PRESS_SCALE_DELTA >= 0.03f);
+            assertTrue("press did not settle for hold=" + hold, settled);
+        }
+
+        // Same-vsync tap latched via PRESS_MIN_TAP_LEVEL must still swell noticeably and settle back to 0.
+        final float[] latched = {0f, 0f};
+        float latchedTarget = 1f;
+        boolean pendingRelease = true;
+        float latchedPeak = 0f;
+        boolean latchedSettled = false;
+        for (int f = 1; f <= 200; f++) {
+            GlassMorphMath.pressStep(latched, 0, latchedTarget, dt);
+            latchedPeak = Math.max(latchedPeak, latched[0]);
+            if (pendingRelease && latched[0] >= GlassMorphMath.PRESS_MIN_TAP_LEVEL) {
+                pendingRelease = false;
+                latchedTarget = 0f;
+            } else if (!pendingRelease && GlassMorphMath.atRest(latched[0], latched[1], 0f)) {
+                latchedSettled = true;
+                break;
+            }
+        }
+        assertTrue("same-vsync latched tap must reach PRESS_MIN_TAP_LEVEL: " + latchedPeak,
+                latchedPeak >= GlassMorphMath.PRESS_MIN_TAP_LEVEL);
+        assertTrue("same-vsync latched tap must settle back to 0", latchedSettled);
+
+        // NaN target sanitizes cleanly to 0 without tainting the spring.
+        final float[] nanPress = {0.5f, 0.2f};
+        GlassMorphMath.pressStep(nanPress, 0, Float.NaN, dt);
+        assertTrue("NaN press target must remain finite", Float.isFinite(nanPress[0]) && Float.isFinite(nanPress[1]));
+
+        // Stepping cluster master fan spring across reversals leaves anchor press state untouched and rising.
+        final float[] anchorPress = {0f, 0f};
+        final float[] fan = {0f, 0f};
+        final float fanK = GlassMorphMath.fanStiffness(LiquidGlassPreset.IOS_EXACT.stiffness);
+        final float fanZ = GlassMorphMath.fanDamping(LiquidGlassPreset.IOS_EXACT.damping);
+        for (int f = 0; f < 10; f++) {
+            GlassMorphMath.pressStep(anchorPress, 0, 1f, dt);
+            GlassMorphMath.springStep(fan, 0, (f % 3 == 0) ? 0f : 1f, fanK, fanZ, dt * 0.25f);
+        }
+        assertTrue("anchor press must remain lifted across fanCluster reversals: " + anchorPress[0], anchorPress[0] > 0.7f);
+    }
 }
