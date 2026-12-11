@@ -334,11 +334,6 @@ public final class GlassMorphMath {
         out[1] = cy + dy * t;
     }
 
-    /** Applies wave stagger only when starting strictly from rest; mid-flight reversals react immediately. */
-    public static float effectiveWaveDelay(float delaySec, boolean atRestStart) {
-        return atRestStart ? Math.max(0f, delaySec) : 0f;
-    }
-
     public static float lerp(float a, float b, float t) {
         return a + (b - a) * t;
     }
