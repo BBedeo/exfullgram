@@ -26,10 +26,6 @@ public final class GlassMorphMath {
     /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, coalescence). */
     public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
-    /** Spatial icon clearance ramps (multiples of resting/live minor diameter) preventing overlap mush during morphs. */
-    public static final float ANCHOR_CLEAR_START = 0.75f, ANCHOR_CLEAR_END = 1.05f, ANCHOR_CLEAR_MIN_RAMP = 0.15f;
-    public static final float NEIGHBOR_CLEAR_START = 0.70f, NEIGHBOR_CLEAR_END = 1.00f;
-    public static final float NEIGHBOR_MASK_START = 0.50f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
     public static float stiffness(float response) {
@@ -341,33 +337,6 @@ public final class GlassMorphMath {
     /** Applies wave stagger only when starting strictly from rest; mid-flight reversals react immediately. */
     public static float effectiveWaveDelay(float delaySec, boolean atRestStart) {
         return atRestStart ? Math.max(0f, delaySec) : 0f;
-    }
-
-    /** Fades a transitioning icon out while its centre is within {@code 0.75 * max(blob, anchorLive)} of the anchor spine. */
-    public static float anchorClearance(float distToAnchorPx, float blobSizePx, float anchorLiveSizePx) {
-        if (blobSizePx <= 0f) {
-            return 1f;
-        }
-        final float refPx = Math.max(blobSizePx, Math.max(0f, anchorLiveSizePx));
-        final float startPx = ANCHOR_CLEAR_START * refPx;
-        final float endPx = Math.max(ANCHOR_CLEAR_END * blobSizePx, startPx + ANCHOR_CLEAR_MIN_RAMP * blobSizePx);
-        return smoothstep(startPx, endPx, distToAnchorPx);
-    }
-
-    /** Suppresses a lower-priority sibling icon inside {@code 0.70 * pairSizePx}, weighted by receiver {@code mask}. */
-    public static float neighborClearance(float distToOtherPx, float pairSizePx, float mask) {
-        if (pairSizePx <= 0f) {
-            return 1f;
-        }
-        final float raw = smoothstep(NEIGHBOR_CLEAR_START * pairSizePx, NEIGHBOR_CLEAR_END * pairSizePx, distToOtherPx);
-        return 1f - (1f - raw) * clamp01(mask);
-    }
-
-    /** Blends primary and root receiver masks gated by the primary receiver's containment clearance inside the root. */
-    public static float blendReceiverMask(float primaryMask, float rootMask, float primaryClearInRoot) {
-        final float mp = clamp01(primaryMask), mr = clamp01(rootMask), pc = clamp01(primaryClearInRoot);
-        final float denom = mp + pc * (1f - mp);
-        return denom > 1e-6f ? mr * (mp / denom) : 0f;
     }
 
     public static float lerp(float a, float b, float t) {
