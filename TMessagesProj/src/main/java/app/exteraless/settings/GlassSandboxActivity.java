@@ -187,6 +187,7 @@ public class GlassSandboxActivity extends BaseFragment {
             }
         };
         stage.setClipChildren(false);
+        stage.setClipToPadding(false);
         root.addView(stage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 240));
 
         backdrop = createBackdrop(context);
@@ -204,6 +205,7 @@ public class GlassSandboxActivity extends BaseFragment {
             }
         };
         headerHost.setClipChildren(false);
+        headerHost.setClipToPadding(false);
         stage.addView(headerHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         pairHost = new FrameLayout(context) {
@@ -218,6 +220,7 @@ public class GlassSandboxActivity extends BaseFragment {
             }
         };
         pairHost.setClipChildren(false);
+        pairHost.setClipToPadding(false);
         pairHost.setVisibility(View.GONE);
         stage.addView(pairHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -237,6 +240,7 @@ public class GlassSandboxActivity extends BaseFragment {
             }
         };
         toolbarHost.setClipChildren(false);
+        toolbarHost.setClipToPadding(false);
         toolbarHost.setVisibility(View.GONE);
         toolbarHost.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
@@ -262,6 +266,7 @@ public class GlassSandboxActivity extends BaseFragment {
             }
         };
         soloHost.setClipChildren(false);
+        soloHost.setClipToPadding(false);
         soloHost.setVisibility(View.GONE);
         stage.addView(soloHost, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
