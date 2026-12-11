@@ -315,7 +315,7 @@ public final class GlassMorphScene {
         blob.targetMs = 1f;
         if (wasHidden || submergedAtSource) {
             final boolean fromRest = wasHidden
-                    || (!blob.drawnSinceShow && Math.abs(blob.s[P]) <= ALPHA_EPSILON && Math.abs(blob.s[P + 1]) < 0.01f);
+                    || (!blob.drawnSinceShow && blob.s[P] <= ALPHA_EPSILON && Math.abs(blob.s[P + 1]) < 0.01f);
             setChannel(blob, P, 0f);
             blob.delay = GlassMorphMath.effectiveWaveDelay(delaySec, fromRest);
             blob.needsSeedSnap = true;
