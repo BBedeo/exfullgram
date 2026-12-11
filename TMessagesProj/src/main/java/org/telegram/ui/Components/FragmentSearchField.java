@@ -85,6 +85,12 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private boolean closeButtonForcedVisible;
     public final EditTextBoldCursor editText;
     private BlurredBackgroundDrawable blurredBackgroundDrawable;
+    private final app.exteraless.appearance.morph.GlassPressDriver glassPressDriver =
+            new app.exteraless.appearance.morph.GlassPressDriver(this, (level, elastic) -> {
+                if (blurredBackgroundDrawable != null) {
+                    blurredBackgroundDrawable.setElasticPressProgress(elastic);
+                }
+            });
 
     public FragmentSearchField(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -217,12 +223,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             );
             bg.draw(canvas);
         }
-        float pressFactor = LiquidGlassTuning.motionEnabled()
-                ? animatorGlassPressed.getFloatValue()
+        final float pressFactor = LiquidGlassTuning.motionEnabled()
+                ? glassPressDriver.getLevel()
                 : 0f;
-        if (pressFactor > 0.001f && app.exteraless.appearance.AppearanceConfig.isJellyAnimations()) {
-            pressFactor *= 1f + 0.45f * (float) Math.sin(pressFactor * Math.PI);
-        }
         if (blurredBackgroundDrawable != null) {
             final int pressSwell = Math.round(dp(1.8f) * pressFactor);
             blurredBackgroundDrawable.setBounds(
@@ -232,7 +235,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     (getHeight() - getPaddingBottom()) + dp(4) + pressSwell);
             blurredBackgroundDrawable.draw(canvas);
         }
-        final float pressScale = 1f + 0.015f * pressFactor;
+        final float pressScale = app.exteraless.appearance.morph.HeaderGlassMorphLogic.scaleForPill(
+                pressFactor, getWidth(), getHeight(),
+                app.exteraless.appearance.morph.HeaderGlassMorphLogic.SEARCH_FIELD_MAX_DELTA);
         if (pressScale > 1.0005f) {
             canvas.save();
             canvas.scale(pressScale, pressScale, getWidth() / 2f, getHeight() / 2f);
@@ -247,6 +252,8 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private float blurredBackgroundVisibility;
 
     public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
+        setClipChildren(false);
+        setClipToPadding(false);
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
         if (LiquidGlassTuning.isActive()) {
@@ -276,9 +283,30 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                 changed = true;
             }
         }
+        if (alpha <= 12) {
+            glassPressDriver.settle();
+        }
         if (changed) {
             invalidate();
         }
+    }
+
+    public void settleGlassPress() {
+        glassPressDriver.settle();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != View.VISIBLE) {
+            glassPressDriver.settle();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        glassPressDriver.settle();
     }
 
     @Override
@@ -387,21 +415,13 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (blurredBackgroundDrawable != null && LiquidGlassTuning.motionEnabled()) {
-            final int action = ev.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                glassPressPendingRelease = false;
-                animatorGlassPressed.setValue(true, true);
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (animatorGlassPressed.getValue() && animatorGlassPressed.getFloatValue() < 0.96f) {
-                    glassPressPendingRelease = true;
-                } else {
-                    glassPressPendingRelease = false;
-                    animatorGlassPressed.setValue(false, true);
-                }
-            }
+        final boolean eligible = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() > 12;
+        glassPressDriver.onTouchEvent(ev, eligible, dp(6));
+        final boolean handled = super.dispatchTouchEvent(ev);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            glassPressDriver.onTouchDispatchResult(handled);
         }
-        return super.dispatchTouchEvent(ev);
+        return handled;
     }
 
     @Override

@@ -177,6 +177,11 @@ public class ActionBarMenu extends LinearLayout {
         if (title != null) {
             menuItem.setContentDescription(title);
         }
+        if (glassMode) {
+            org.telegram.ui.Components.ScaleStateListAnimator.reset(menuItem);
+            menuItem.setScaleX(1f);
+            menuItem.setScaleY(1f);
+        }
         return menuItem;
     }
 
@@ -702,8 +707,24 @@ public class ActionBarMenu extends LinearLayout {
         this.onLayoutListener = listener;
     }
 
+    public boolean isGlassMode() {
+        return glassMode;
+    }
+
     public void setGlassMode(boolean glassMode) {
         this.glassMode = glassMode;
+        setClipChildren(!glassMode);
+        setClipToPadding(!glassMode);
+        if (glassMode) {
+            for (int a = 0, N = getChildCount(); a < N; a++) {
+                final View child = getChildAt(a);
+                if (child instanceof ActionBarMenuItem) {
+                    org.telegram.ui.Components.ScaleStateListAnimator.reset(child);
+                    child.setScaleX(1f);
+                    child.setScaleY(1f);
+                }
+            }
+        }
     }
 
     @Override
@@ -854,6 +875,55 @@ public class ActionBarMenu extends LinearLayout {
         if (parentActionBar != null) {
             parentActionBar.checkMenuItemsWidth();
         }
+    }
+
+    private final float[] morphLayerBounds = new float[4];
+
+    @Override
+    protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
+        if (isActionMode && parentActionBar != null && parentActionBar.isHeaderGlassMorphActive() && child != null) {
+            final float morphAlpha = parentActionBar.getActionModeChildDrawAlpha(child);
+            if (morphAlpha <= 0.004f) {
+                return false;
+            }
+            final float scale = parentActionBar.getActionModeChildDrawScale(child);
+            final boolean scaled = Math.abs(scale - 1f) > 0.0005f;
+            if (morphAlpha >= 0.996f) {
+                if (!scaled) {
+                    return super.drawChild(canvas, child, drawingTime);
+                }
+                final float px = parentActionBar.getActionModeChildPivotX(child, getX());
+                final float py = parentActionBar.getActionModeChildPivotY(child);
+                final int save = canvas.save();
+                canvas.scale(scale, scale, px, py);
+                final boolean drawn = super.drawChild(canvas, child, drawingTime);
+                canvas.restoreToCount(save);
+                return drawn;
+            }
+            final float px = parentActionBar.getActionModeChildPivotX(child, getX());
+            final float py = parentActionBar.getActionModeChildPivotY(child);
+            final float l, t, r, b;
+            if (parentActionBar.getActionModeChildLayerBounds(child, getX(), morphLayerBounds)) {
+                l = morphLayerBounds[0];
+                t = morphLayerBounds[1];
+                r = morphLayerBounds[2];
+                b = morphLayerBounds[3];
+            } else {
+                final float pad = dp(8) + Math.max(0f, (scale - 1f) * Math.max(child.getWidth(), child.getHeight()));
+                l = child.getX() - pad;
+                t = child.getY() - pad;
+                r = child.getX() + child.getWidth() + pad;
+                b = child.getY() + child.getHeight() + pad;
+            }
+            final int save = canvas.saveLayerAlpha(l, t, r, b, Math.round(255f * morphAlpha));
+            if (scaled) {
+                canvas.scale(scale, scale, px, py);
+            }
+            final boolean drawn = super.drawChild(canvas, child, drawingTime);
+            canvas.restoreToCount(save);
+            return drawn;
+        }
+        return super.drawChild(canvas, child, drawingTime);
     }
 
     @Override

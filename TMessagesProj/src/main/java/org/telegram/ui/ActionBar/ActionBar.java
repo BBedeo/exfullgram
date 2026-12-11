@@ -116,6 +116,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private BlurredBackgroundDrawable glassDrawableMenu;
     private BlurredBackgroundDrawable glassDrawableActionLeft;
     private BlurredBackgroundDrawable glassDrawableActionRight;
+    private float glassShadowAlpha = 1f;
+    private app.exteraless.appearance.morph.HeaderGlassMorphController headerMorph;
+    private Runnable pendingMenuJellyRunnable;
     private INavigationLayout.BackButtonState backButtonState = INavigationLayout.BackButtonState.BACK;
     public UnreadImageView backButtonImageView;
     private BackupImageView avatarSearchImageView;
@@ -251,10 +254,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                            boolean isForum) {
         setBackground(null);
         setClipChildren(false);
+        setClipToPadding(false);
         glassMode = true;
         glassModeIsForum = isForum;
         glassFactory = factory;
         glassColorProvider = colorProvider;
+        if (headerMorph == null) {
+            headerMorph = new app.exteraless.appearance.morph.HeaderGlassMorphController(headerMorphHost);
+        }
 
         glassDrawable = factory.create(this)
                 .setColorProvider(colorProvider)
@@ -378,6 +385,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (glassDrawableActionRight != null) {
             glassDrawableActionRight.setHeaderGlassLens(enabled);
+        }
+        for (int i = 0; i < actionModePills.size(); i++) {
+            actionModePills.get(i).setHeaderGlassLens(enabled);
+        }
+        if (!enabled && headerMorph != null) {
+            headerMorph.settle();
         }
     }
 
@@ -524,6 +537,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void setMenuOverlay(SimpleActionBarMenuOverlay overlay, ActionBarMenuItem item) {
         openMenuOverlay = overlay;
         openMenuItem = item;
+        if (overlay != null && headerMorph != null) {
+            headerMorph.onOverlayOpened();
+        }
         final ChatAvatarContainer avatarContainer = findGlassAvatarContainer();
         if (avatarContainer != null) {
             avatarContainer.invalidate();
@@ -744,40 +760,74 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             pressPivotY = glassTitleRestRect.centerY();
         }
         if (headerGlassLens && LiquidGlassTuning.motionEnabled()) {
-            final boolean jelly = app.exteraless.appearance.AppearanceConfig.isJellyAnimations();
-            if (child == backButtonImageView) {
-                float f = animatorBackGlassPressed.getFloatValue();
-                if (f > 0.001f) {
-                    if (jelly) {
-                        f *= 1f + 0.45f * (float) Math.sin(f * Math.PI);
+            if (isHeaderGlassMorphActive()) {
+                if (child == backButtonImageView && !glassBackRestRect.isEmpty()) {
+                    final float sPress = headerMorph.getNormalPressScale(
+                            app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK,
+                            glassBackRestRect.width(), glassBackRestRect.height());
+                    if (sPress > 1.0005f) {
+                        pressScaleX = pressScaleY = sPress;
+                        pressPivotX = child.getX() + child.getWidth() * 0.5f;
+                        pressPivotY = child.getY() + child.getHeight() * 0.5f;
                     }
-                    pressScaleX = pressScaleY = 1f + 0.045f * f;
-                    pressPivotX = child.getX() + child.getWidth() * 0.5f;
-                    pressPivotY = child.getY() + child.getHeight() * 0.5f;
+                } else if (child == menu && !glassMenuRestRect.isEmpty()) {
+                    final float sPress = headerMorph.getNormalPressScale(
+                            app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_MENU,
+                            glassMenuRestRect.width(), glassMenuRestRect.height());
+                    if (sPress > 1.0005f) {
+                        pressScaleX = pressScaleY = sPress;
+                        pressPivotX = glassMenuRestRect.centerX();
+                        pressPivotY = glassMenuRestRect.centerY();
+                    }
+                } else if ((child == titlesContainer || child == titleTextView[0] || child == titleTextView[1]
+                        || child == subtitleTextView || child == additionalSubtitleTextView || child == chatAvatarContainer)
+                        && !glassTitleRestRect.isEmpty()) {
+                    final float sPress = headerMorph.getNormalPressScale(
+                            app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_TITLE,
+                            glassTitleRestRect.width(), glassTitleRestRect.height());
+                    if (sPress > 1.0005f) {
+                        pressScaleX *= sPress;
+                        pressScaleY *= sPress;
+                        pressPivotX = glassTitleRestRect.centerX();
+                        pressPivotY = glassTitleRestRect.centerY();
+                    }
                 }
-            } else if (child == menu && !glassMenuRestRect.isEmpty()) {
-                float f = animatorMenuGlassPressed.getFloatValue();
-                if (f > 0.001f) {
-                    if (jelly) {
-                        f *= 1f + 0.45f * (float) Math.sin(f * Math.PI);
+            } else {
+                final boolean jelly = app.exteraless.appearance.AppearanceConfig.isJellyAnimations();
+                if (child == backButtonImageView) {
+                    float f = animatorBackGlassPressed.getFloatValue();
+                    if (f > 0.001f) {
+                        if (jelly) {
+                            f *= 1f + 0.45f * (float) Math.sin(f * Math.PI);
+                        }
+                        pressScaleX = pressScaleY = 1f + 0.045f * f;
+                        pressPivotX = child.getX() + child.getWidth() * 0.5f;
+                        pressPivotY = child.getY() + child.getHeight() * 0.5f;
                     }
-                    pressScaleX = pressScaleY = 1f + 0.032f * f;
-                    pressPivotX = glassMenuRestRect.centerX();
-                    pressPivotY = glassMenuRestRect.centerY();
-                }
-            } else if ((child == titlesContainer || child == titleTextView[0] || child == titleTextView[1]
-                    || child == subtitleTextView || child == additionalSubtitleTextView || child == chatAvatarContainer)
-                    && !glassTitleRestRect.isEmpty()) {
-                float f = animatorTitleGlassPressed.getFloatValue();
-                if (f > 0.001f) {
-                    if (jelly) {
-                        f *= 1f + 0.45f * (float) Math.sin(f * Math.PI);
+                } else if (child == menu && !glassMenuRestRect.isEmpty()) {
+                    float f = animatorMenuGlassPressed.getFloatValue();
+                    if (f > 0.001f) {
+                        if (jelly) {
+                            f *= 1f + 0.45f * (float) Math.sin(f * Math.PI);
+                        }
+                        pressScaleX = pressScaleY = 1f + 0.032f * f;
+                        pressPivotX = glassMenuRestRect.centerX();
+                        pressPivotY = glassMenuRestRect.centerY();
                     }
-                    final float sPress = 1f + 0.028f * f;
-                    pressScaleX *= sPress;
-                    pressScaleY *= sPress;
-                    pressPivotX = glassTitleRestRect.centerX();
-                    pressPivotY = glassTitleRestRect.centerY();
+                } else if ((child == titlesContainer || child == titleTextView[0] || child == titleTextView[1]
+                        || child == subtitleTextView || child == additionalSubtitleTextView || child == chatAvatarContainer)
+                        && !glassTitleRestRect.isEmpty()) {
+                    float f = animatorTitleGlassPressed.getFloatValue();
+                    if (f > 0.001f) {
+                        if (jelly) {
+                            f *= 1f + 0.45f * (float) Math.sin(f * Math.PI);
+                        }
+                        final float sPress = 1f + 0.028f * f;
+                        pressScaleX *= sPress;
+                        pressScaleY *= sPress;
+                        pressPivotX = glassTitleRestRect.centerX();
+                        pressPivotY = glassTitleRestRect.centerY();
+                    }
                 }
             }
         }
@@ -1135,6 +1185,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return menu;
         }
         menu = new ActionBarMenu(getContext(), this);
+        if (glassMode) {
+            menu.setTranslationX(-dp(10));
+            menu.setGlassMode(true);
+        }
         addView(menu, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT));
         return menu;
     }
@@ -1177,6 +1231,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return actionMode;
         }
         if (actionMode != null) {
+            if (headerMorph != null) {
+                headerMorph.onActionModeRecreated();
+            }
             removeView(actionMode);
             actionMode = null;
         }
@@ -1470,12 +1527,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         actionMode.hideAllPopupMenus();
         actionModeVisible = false;
-        if (glassMode && glassDrawableMenu != null && !app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome()) {
-            postDelayed(() -> {
+        if (pendingMenuJellyRunnable != null) {
+            removeCallbacks(pendingMenuJellyRunnable);
+            pendingMenuJellyRunnable = null;
+        }
+        if (glassMode && glassDrawableMenu != null && !isHeaderGlassMorphActive()
+                && !app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome()) {
+            pendingMenuJellyRunnable = () -> {
+                pendingMenuJellyRunnable = null;
                 if (!actionModeVisible && !isSearchFieldVisible) {
                     kickMenuPillJelly();
                 }
-            }, 110);
+            };
+            postDelayed(pendingMenuJellyRunnable, 110);
         }
         checkMenuItemsWidth();
         ArrayList<Animator> animators = new ArrayList<>();
@@ -2339,9 +2403,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         updateAttachState();
     }
 
-    protected void onPause() {
+    public void onPause() {
         resumed = false;
         updateAttachState();
+        settleGlassMorph();
         if (menu != null) {
             menu.hideAllPopupMenus();
         }
@@ -2558,9 +2623,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     public void setGlassShadowAlpha(float alpha) {
+        glassShadowAlpha = alpha;
         if (glassDrawable != null) glassDrawable.setShadowAlpha(alpha);
         if (glassDrawableBack instanceof BlurredBackgroundDrawable) ((BlurredBackgroundDrawable) glassDrawableBack).setShadowAlpha(alpha);
         if (glassDrawableMenu instanceof BlurredBackgroundDrawable) ((BlurredBackgroundDrawable) glassDrawableMenu).setShadowAlpha(alpha);
+        for (int i = 0; i < actionModePills.size(); i++) {
+            actionModePills.get(i).setShadowAlpha(alpha);
+        }
+        if (headerMorph != null) {
+            headerMorph.updateShadowAlpha(alpha);
+        }
         invalidate();
     }
 
@@ -2589,7 +2661,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (headerGlassLens && LiquidGlassTuning.motionEnabled()) {
+        final boolean useMorphPress = isHeaderGlassMorphActive();
+        if (useMorphPress) {
+            if (animatorBackGlassPressed.getValue() || animatorMenuGlassPressed.getValue() || animatorTitleGlassPressed.getValue()) {
+                backGlassPendingRelease = menuGlassPendingRelease = titleGlassPendingRelease = false;
+                animatorBackGlassPressed.setValue(false, false);
+                animatorMenuGlassPressed.setValue(false, false);
+                animatorTitleGlassPressed.setValue(false, false);
+            }
+            headerMorph.onTouchEvent(ev);
+        } else if (headerGlassLens && LiquidGlassTuning.motionEnabled()) {
             final int action = ev.getActionMasked();
             final int x = (int) ev.getX();
             final int y = (int) ev.getY();
@@ -2669,12 +2750,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 if (!contains) {
+                    if (useMorphPress) {
+                        headerMorph.onTouchDispatchResult(false);
+                    }
                     return false;
                 }
             }
         }
 
-        return super.dispatchTouchEvent(ev);
+        final boolean handled = super.dispatchTouchEvent(ev);
+        if (useMorphPress && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            headerMorph.onTouchDispatchResult(handled);
+        }
+        return handled;
     }
 
     public static View findChildUnder(ViewGroup parent, float x, float y, View exclude) {
@@ -2873,9 +2961,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (headerMorph != null && (w != oldw || h != oldh)) {
+            headerMorph.onHostSizeChanged(w, h);
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         cancelSearchRevealAnimations();
+        settleAllGlassAnimationsOnDetach();
         attached = false;
         updateAttachState();
         if (actionModeVisible) {
@@ -3033,6 +3130,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private SpringAnimation menuPillJellySpring;
 
     private boolean canPlayJellySpring() {
+        if (LiquidGlassTuning.isActive() && !LiquidGlassTuning.motionEnabled()) {
+            return false;
+        }
         return android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled();
     }
 
@@ -3081,7 +3181,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private void kickTitlePillJelly(float direction) {
-        if (!canPlayJellySpring() || !isAttachedToWindow()) {
+        if (isHeaderGlassMorphActive() || !canPlayJellySpring() || !isAttachedToWindow()) {
             return;
         }
         if (titlePillJellySpring == null) {
@@ -3097,7 +3197,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private void kickMenuPillJelly() {
-        if (!canPlayJellySpring() || !isAttachedToWindow() || glassDrawableMenu == null) {
+        if (isHeaderGlassMorphActive() || !canPlayJellySpring() || !isAttachedToWindow() || glassDrawableMenu == null) {
             return;
         }
         if (menuPillJellySpring == null) {
@@ -3362,12 +3462,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             drawBottom = b;
         }
         final float titlePress = (headerGlassLens && LiquidGlassTuning.motionEnabled())
-                ? animatorTitleGlassPressed.getFloatValue()
+                ? (isHeaderGlassMorphActive()
+                        ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_TITLE)
+                        : animatorTitleGlassPressed.getFloatValue())
                 : 0f;
         final float titleJelly = getTitlePillJellyValue();
         final int swell = Math.round(dp(2.2f) * titlePress);
         final int jellyX = Math.round(dp(3.0f) * titleJelly);
         final int jellyY = Math.round(-dp(1.4f) * titleJelly);
+        syncPillOutlineClip(glassDrawable);
         glassDrawable.setAlpha(alphaInt);
         glassDrawable.setBounds(drawLeft - swell - jellyX, drawTop - swell - jellyY, drawRight + swell + jellyX, drawBottom + swell + jellyY);
         if (headerGlassLens) {
@@ -3486,8 +3589,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (isAnimationsAllowed && menuWidthSpringInitialized && canPlayJellySpring()) {
             if (lastMenuWidthTarget != width) {
+                final float prevTarget = lastMenuWidthTarget;
                 lastMenuWidthTarget = width;
                 menuWidthSpring.animateToFinalPosition(width);
+                if (headerMorph != null && prevTarget > 0f && width > 0) {
+                    headerMorph.kickMenuWidthRecoil(prevTarget, width);
+                }
             }
         } else {
             menuWidthSpring.cancel();
@@ -3706,11 +3813,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     drawRight = titleLeft + titleWidth;
                     drawBottom = b;
                 }
-                final float titlePress = (headerGlassLens && motionEnabled) ? animatorTitleGlassPressed.getFloatValue() : 0f;
+                final float titlePress = (headerGlassLens && motionEnabled)
+                        ? (isHeaderGlassMorphActive()
+                                ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_TITLE)
+                                : animatorTitleGlassPressed.getFloatValue())
+                        : 0f;
                 final float titleJelly = getTitlePillJellyValue();
                 final int swell = Math.round(dp(2.2f) * titlePress);
                 final int jellyX = Math.round(dp(3.0f) * titleJelly);
                 final int jellyY = Math.round(-dp(1.4f) * titleJelly);
+                syncPillOutlineClip(glassDrawable);
                 glassDrawable.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, titleTextView[0].getAlpha()))));
                 glassDrawable.setBounds(drawLeft - swell - jellyX, drawTop - swell - jellyY, drawRight + swell + jellyX, drawBottom + swell + jellyY);
                 if (headerGlassLens) {
@@ -3758,8 +3870,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 glassTitleRestRect.set(left, t, right, b);
-                final float titlePress = (headerGlassLens && motionEnabled) ? animatorTitleGlassPressed.getFloatValue() : 0f;
+                final float titlePress = (headerGlassLens && motionEnabled)
+                        ? (isHeaderGlassMorphActive()
+                                ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_TITLE)
+                                : animatorTitleGlassPressed.getFloatValue())
+                        : 0f;
                 final int swell = Math.round(dp(2.2f) * titlePress);
+                syncPillOutlineClip(glassDrawable);
                 glassDrawable.setBounds(left - swell - jellyX, t - swell - jellyY, right + swell + jellyX, b + swell + jellyY);
                 if (headerGlassLens) {
                     glassDrawable.setElasticPressProgress(titlePress * 0.85f);
@@ -3790,11 +3907,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int backAlphaInt = Math.round((compactGlassTitlePill ? 255 * backAlphaFactor : 255) * normalPillFade);
             if (backAlphaInt > 0) {
                 glassBackRestRect.set(0, t, s + p * 2, b);
-                final float backPress = (headerGlassLens && motionEnabled) ? animatorBackGlassPressed.getFloatValue() : 0f;
-                final int swell = Math.round(dp(2.4f) * backPress);
-                glassDrawableBack.setBounds(Math.max(-dp(1), -swell), t - swell, s + p * 2 + swell, b + swell);
+                final boolean morphActive = isHeaderGlassMorphActive();
+                final float backPress = (headerGlassLens && motionEnabled)
+                        ? (morphActive
+                                ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
+                                : animatorBackGlassPressed.getFloatValue())
+                        : 0f;
+                final float backRecoil = morphActive
+                        ? headerMorph.getNormalRecoil(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
+                        : 0f;
+                final int swell = Math.round(dp(2.4f) * backPress + (s * 0.5f) * backRecoil);
+                syncPillOutlineClip(glassDrawableBack);
+                glassDrawableBack.setBounds(-swell, t - swell, s + p * 2 + swell, b + swell);
                 if (headerGlassLens) {
-                    glassDrawableBack.setElasticPressProgress(backPress * 0.88f);
+                    glassDrawableBack.setElasticPressProgress(backPress * 0.85f);
                 }
                 glassDrawableBack.setAlpha(backAlphaInt);
                 if (!m3OpaqueBar) {
@@ -3808,9 +3934,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (hasMenuPill && menuAlphaInt > 0 && normalPillFade > 0.01f) {
             glassMenuRestRect.set(menuLeft, menuTop, menuRight, menuBottom);
             glassMenuLastRect.set(menuLeft, menuTop, menuRight, menuBottom);
-            final float menuPress = (headerGlassLens && motionEnabled) ? animatorMenuGlassPressed.getFloatValue() : 0f;
-            final float menuJelly = motionEnabled ? menuPillJellyHolder.getValue() : 0f;
-            final int swell = Math.round(dp(2.4f) * menuPress);
+            final boolean morphActive = isHeaderGlassMorphActive();
+            final float menuPress = (headerGlassLens && motionEnabled)
+                    ? (morphActive
+                            ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_MENU)
+                            : animatorMenuGlassPressed.getFloatValue())
+                    : 0f;
+            final float menuRecoil = morphActive
+                    ? headerMorph.getNormalRecoil(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_MENU)
+                    : 0f;
+            final float menuJelly = (motionEnabled && !morphActive) ? menuPillJellyHolder.getValue() : 0f;
+            final int swell = Math.round(dp(2.4f) * menuPress + (s * 0.5f) * menuRecoil);
             // Пилюля поля поиска в разы шире кнопки: абсолютные dp(2.8) на ней не читаются,
             // поэтому толчок считается в долях её собственного размера (как в SimpleActionBar).
             final int jellyX = isSearchPill()
@@ -3819,9 +3953,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int jellyY = isSearchPill()
                     ? Math.round(-(menuBottom - menuTop) * 0.055f * menuJelly)
                     : Math.round(-dp(1.8f) * menuJelly);
+            syncPillOutlineClip(glassDrawableMenu);
             glassDrawableMenu.setBounds(menuLeft - swell - jellyX, menuTop - swell - jellyY, menuRight + swell + jellyX, menuBottom + swell + jellyY);
             if (headerGlassLens) {
-                glassDrawableMenu.setElasticPressProgress(menuPress * 0.88f);
+                glassDrawableMenu.setElasticPressProgress(menuPress * 0.85f);
             }
             glassDrawableMenu.setAlpha(Math.round(menuAlphaInt * normalPillFade));
             if (!m3OpaqueBar) {
@@ -3832,6 +3967,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (glassMode && !m3OpaqueBar && actionModeAlpha > 0.01f && actionMode != null) {
             drawActionModeGlassPills(canvas, actionModeAlpha, p, s, t, b);
+        } else {
+            clearUnusedActionModePills(0);
+            if (headerMorph != null) {
+                headerMorph.clearActionModePressRects();
+            }
         }
 
         if (blurredBackground && actionBarColor != Color.TRANSPARENT) {
@@ -4026,10 +4166,189 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         for (int i = 0; i < actionModePills.size(); i++) {
             actionModePills.get(i).updateColors();
         }
+        if (headerMorph != null) {
+            headerMorph.updateColors();
+        }
         if (additionalSubTitleOverlayContainer != null) {
             additionalSubTitleOverlayContainer.updateColors();
         }
     }
+
+    private void syncPillOutlineClip(@Nullable BlurredBackgroundDrawable d) {
+        if (d == null) {
+            return;
+        }
+        final boolean engineOn = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+                && org.telegram.ui.Components.blur3.LiquidGlassEffect.engineActive();
+        final boolean noClip = engineOn && d.isLiquidGlassEffectEnabled();
+        d.setClipToOutline(!noClip);
+    }
+
+    private void clearUnusedActionModePills(int fromIndex) {
+        for (int i = fromIndex; i < actionModePills.size(); i++) {
+            final BlurredBackgroundDrawable pill = actionModePills.get(i);
+            pill.setAlpha(0);
+            pill.setBounds(0, 0, 0, 0);
+        }
+    }
+
+    public boolean isHeaderGlassMorphActive() {
+        return headerMorph != null && headerMorph.isActive();
+    }
+
+    public void settleGlassMorph() {
+        if (pendingMenuJellyRunnable != null) {
+            removeCallbacks(pendingMenuJellyRunnable);
+            pendingMenuJellyRunnable = null;
+        }
+        if (headerMorph != null) {
+            headerMorph.settle();
+        }
+    }
+
+    float getActionModeChildDrawAlpha(@NonNull View child) {
+        return headerMorph != null ? headerMorph.getActionModeChildDrawAlpha(child) : 1f;
+    }
+
+    float getActionModeChildDrawScale(@NonNull View child) {
+        return headerMorph != null ? headerMorph.getActionModeChildDrawScale(child) : 1f;
+    }
+
+    float getActionModeChildPivotX(@NonNull View child, float menuOffsetX) {
+        return headerMorph != null ? headerMorph.getActionModeChildPivotX(child, menuOffsetX) : (child.getX() + child.getWidth() * 0.5f);
+    }
+
+    float getActionModeChildPivotY(@NonNull View child) {
+        return headerMorph != null ? headerMorph.getActionModeChildPivotY(child) : (child.getY() + child.getHeight() * 0.5f);
+    }
+
+    boolean getActionModeChildLayerBounds(@NonNull View child, float menuOffsetX, @NonNull float[] outLtrb) {
+        return headerMorph != null && headerMorph.getActionModeChildLayerBounds(child, menuOffsetX, outLtrb);
+    }
+
+    private void settleAllGlassAnimationsOnDetach() {
+        settleGlassMorph();
+        backGlassPendingRelease = menuGlassPendingRelease = titleGlassPendingRelease = false;
+        animatorBackGlassPressed.setValue(false, false);
+        animatorMenuGlassPressed.setValue(false, false);
+        animatorTitleGlassPressed.setValue(false, false);
+        if (avatarWidthSpring != null) {
+            avatarWidthSpring.cancel();
+            if (lastAvatarWidthTarget >= 0f) {
+                avatarWidthSpringHolder.setValue(lastAvatarWidthTarget);
+            }
+        }
+        if (compactPillWidthSpring != null) {
+            compactPillWidthSpring.cancel();
+            if (lastCompactPillTarget >= 0f) {
+                compactPillWidthSpringHolder.setValue(lastCompactPillTarget);
+            }
+        }
+        if (menuWidthSpring != null) {
+            menuWidthSpring.cancel();
+            if (lastMenuWidthTarget >= 0f) {
+                menuWidthSpringHolder.setValue(lastMenuWidthTarget);
+            }
+        }
+        if (titleCenterSpring != null) {
+            titleCenterSpring.cancel();
+            titleCenterSpringHolder.setValue(lastTitleCenterTarget);
+        }
+        if (titlePillJellySpring != null) {
+            titlePillJellySpring.cancel();
+            titlePillJellyHolder.setValue(0f);
+        }
+        if (menuPillJellySpring != null) {
+            menuPillJellySpring.cancel();
+            menuPillJellyHolder.setValue(0f);
+        }
+        if (actionModeAnimation != null) {
+            actionModeAnimation.cancel();
+            actionModeAnimation = null;
+            if (actionMode != null) {
+                actionMode.setAlpha(actionModeVisible ? 1f : 0f);
+                actionMode.setVisibility(actionModeVisible ? VISIBLE : INVISIBLE);
+            }
+            if (menu != null) {
+                menu.setAlpha(actionModeVisible ? 0f : 1f);
+                menu.setVisibility(actionModeVisible ? INVISIBLE : VISIBLE);
+            }
+        }
+        if (searchVisibleAnimator != null) {
+            searchVisibleAnimator.cancel();
+            searchVisibleAnimator = null;
+        }
+        clearUnusedActionModePills(0);
+    }
+
+    private final app.exteraless.appearance.morph.HeaderGlassMorphController.Host headerMorphHost =
+            new app.exteraless.appearance.morph.HeaderGlassMorphController.Host() {
+                @NonNull @Override public ViewGroup getHostView() { return ActionBar.this; }
+                @Nullable @Override public BlurredBackgroundDrawableViewFactory getGlassFactory() { return glassFactory; }
+                @Nullable @Override public BlurredBackgroundColorProvider getGlassColorProvider() { return glassColorProvider; }
+                @Override public boolean isGlassActive() { return glassMode && headerGlassLens && !isMaterial3OpaqueBar(); }
+                @Override public boolean isMenuOverlayActive() { return openMenuOverlay != null; }
+                @Override public boolean isActionModeShowing() { return actionModeVisible; }
+                @Override public boolean isSearchFieldShowing() { return isSearchFieldVisible; }
+                @Nullable @Override public ViewGroup getActionModeContainer() { return actionMode; }
+                @Nullable @Override public ViewGroup getNormalMenuContainer() { return menu; }
+                @Nullable @Override public View getBackButtonView() { return backButtonImageView; }
+                @Nullable @Override public View getTitleView() { return titleTextView[0]; }
+                @Nullable @Override public View getSubtitleView() { return subtitleTextView; }
+                @Nullable @Override public BlurredBackgroundDrawable getRestingBackDrawable() { return glassDrawableBack; }
+                @Nullable @Override public BlurredBackgroundDrawable getRestingMenuDrawable() { return glassDrawableMenu; }
+                @NonNull @Override public Rect getBackRestRect() { return glassBackRestRect; }
+                @NonNull @Override public Rect getTitleRestRect() { return glassTitleRestRect; }
+                @NonNull @Override public Rect getMenuRestRect() { return glassMenuRestRect; }
+                @Override public boolean isBackPillHittable() {
+                    if (actionModeVisible) {
+                        return backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE && !glassBackRestRect.isEmpty();
+                    }
+                    return glassDrawableBack != null && glassDrawableBack.getAlpha() > 12;
+                }
+                @Override public boolean isTitlePillHittable() {
+                    return glassDrawable != null && glassDrawable.getAlpha() > 12
+                            && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !doNotDrawCenterGlass;
+                }
+                @Override public boolean isMenuPillHittable() {
+                    return glassDrawableMenu != null && glassDrawableMenu.getAlpha() > 12 && !isMenuPillInOverlay();
+                }
+                @Override public float getPillShadowAlpha() { return glassShadowAlpha; }
+                @Override public boolean isDrawableLiquidGlassEnabled(@Nullable BlurredBackgroundDrawable d) {
+                    return d != null && d.isLiquidGlassEffectEnabled();
+                }
+                @Override public void onActionModeMorphFactorChanged(float factor) {
+                    if (doOnActionModeFactorChanged != null) {
+                        doOnActionModeFactorChanged.run();
+                    }
+                    if (backgroundUpdateListener != null) {
+                        backgroundUpdateListener.run();
+                    }
+                    invalidate();
+                }
+                @Override public void onActionModeMorphFinishedOpen() {
+                    if (actionMode != null && actionModeVisible) {
+                        actionMode.setVisibility(VISIBLE);
+                        actionMode.setAlpha(1f);
+                    }
+                }
+                @Override public void onActionModeMorphFinishedClose() {
+                    if (actionMode != null && !actionModeVisible) {
+                        actionMode.setAlpha(0f);
+                        actionMode.setVisibility(INVISIBLE);
+                    }
+                    if (actionModeExtraView != null && !actionModeVisible) {
+                        actionModeExtraView.setVisibility(INVISIBLE);
+                    }
+                    if (doOnActionModeFactorChanged != null) {
+                        doOnActionModeFactorChanged.run();
+                    }
+                    if (backgroundUpdateListener != null) {
+                        backgroundUpdateListener.run();
+                    }
+                    invalidate();
+                }
+            };
 
     private final ArrayList<BlurredBackgroundDrawable> actionModePills = new ArrayList<>();
 
@@ -4039,21 +4358,36 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 return null;
             }
             // Selection mode: every button is its own liquid glass pill, the lens is always on here.
-            actionModePills.add(glassFactory.create(this)
+            final BlurredBackgroundDrawable amPill = glassFactory.create(this)
                     .setColorProvider(glassColorProvider)
                     .setRadius(dp(23))
                     .setPadding(dp(6))
-                    .setHeaderGlassLens(true));
+                    .setHeaderGlassLens(true);
+            amPill.setShadowAlpha(glassShadowAlpha);
+            actionModePills.add(amPill);
         }
         return actionModePills.get(index);
     }
 
-    private void drawActionModePill(Canvas canvas, int index, int left, int right, int t, int b, int alpha) {
+    private void drawActionModePill(Canvas canvas, int index, int left, int right, int t, int b, int alpha, @Nullable View pressTarget) {
         final BlurredBackgroundDrawable pill = actionModePill(index);
         if (pill == null || alpha <= 0 || right <= left) {
             return;
         }
-        pill.setBounds(left, t, right, b);
+        final boolean morphActive = isHeaderGlassMorphActive();
+        int swell = 0;
+        float elastic = 0f;
+        if (morphActive && pressTarget != null) {
+            headerMorph.registerActionModePressRect(pressTarget, left, t, right, b);
+            final float lvl = headerMorph.getActionModePressLevel(pressTarget);
+            if (lvl > 0.001f) {
+                swell = Math.round(dp(2.4f) * lvl);
+                elastic = headerMorph.getActionModeElasticPress(pressTarget);
+            }
+        }
+        syncPillOutlineClip(pill);
+        pill.setBounds(left - swell, t - swell, right + swell, b + swell);
+        pill.setElasticPressProgress(elastic);
         pill.setAlpha(alpha);
         pill.draw(canvas);
     }
@@ -4063,8 +4397,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
      * fits) and under every visible button, so the pills follow the set of buttons that is shown right now.
      */
     private void drawActionModeGlassPills(Canvas canvas, float amAlpha, int p, int s, int t, int b) {
+        if (headerMorph != null) {
+            headerMorph.clearActionModePressRects();
+        }
         final int alphaInt = Math.round(255 * Math.max(0f, Math.min(1f, amAlpha)));
         if (alphaInt <= 0) {
+            clearUnusedActionModePills(0);
             return;
         }
         final float offsetX = actionMode.getX();
@@ -4074,7 +4412,21 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         if (backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE) {
             backCx = Math.round(backButtonImageView.getX() + backButtonImageView.getWidth() / 2f);
-            drawActionModePill(canvas, index++, backCx - shapeHalfMax - p, backCx + shapeHalfMax + p, t, b, alphaInt);
+            final int bl = backCx - shapeHalfMax - p;
+            final int br = backCx + shapeHalfMax + p;
+            glassBackRestRect.set(bl, t, br, b);
+            final float backPress = isHeaderGlassMorphActive()
+                    ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
+                    : 0f;
+            final int bSwell = Math.round(dp(2.4f) * backPress);
+            final BlurredBackgroundDrawable backPill = actionModePill(index++);
+            if (backPill != null) {
+                syncPillOutlineClip(backPill);
+                backPill.setBounds(bl - bSwell, t - bSwell, br + bSwell, b + bSwell);
+                backPill.setElasticPressProgress(backPress * 0.85f);
+                backPill.setAlpha(alphaInt);
+                backPill.draw(canvas);
+            }
         }
 
         for (int i = 0, n = actionMode.getChildCount(); i < n; i++) {
@@ -4095,13 +4447,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
                 final int a = Math.round(alphaInt * Math.min(1f, child.getAlpha() * 2f));
                 final int cut = shapeHalfMax - half; // a smaller pill stays round
-                drawActionModePill(canvas, index++, Math.round(cx - half - p), Math.round(cx + half + p), t + cut, b - cut, a);
+                drawActionModePill(canvas, index++, Math.round(cx - half - p), Math.round(cx + half + p), t + cut, b - cut, a, child);
             } else if (child instanceof ImageView) {
                 // the close cross of the chat list and of the search results
                 final int cx = Math.round(offsetX + (child.getLeft() + child.getRight()) / 2f + child.getTranslationX());
                 if (Math.abs(cx - backCx) >= s) { // never a second pill on the back button's
                     final int a = Math.round(alphaInt * Math.min(1f, child.getAlpha() * 2f));
-                    drawActionModePill(canvas, index++, cx - shapeHalfMax - p, cx + shapeHalfMax + p, t, b, a);
+                    drawActionModePill(canvas, index++, cx - shapeHalfMax - p, cx + shapeHalfMax + p, t, b, a, child);
                 }
             } else if (child instanceof org.telegram.ui.Components.NumberTextView) {
                 // the other lists' counter: a pill round for a short number, the digits moved to its middle
@@ -4111,7 +4463,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final boolean fits = left + width <= offsetX + child.getRight() + dp(1);
                 child.setTranslationX(fits ? (width - tw) / 2f - dp(6) : 0);
                 if (fits) {
-                    drawActionModePill(canvas, index++, left - p, left + width + p, t, b, alphaInt);
+                    drawActionModePill(canvas, index++, left - p, left + width + p, t, b, alphaInt, null);
                 }
             } else if (child instanceof org.telegram.ui.Components.AnimatedTextView) {
                 final org.telegram.ui.Components.AnimatedTextView atv = (org.telegram.ui.Components.AnimatedTextView) child;
@@ -4123,10 +4475,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (fits) {
                     final int left = Math.round(offsetX + child.getLeft() - dp(6));
                     final int right = Math.round(offsetX + child.getLeft() + tw + dp(14));
-                    drawActionModePill(canvas, index++, left - p, right + p, t, b, alphaInt);
+                    drawActionModePill(canvas, index++, left - p, right + p, t, b, alphaInt, null);
                 }
             }
         }
+        clearUnusedActionModePills(index);
     }
 
     @Override

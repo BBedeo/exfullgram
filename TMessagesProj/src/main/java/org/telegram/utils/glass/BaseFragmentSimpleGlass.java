@@ -286,6 +286,7 @@ public class BaseFragmentSimpleGlass {
             simpleActionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
             simpleActionBar.setMenuGlass(menuFactory, menuGlassSource);
         } else if (header instanceof ActionBar) {
+            contentView.setClipChildren(false);
             final ActionBar actionBar = (ActionBar) header;
             actionBar.setAddToContainer(false);
             actionBar.setCenterTitleAndGlass(true);

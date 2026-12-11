@@ -194,6 +194,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private boolean clipToOutline = true;
 
     public BlurredBackgroundDrawable setClipToOutline(boolean clipToOutline) {
+        if (this.clipToOutline == clipToOutline) {
+            return this;
+        }
         this.clipToOutline = clipToOutline;
         if (renderNodeImpl != null) {
             renderNodeImpl.setClipToOutline(clipToOutline);
@@ -1140,7 +1143,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
     }
 
-    private boolean isLiquidGlassEffectEnabled() {
+    public boolean isLiquidGlassEffectEnabled() {
+        checkGlassSettings();
         return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
     }
 
