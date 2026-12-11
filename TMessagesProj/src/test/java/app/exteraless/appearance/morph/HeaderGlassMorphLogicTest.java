@@ -360,4 +360,111 @@ public class HeaderGlassMorphLogicTest {
         assertEquals(1020f, eng.normalMenuAnchorRect[2], 1e-4f);
         assertFalse("mid-close reversal must not arm pendingFanOpen", eng.pendingFanOpen);
     }
+
+    @Test
+    public void instantSnapOpenSnapsInitialItemsToRestWithValidRectsAndZeroVsyncSpin() {
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final Object a = new Object();
+        final Object b = new Object();
+
+        eng.requestOpen(false, true, true, 900f, 30f, 1020f, 168f);
+        assertTrue(eng.needsSnapSync);
+        assertFalse(eng.pendingFanOpen);
+        assertFalse(eng.fanActive);
+
+        // First post-layout sync after showActionMode(false) must snap directly to rest, not seed at p=0 / {0,0,0,0}
+        eng.syncRightItems(new Object[]{a, b}, new float[]{951f, 789f}, new float[]{99f, 99f},
+                new float[]{69f, 69f}, 2, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertFalse(eng.needsSnapSync);
+        assertFalse("snapped open slots must not stay animating", eng.isAnimating());
+        final HeaderGlassMorphLogic.AmSlot sa = eng.slots[eng.findSlot(a)];
+        final HeaderGlassMorphLogic.AmSlot sb = eng.slots[eng.findSlot(b)];
+        assertEquals(951f, sa.cx[0], 1e-3f);
+        assertEquals(789f, sb.cx[0], 1e-3f);
+        assertEquals(1f, sa.drawAlpha, 1e-4f);
+        assertEquals(1f, sb.drawAlpha, 1e-4f);
+        assertTrue("rest rect must be non-empty", sa.rect[2] > sa.rect[0] && sb.rect[2] > sb.rect[0]);
+    }
+
+    @Test
+    public void zeroRightItemsClearsPendingFanOpenAndSettlesWithoutSpin() {
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
+        assertTrue(eng.pendingFanOpen);
+        eng.syncRightItems(new Object[0], new float[0], new float[0], new float[0],
+                0, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertFalse("0-item Action Mode must clear pendingFanOpen", eng.pendingFanOpen);
+
+        boolean reachedOpen = false;
+        for (int f = 0; f < 300; f++) {
+            eng.step(1f / 120f, 45f, LiquidGlassPreset.IOS_EXACT, res);
+            if (res.reachedOpen) {
+                reachedOpen = true;
+                break;
+            }
+        }
+        assertTrue("0-item Action Mode must reach open cleanly", reachedOpen);
+        assertFalse("0-item Action Mode must settle with 0 vsync spin", eng.isAnimating());
+    }
+
+    @Test
+    public void submergedFanSiblingsEmitZeroBridgeAndCrowdedIdleBarReleasesMerge() {
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        final Object a = new Object();
+        final Object b = new Object();
+        final Object c = new Object();
+
+        // 1. Crowded resting bar where pills overlap slightly (gap <= 0) must stay [idle], not lock [merge]
+        eng.requestOpen(false, true, true, 900f, 30f, 1020f, 168f);
+        eng.syncRightItems(new Object[]{a, b, c}, new float[]{951f, 830f, 709f}, new float[]{99f, 99f, 99f},
+                new float[]{69f, 69f, 69f}, 3, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertFalse("crowded resting bar must not lock Level B merge",
+                eng.packRightCluster(60f, 3f, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+
+        // 2. Early frames of fan open: two siblings completely inside anchor must emit zero pairK between themselves
+        eng.snapClosed();
+        eng.requestOpen(true, true, true, 882f, 30f, 1020f, 168f);
+        eng.syncRightItems(new Object[]{a, b, c}, new float[]{951f, 789f, 627f}, new float[]{99f, 99f, 99f},
+                new float[]{69f, 69f, 69f}, 3, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(1f / 120f, 60f, LiquidGlassPreset.IOS_EXACT, res);
+        eng.packRightCluster(60f, 3f, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+        assertEquals("submerged sibling pair inside anchor must not produce 20dp stub",
+                0f, eng.packRightMaxK, 1e-4f);
+    }
+
+    @Test
+    public void ghostSlotContinuesAbsorbingDuringActionModeClose() {
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        final Object a = new Object();
+        final Object b = new Object();
+        final Object c = new Object();
+
+        eng.requestOpen(false, true, true, 882f, 30f, 1020f, 168f);
+        eng.syncRightItems(new Object[]{a, b, c}, new float[]{951f, 789f, 627f}, new float[]{99f, 99f, 99f},
+                new float[]{69f, 69f, 69f}, 3, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        // Hide c -> ghost spawns
+        eng.syncRightItems(new Object[]{a, b}, new float[]{951f, 789f}, new float[]{99f, 99f},
+                new float[]{69f, 69f}, 2, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        final int ghostIdx = eng.findSlot(c);
+        assertTrue(ghostIdx >= 0 && eng.slots[ghostIdx].ghost);
+        assertTrue("newly spawned ghost must immediately engage merge on Frame 0 (zero blink)",
+                eng.packRightCluster(45f, 3f, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+        assertEquals(0f, eng.packRightMaxK, 1e-4f);
+        final float startGhostCx = eng.slots[ghostIdx].cx[0];
+
+        // Close Action Mode immediately while ghost is mid-absorb
+        eng.requestClose(true);
+        for (int f = 0; f < 10; f++) {
+            eng.step(1f / 120f, 45f, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        assertTrue("ghost must move toward anchor during fan close instead of freezing",
+                !eng.slots[ghostIdx].active || eng.slots[ghostIdx].cx[0] > startGhostCx + 1f);
+    }
 }

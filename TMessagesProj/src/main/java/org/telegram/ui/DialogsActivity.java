@@ -1778,10 +1778,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleY(s);
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleX(s);
 
-            final float amProgress = (actionBar != null && actionBar.isHeaderGlassMorphActive())
-                    ? actionBar.getActionModeFactor() : progressToActionMode;
-            final float titleAlpha = containersAlpha * (1f - amProgress);
-            updateActionBarTitleAlpha(titleAlpha);
+            final boolean morphOwned = actionBar != null && actionBar.isHeaderGlassMorphActive();
+            final float amProgress = morphOwned ? actionBar.getActionModeFactor() : progressToActionMode;
+            final float titleAlpha = morphOwned ? containersAlpha : containersAlpha * (1f - amProgress);
+            updateActionBarTitleAlpha(titleAlpha, morphOwned ? containersAlpha * (1f - amProgress) : titleAlpha);
         } else {
             actionBar.getTitlesContainer().setScaleY(1f);
             actionBar.getTitlesContainer().setScaleX(1f);
@@ -1790,25 +1790,31 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleY(1f);
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleX(1f);
 
-            final float amProgress = (actionBar != null && actionBar.isHeaderGlassMorphActive())
-                    ? actionBar.getActionModeFactor() : progressToActionMode;
-            final float titleAlpha = 1f - amProgress;
-            updateActionBarTitleAlpha(titleAlpha);
+            final boolean morphOwned = actionBar != null && actionBar.isHeaderGlassMorphActive();
+            final float amProgress = morphOwned ? actionBar.getActionModeFactor() : progressToActionMode;
+            final float titleAlpha = morphOwned ? 1f : (1f - amProgress);
+            updateActionBarTitleAlpha(titleAlpha, morphOwned ? (1f - amProgress) : titleAlpha);
         }
     }
 
     private float lastActionBarTitleAlpha = 1f;
 
     private void updateActionBarTitleAlpha(float titleAlpha) {
+        updateActionBarTitleAlpha(titleAlpha, titleAlpha);
+    }
+
+    private void updateActionBarTitleAlpha(float titleAlpha, float overlayAlpha) {
         lastActionBarTitleAlpha = titleAlpha;
         if (actionBar == null) {
             return;
         }
-        titleAlpha *= 1f - getRightSlidingProgress();
+        final float slideFade = 1f - getRightSlidingProgress();
+        titleAlpha *= slideFade;
+        overlayAlpha *= slideFade;
         actionBar.getTitlesContainer().setAlpha(titleAlpha);
         actionBar.getTitlesContainer().setVisibility(titleAlpha > 0 ? View.VISIBLE : View.INVISIBLE);
-        actionBar.getAdditionalSubTitleOverlayContainer().setAlpha(titleAlpha);
-        actionBar.getAdditionalSubTitleOverlayContainer().setVisibility(titleAlpha > 0 ? View.VISIBLE : View.INVISIBLE);
+        actionBar.getAdditionalSubTitleOverlayContainer().setAlpha(overlayAlpha);
+        actionBar.getAdditionalSubTitleOverlayContainer().setVisibility(overlayAlpha > 0 ? View.VISIBLE : View.INVISIBLE);
     }
 
     public static float viewOffset = 0.0f;
