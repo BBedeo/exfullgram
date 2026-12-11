@@ -70,6 +70,8 @@ public final class GlassMorphScene {
         boolean transition;
         /** Driven synchronously by the cluster master fan spring while {@link #fanActive} is true. */
         boolean fanDriven;
+        /** True once this fan member fired its radial landing breath during the current open. */
+        boolean fanLandKicked;
         /** True while staggered emerge waits for its delay before budding out. */
         boolean needsSeedSnap;
         /** True while reverse-chain absorb waits for delay or an upstream absorbing child. */
@@ -114,6 +116,7 @@ public final class GlassMorphScene {
     private int fanCount;
     private final float[] fanState = new float[2];
     private float fanTarget;
+    private float fanPeakT;
     private boolean fanCoalesceKicked;
     private LiquidGlassPreset preset = LiquidGlassPreset.DEFAULT;
     private @Nullable BlurredBackgroundDrawable mergeGlass;
@@ -667,6 +670,7 @@ public final class GlassMorphScene {
         fanCount = selected;
         fanState[0] = allGone ? 0f : 1f;
         fanState[1] = 0f;
+        fanPeakT = fanState[0];
         fanCoalesceKicked = false;
         fanTarget = show ? 1f : 0f;
         fanActive = true;
@@ -690,6 +694,7 @@ public final class GlassMorphScene {
             setChannel(b0, RECOIL, 0f);
             discardBlurHost(b0);
             b0.fanDriven = true;
+            b0.fanLandKicked = false;
             b0.partner = anchor;
             b0.transition = true;
             b0.targetP = fanTarget;
@@ -803,7 +808,7 @@ public final class GlassMorphScene {
                 final float neckK = GlassMorphMath.bridgeRadius(smoothPx, visP, neckGap);
                 neckConnected = neckGap <= 0f || neckK > neckGap * 2f;
             }
-            if (blob.targetP >= 0.5f && blob.wasBridged && !neckConnected && neckRef != null && neckGap > 0f) {
+            if (!blob.fanDriven && blob.targetP >= 0.5f && blob.wasBridged && !neckConnected && neckRef != null && neckGap > 0f) {
                 kickRecoil(blob, GlassMorphMath.RECOIL_PINCH_KICK);
             }
             blob.wasBridged = blob.targetP >= 0.5f && neckConnected;
@@ -1425,6 +1430,7 @@ public final class GlassMorphScene {
         blob.waitingToAbsorb = false;
         blob.chainedWait = false;
         blob.wasBridged = false;
+        blob.fanLandKicked = false;
         if (presence <= 0.001f) {
             blob.drawnSinceShow = false;
         }
@@ -1459,15 +1465,16 @@ public final class GlassMorphScene {
         GlassMorphMath.springStep(fanState, 0, fanTarget,
                 GlassMorphMath.fanStiffness(preset.stiffness),
                 GlassMorphMath.fanDamping(preset.damping), dt);
+        fanPeakT = Math.max(fanPeakT, fanState[0]);
         final boolean closing = fanTarget < 0.5f;
         if (closing && fanState[0] <= 0f) {
             fanState[0] = 0f;
             fanState[1] = 0f;
         }
-        if (!closing && fanState[0] > GlassMorphMath.FAN_COALESCE_TRIGGER_T) {
+        if (!closing && fanState[0] >= GlassMorphMath.FAN_COALESCE_MIN_PEAK_T) {
             fanCoalesceKicked = false;
         }
-        if (GlassMorphMath.shouldKickFanCoalesce(closing, fanCoalesceKicked, prevT, fanState[0])) {
+        if (GlassMorphMath.shouldKickFanCoalesce(closing, fanCoalesceKicked, fanPeakT, prevT, fanState[0])) {
             fanCoalesceKicked = true;
             kickRecoil(fanAnchor, GlassMorphMath.RECOIL_COALESCE_KICK);
         }
@@ -1475,6 +1482,26 @@ public final class GlassMorphScene {
                 || (GlassMorphMath.fanProgress(fanState[0], 1f) >= 0.9997f && Math.abs(fanState[1]) <= 0.05f));
         final float t = reachedOpen ? 1f : GlassMorphMath.clamp01(fanState[0]);
         applyFanGeometry(t, !reachedOpen);
+        if (!closing) {
+            for (int i = 0; i < fanCount; i++) {
+                final Blob b0 = fanBlobs[i];
+                final float th = GlassMorphMath.fanThreshold(i, fanCount);
+                final float prevPi = GlassMorphMath.fanProgress(prevT, th);
+                final float curPi = GlassMorphMath.fanProgress(t, th);
+                if (GlassMorphMath.shouldKickFanLand(true, b0.fanLandKicked, prevPi, curPi)) {
+                    b0.fanLandKicked = true;
+                    kickRecoil(b0, GlassMorphMath.RECOIL_LAND_KICK);
+                }
+            }
+        } else {
+            for (int i = 0; i < fanCount; i++) {
+                final Blob b0 = fanBlobs[i];
+                final float th = GlassMorphMath.fanThreshold(i, fanCount);
+                if (GlassMorphMath.fanProgress(t, th) < GlassMorphMath.FAN_LAND_TRIGGER_P) {
+                    b0.fanLandKicked = false;
+                }
+            }
+        }
         final boolean reachedClose = closing && (fanState[0] <= 0f
                 || GlassMorphMath.atRest(fanState[0], fanState[1], 0f)
                 || (fanState[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
@@ -1517,8 +1544,14 @@ public final class GlassMorphScene {
                 setBlur(b0, 0f);
                 setEnabled(b0, false);
             }
+            final boolean needCoalesceFallback = !fanCoalesceKicked
+                    && fanPeakT >= GlassMorphMath.FAN_COALESCE_MIN_PEAK_T
+                    && receiver != null;
             clearFan();
             fanHidAny = true;
+            if (needCoalesceFallback) {
+                kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
+            }
             return false;
         }
         return true;
@@ -1600,17 +1633,20 @@ public final class GlassMorphScene {
         for (int i = 0; i < fanCount; i++) {
             if (fanBlobs[i] != null) {
                 fanBlobs[i].fanDriven = false;
+                fanBlobs[i].fanLandKicked = false;
                 fanBlobs[i] = null;
             }
         }
         for (int i = 0; i < count; i++) {
             blobs[i].fanDriven = false;
+            blobs[i].fanLandKicked = false;
         }
         fanCount = 0;
         fanAnchor = null;
         fanActive = false;
         fanState[0] = 0f;
         fanState[1] = 0f;
+        fanPeakT = 0f;
         fanCoalesceKicked = false;
     }
 
