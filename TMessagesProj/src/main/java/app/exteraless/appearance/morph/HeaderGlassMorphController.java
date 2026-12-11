@@ -155,11 +155,16 @@ public final class HeaderGlassMorphController {
         return actionModeMorphEnabled && isActive();
     }
 
-    /** True when Level B AGSL merge shader is available on this device. */
+    /** True when Level B AGSL merge shader is available on this device and host factory supports RenderNode glass. */
     public boolean bridgeAvailable() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && LiquidGlassEffect.mergeActive()
-                && isActive();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || !LiquidGlassEffect.mergeActive()
+                || !isActive()) {
+            return false;
+        }
+        final BlurredBackgroundDrawable ref = host.getRestingMenuDrawable() != null
+                ? host.getRestingMenuDrawable() : host.getRestingBackDrawable();
+        return ref != null && host.isDrawableLiquidGlassEnabled(ref) && ref.shouldHaveDisplayList();
     }
 
     public boolean isAnimating() {
@@ -559,11 +564,15 @@ public final class HeaderGlassMorphController {
 
         final boolean wasPending = am.pendingFanOpen;
         final boolean allowDynamicSwaps = am.actionModeOpen && !am.fanActive && !am.pendingFanOpen;
-        if (nRight > 0 || !am.pendingFanOpen) {
-            am.syncRightItems(syncKeys, syncRestCx, syncRestCy, syncRestHalf, nRight, allowDynamicSwaps, preset.matchScale);
-            if (wasPending && !am.pendingFanOpen) {
-                // First post-layout snapshot complete: position seeds at t = 0 cleanly on this very frame.
+        boolean topologyChanged = false;
+        if (amView.getWidth() > 0 || !am.pendingFanOpen) {
+            topologyChanged = am.syncRightItems(
+                    syncKeys, syncRestCx, syncRestCy, syncRestHalf, nRight, allowDynamicSwaps, preset.matchScale);
+            if ((wasPending && !am.pendingFanOpen) || (topologyChanged && (am.fanActive || am.isAnimating()))) {
+                // Re-project slot geometry synchronously onto this very frame (zero 1-frame flash at rest).
                 am.step(0f, preset.smoothness * AndroidUtilities.density, preset, stepResult);
+            }
+            if (am.isAnimating()) {
                 ensureFrame();
             }
         }
@@ -702,12 +711,17 @@ public final class HeaderGlassMorphController {
         if (d == null) {
             return;
         }
+        final int alpha = (leftCloseIsAnchor && am.fanActive) ? Math.round(255f * am.factor()) : 255;
+        if (alpha <= 0) {
+            clearMergeDrawable(d);
+            return;
+        }
         final BlurredBackgroundDrawable sibling = host.getRestingBackDrawable();
         if (sibling != null) {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }
         d.setShadowAlpha(host.getPillShadowAlpha());
-        d.setAlpha(255);
+        d.setAlpha(alpha);
         d.setMergeOptics(null, 0f);
         d.setMergeShapeSmoothness(am.packLeftK, am.packLeftCount);
         d.setMergeShapeMetrics(am.packLeftScale, am.packLeftBevel, am.packLeftCount);
@@ -724,12 +738,17 @@ public final class HeaderGlassMorphController {
         if (d == null) {
             return;
         }
+        final int alpha = (!am.hasNormalMenuAnchor && am.fanActive) ? Math.round(255f * am.factor()) : 255;
+        if (alpha <= 0) {
+            clearMergeDrawable(d);
+            return;
+        }
         final BlurredBackgroundDrawable sibling = host.getRestingMenuDrawable();
         if (sibling != null) {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }
         d.setShadowAlpha(host.getPillShadowAlpha());
-        d.setAlpha(255);
+        d.setAlpha(alpha);
         d.setMergeOptics(null, 0f);
         d.setMergeShapeSmoothness(am.packRightK, am.packRightCount);
         d.setMergeShapeMetrics(am.packRightScale, am.packRightBevel, am.packRightCount);
@@ -937,8 +956,10 @@ public final class HeaderGlassMorphController {
                 host.onActionModeMorphFactorChanged(1f);
                 host.onActionModeMorphFinishedOpen();
             }
-        } else {
+        } else if (wasClosingOrActive || am.actionModeOpen || inputRevoked) {
             finishCloseNow();
+        } else {
+            am.snapClosed();
         }
         clearMergeDrawables();
     }
