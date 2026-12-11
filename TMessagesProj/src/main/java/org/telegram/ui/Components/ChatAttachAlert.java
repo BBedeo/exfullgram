@@ -5840,6 +5840,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     }
 
     public void onPause() {
+        if (actionBar != null) {
+            actionBar.onPause();
+        }
         for (int a = 0; a < layouts.length; a++) {
             if (layouts[a] != null) {
                 layouts[a].onPause();
@@ -6517,6 +6520,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     }
 
     public void onDestroy() {
+        if (actionBar != null) {
+            actionBar.onPause();
+        }
         for (int a = 0; a < layouts.length; a++) {
             if (layouts[a] != null) {
                 layouts[a].onDestroy();
@@ -7201,6 +7207,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     }
 
     private void removeFromRoot() {
+        if (actionBar != null) {
+            actionBar.onPause();
+        }
         if (containerView != null) {
             containerView.setVisibility(View.INVISIBLE);
         }

@@ -310,7 +310,7 @@ public class ActionBarMenuItem extends FrameLayout {
                 iconView.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
             }
         }
-        if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled()) {
+        if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled() && (menu == null || !menu.isGlassMode())) {
             org.telegram.ui.Components.ScaleStateListAnimator.apply(this, 0.14f, 1.5f);
         }
     }
@@ -338,6 +338,13 @@ public class ActionBarMenuItem extends FrameLayout {
     public void setDefaultDragOpenForMoreIcon(boolean isMoreIcon) {
         if (!dragOpenMenuExplicitlySet && isMoreIcon) {
             dragOpenMenu = true;
+        }
+    }
+
+    public void cancelDragOpenPending() {
+        if (showMenuRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(showMenuRunnable);
+            showMenuRunnable = null;
         }
     }
 
