@@ -1462,11 +1462,15 @@ public final class GlassMorphScene {
             return false;
         }
         final float prevT = fanState[0];
-        GlassMorphMath.springStep(fanState, 0, fanTarget,
-                GlassMorphMath.fanStiffness(preset.stiffness),
-                GlassMorphMath.fanDamping(preset.damping), dt);
-        fanPeakT = Math.max(fanPeakT, fanState[0]);
         final boolean closing = fanTarget < 0.5f;
+        final float fanK = closing
+                ? GlassMorphMath.fanCloseStiffness(preset.stiffness)
+                : GlassMorphMath.fanStiffness(preset.stiffness);
+        final float fanZ = closing
+                ? GlassMorphMath.fanCloseDamping(preset.damping)
+                : GlassMorphMath.fanDamping(preset.damping);
+        GlassMorphMath.springStep(fanState, 0, fanTarget, fanK, fanZ, dt);
+        fanPeakT = Math.max(fanPeakT, fanState[0]);
         if (closing && fanState[0] <= 0f) {
             fanState[0] = 0f;
             fanState[1] = 0f;

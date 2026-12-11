@@ -97,7 +97,8 @@ def main() -> int:
                   "smoothstep(0.22f, 0.78f, u)", "SEED_INSET_FACTOR", "emergeSeedAnchor(",
                   "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession(",
                   "fanThreshold(", "smoothClamp01(", "smoothClamp01Deriv(", "fanProgress(", "fanAnchorClearance(",
-                  "FAN_STIFFNESS_SCALE", "fanStiffness(", "fanDamping(", "FAN_COALESCE_TRIGGER_T",
+                  "FAN_STIFFNESS_SCALE", "fanStiffness(", "fanDamping(", "FAN_CLOSE_STIFFNESS_SCALE",
+                  "fanCloseStiffness(", "fanCloseDamping(", "FAN_COALESCE_TRIGGER_T",
                   "FAN_COALESCE_MIN_PEAK_T", "FAN_LAND_TRIGGER_P", "RECOIL_LAND_KICK",
                   "shouldKickFanCoalesce(", "shouldKickFanLand(", "pressStep(", "PRESS_MIN_TAP_LEVEL"):
         need(math, token, f"GlassMorphMath missing {token}")
