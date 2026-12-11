@@ -363,10 +363,7 @@ public final class GlassMorphMath {
         return 1f - (1f - raw) * clamp01(mask);
     }
 
-    /**
-     * Blends primary and root receiver masks gated by the primary receiver's containment clearance inside the root.
-     * Precondition: circular chained receivers with {@code primLive <= rootLive} and chain depth {@code <= 4}.
-     */
+    /** Blends primary and root receiver masks gated by the primary receiver's containment clearance inside the root. */
     public static float blendReceiverMask(float primaryMask, float rootMask, float primaryClearInRoot) {
         final float mp = clamp01(primaryMask), mr = clamp01(rootMask), pc = clamp01(primaryClearInRoot);
         final float denom = mp + pc * (1f - mp);
