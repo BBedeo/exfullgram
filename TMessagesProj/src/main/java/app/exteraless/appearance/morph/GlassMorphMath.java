@@ -27,9 +27,9 @@ public final class GlassMorphMath {
     public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
     public static final float RECOIL_LAND_KICK = 1.35f;
-    /** Real-time tactile glass press lift spring (+9% max scale) and minimum latch level for same-vsync taps. */
-    public static final float PRESS_RESPONSE = 0.18f, PRESS_BOUNCE = 0.22f;
-    public static final float PRESS_SCALE_DELTA = 0.09f, PRESS_MIN_TAP_LEVEL = 0.35f;
+    /** Real-time tactile glass press lift spring (+8% max scale, plush 0.28s / 0.86 damping) and tap latch level. */
+    public static final float PRESS_RESPONSE = 0.28f, PRESS_BOUNCE = 0.14f;
+    public static final float PRESS_SCALE_DELTA = 0.08f, PRESS_MIN_TAP_LEVEL = 0.28f;
     /** Master-spring fan curve top C1 ease-out knee width and tight anchor-body icon fade multiples. */
     public static final float FAN_TOP_KNEE = 0.22f;
     public static final float FAN_STIFFNESS_SCALE = 0.45f;
