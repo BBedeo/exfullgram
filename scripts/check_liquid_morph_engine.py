@@ -98,7 +98,8 @@ def main() -> int:
                   "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession(",
                   "fanThreshold(", "smoothClamp01(", "smoothClamp01Deriv(", "fanProgress(", "fanAnchorClearance(",
                   "FAN_STIFFNESS_SCALE", "fanStiffness(", "fanDamping(", "FAN_COALESCE_TRIGGER_T",
-                  "shouldKickFanCoalesce(", "pressStep(", "PRESS_MIN_TAP_LEVEL"):
+                  "FAN_COALESCE_MIN_PEAK_T", "FAN_LAND_TRIGGER_P", "RECOIL_LAND_KICK",
+                  "shouldKickFanCoalesce(", "shouldKickFanLand(", "pressStep(", "PRESS_MIN_TAP_LEVEL"):
         need(math, token, f"GlassMorphMath missing {token}")
     for forbidden in ("neighborClearance", "blendReceiverMask"):
         if forbidden in math:
@@ -152,6 +153,7 @@ def main() -> int:
         "public boolean isClusterExpanded(",
         "allFanMembersSubmerged(",
         "fanCoalesceKicked",
+        "fanLandKicked",
         "pressPendingRelease",
         "rawDt",
     ):
@@ -191,6 +193,7 @@ def main() -> int:
     need(math_test, "fanClusterPacingTakesFullCriticallyDampedDuration", "GlassMorphMathTest missing fanCluster pacing test")
     need(math_test, "pressSpringLiftsQuickTapSettlesCleanlyAndIsIndependentOfFanState", "GlassMorphMathTest missing press spring test")
     need(math_test, "fanClusterCloseNeverReboundsAndKicksCoalesceAtEntry", "GlassMorphMathTest missing fanCluster close recoil/rebound test")
+    need(math_test, "fanClusterOpenLandingRecoilWavesInOrderAndSettlesToZero", "GlassMorphMathTest missing fanCluster open landing recoil test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (

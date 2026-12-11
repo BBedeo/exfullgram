@@ -23,9 +23,10 @@ public final class GlassMorphMath {
     public static final float ABSORB_SEAMLESS_PRESENCE = 0.15f;
     /** Remaining fraction of radial slack keeping a budding seed tucked strictly inside its partner's facing edge. */
     public static final float SEED_INSET_FACTOR = 0.38f;
-    /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, coalescence). */
+    /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, landing, coalescence). */
     public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
+    public static final float RECOIL_LAND_KICK = 1.35f;
     /** Real-time tactile glass press lift spring (+9% max scale) and minimum latch level for same-vsync taps. */
     public static final float PRESS_RESPONSE = 0.18f, PRESS_BOUNCE = 0.22f;
     public static final float PRESS_SCALE_DELTA = 0.09f, PRESS_MIN_TAP_LEVEL = 0.35f;
@@ -33,8 +34,12 @@ public final class GlassMorphMath {
     public static final float FAN_TOP_KNEE = 0.22f;
     public static final float FAN_STIFFNESS_SCALE = 0.45f;
     public static final float FAN_CLOSE_SETTLE_T = 0.004f, FAN_CLOSE_SETTLE_V = 0.06f;
-    /** Master progress {@code t} crossing downward that triggers the single anchor coalescence recoil pulse. */
-    public static final float FAN_COALESCE_TRIGGER_T = 0.16f;
+    /** Master progress {@code t} crossing downward that peaks anchor inhale recoil right at full immersion. */
+    public static final float FAN_COALESCE_TRIGGER_T = 0.020f;
+    /** Minimum peak master progress {@code t} reached before a close earns the anchor inhale recoil pulse. */
+    public static final float FAN_COALESCE_MIN_PEAK_T = 0.25f;
+    /** Per-button progress {@code p_i} crossing upward that triggers each drop's radial landing breath on open. */
+    public static final float FAN_LAND_TRIGGER_P = 0.90f;
     public static final float FAN_ANCHOR_CLEAR_START = 0.55f, FAN_ANCHOR_CLEAR_END = 0.72f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
@@ -361,11 +366,20 @@ public final class GlassMorphMath {
         return (Float.isFinite(presetDamping) && presetDamping > 1f) ? presetDamping : 1f;
     }
 
-    /** True on the single downward crossing of {@link #FAN_COALESCE_TRIGGER_T} during a closing fan transition. */
-    public static boolean shouldKickFanCoalesce(boolean closing, boolean alreadyKicked, float prevT, float curT) {
+    /** True on the single downward crossing of {@link #FAN_COALESCE_TRIGGER_T} after opening past {@link #FAN_COALESCE_MIN_PEAK_T}. */
+    public static boolean shouldKickFanCoalesce(boolean closing, boolean alreadyKicked,
+                                                float peakT, float prevT, float curT) {
         return closing && !alreadyKicked
+                && Float.isFinite(peakT) && peakT >= FAN_COALESCE_MIN_PEAK_T
                 && Float.isFinite(prevT) && Float.isFinite(curT)
                 && prevT > FAN_COALESCE_TRIGGER_T && curT <= FAN_COALESCE_TRIGGER_T;
+    }
+
+    /** True on the single upward crossing of {@link #FAN_LAND_TRIGGER_P} when an opening fan drop lands. */
+    public static boolean shouldKickFanLand(boolean opening, boolean alreadyLanded, float prevP, float curP) {
+        return opening && !alreadyLanded
+                && Float.isFinite(prevP) && Float.isFinite(curP)
+                && prevP < FAN_LAND_TRIGGER_P && curP >= FAN_LAND_TRIGGER_P;
     }
 
     /** Saturation threshold {@code b_i} in {@code (0, 1]} from nearest member ({@code 0}) to farthest ({@code count - 1}). */
