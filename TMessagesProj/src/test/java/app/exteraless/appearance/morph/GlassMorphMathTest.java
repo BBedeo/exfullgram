@@ -929,4 +929,99 @@ public class GlassMorphMathTest {
         }
         assertTrue("anchor press must remain lifted across fanCluster reversals: " + anchorPress[0], anchorPress[0] > 0.7f);
     }
+
+    @Test
+    public void fanClusterCloseNeverReboundsAndKicksCoalesceAtEntry() {
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(true, false, Float.NaN, 0.10f));
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(true, false, 0.50f, Float.NaN));
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(false, false, 0.20f, 0.10f));
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(true, true, 0.20f, 0.10f));
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(true, false, 0.12f, 0.05f));
+        assertTrue(GlassMorphMath.shouldKickFanCoalesce(true, false, 0.18f, 0.16f));
+
+        final float btn = 44f, half = btn * 0.5f, density = 3f;
+        final float[] restX = {-54f, -108f, -162f};
+        final float[] anchor = {-half, -half, half, half};
+        final float[] seed = new float[2];
+        final float[] scales = {1f, 0.25f};
+        for (LiquidGlassPreset preset : LiquidGlassPreset.ALL) {
+            final float fanK = GlassMorphMath.fanStiffness(preset.stiffness);
+            final float fanZ = GlassMorphMath.fanDamping(preset.damping);
+            final float sw = btn * preset.matchScale;
+            GlassMorphMath.emergeSeedAnchor(anchor, new float[] {-54f - half, -half, -54f + half, half},
+                    sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, seed);
+            for (float timeScale : scales) {
+                final float dt = (1f / 120f) * timeScale;
+                final float[] master = {1f, 0f};
+                boolean kicked = false;
+                int kickCount = 0, kickFrame = -1, submergedFrame = -1, oldSettleFrame = -1;
+                float prevClamped = 1f;
+                for (int f = 1; f <= 1200; f++) {
+                    final float prevT = master[0];
+                    GlassMorphMath.springStep(master, 0, 0f, fanK, fanZ, dt);
+                    if (master[0] <= 0f) {
+                        master[0] = 0f;
+                        master[1] = 0f;
+                    }
+                    assertTrue(preset.name + " rebounded upward on close at frame " + f, master[0] <= prevClamped + 1e-6f);
+                    prevClamped = master[0];
+                    if (GlassMorphMath.shouldKickFanCoalesce(true, kicked, prevT, master[0])) {
+                        kicked = true;
+                        kickCount++;
+                        kickFrame = f;
+                    }
+                    if (submergedFrame < 0) {
+                        boolean allSubmerged = true;
+                        for (int i = 0; i < 3; i++) {
+                            final float pi = GlassMorphMath.fanProgress(master[0], GlassMorphMath.fanThreshold(i, 3));
+                            final float cx = GlassMorphMath.lerp(seed[0], restX[i], pi);
+                            final float rad = 0.5f * GlassMorphMath.lerp(sw, btn, pi);
+                            final float marginPx = GlassMorphMath.containmentMargin(
+                                    new float[] {cx - rad, -rad, cx + rad, rad}, anchor) * density;
+                            final float absorbK = GlassMorphMath.mergeK(preset.smoothness * density, pi);
+                            if (!GlassMorphMath.canFinishAbsorb(pi, 0f, marginPx, absorbK, 0.01f)) {
+                                allSubmerged = false;
+                                break;
+                            }
+                        }
+                        if (allSubmerged) {
+                            submergedFrame = f;
+                        }
+                    }
+                    if (oldSettleFrame < 0 && master[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                            && Math.abs(master[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V) {
+                        oldSettleFrame = f;
+                        break;
+                    }
+                }
+                assertEquals(preset.name + " must kick coalesce exactly once", 1, kickCount);
+                assertTrue(preset.name + " did not reach submerged finish", submergedFrame > 0);
+                assertTrue(preset.name + " kick must fire strictly before immersion (" + kickFrame + " vs " + submergedFrame + ")",
+                        kickFrame > 0 && kickFrame < submergedFrame);
+                assertTrue(preset.name + " submerged finish must exit strictly earlier than asymptotic tail ("
+                        + submergedFrame + " vs " + oldSettleFrame + ")", submergedFrame < oldSettleFrame);
+            }
+        }
+
+        // Shallow open->close below FAN_COALESCE_TRIGGER_T stays silent; deep re-open re-arms one kick on next close.
+        boolean kicked = false;
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(true, kicked, 0.10f, 0.04f));
+        assertTrue(GlassMorphMath.shouldKickFanCoalesce(true, kicked, 0.22f, 0.14f));
+        kicked = true;
+        assertTrue(!GlassMorphMath.shouldKickFanCoalesce(true, kicked, 0.14f, 0.08f));
+        kicked = false; // re-armed only once fanState[0] rises above FAN_COALESCE_TRIGGER_T on open
+        assertTrue(GlassMorphMath.shouldKickFanCoalesce(true, kicked, 0.19f, 0.12f));
+
+        // Large negative velocity crossing 0 stays clamped at 0 with zero rebound.
+        final float[] fastClose = {0.02f, -10f};
+        GlassMorphMath.springStep(fastClose, 0, 0f,
+                GlassMorphMath.fanStiffness(LiquidGlassPreset.IOS_EXACT.stiffness),
+                GlassMorphMath.fanDamping(LiquidGlassPreset.IOS_EXACT.damping), 1f / 60f);
+        if (fastClose[0] <= 0f) {
+            fastClose[0] = 0f;
+            fastClose[1] = 0f;
+        }
+        assertEquals(0f, fastClose[0], 1e-6f);
+        assertEquals(0f, fastClose[1], 1e-6f);
+    }
 }

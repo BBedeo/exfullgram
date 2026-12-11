@@ -33,6 +33,8 @@ public final class GlassMorphMath {
     public static final float FAN_TOP_KNEE = 0.22f;
     public static final float FAN_STIFFNESS_SCALE = 0.45f;
     public static final float FAN_CLOSE_SETTLE_T = 0.004f, FAN_CLOSE_SETTLE_V = 0.06f;
+    /** Master progress {@code t} crossing downward that triggers the single anchor coalescence recoil pulse. */
+    public static final float FAN_COALESCE_TRIGGER_T = 0.16f;
     public static final float FAN_ANCHOR_CLEAR_START = 0.55f, FAN_ANCHOR_CLEAR_END = 0.72f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
@@ -357,6 +359,13 @@ public final class GlassMorphMath {
     /** Critically damped (or overdamped when configured higher) damping ratio for the cluster master spring. */
     public static float fanDamping(float presetDamping) {
         return (Float.isFinite(presetDamping) && presetDamping > 1f) ? presetDamping : 1f;
+    }
+
+    /** True on the single downward crossing of {@link #FAN_COALESCE_TRIGGER_T} during a closing fan transition. */
+    public static boolean shouldKickFanCoalesce(boolean closing, boolean alreadyKicked, float prevT, float curT) {
+        return closing && !alreadyKicked
+                && Float.isFinite(prevT) && Float.isFinite(curT)
+                && prevT > FAN_COALESCE_TRIGGER_T && curT <= FAN_COALESCE_TRIGGER_T;
     }
 
     /** Saturation threshold {@code b_i} in {@code (0, 1]} from nearest member ({@code 0}) to farthest ({@code count - 1}). */
