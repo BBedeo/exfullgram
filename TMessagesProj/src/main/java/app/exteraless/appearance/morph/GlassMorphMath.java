@@ -26,6 +26,9 @@ public final class GlassMorphMath {
     /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, coalescence). */
     public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
+    /** Real-time tactile glass press lift spring (+9% max scale) and minimum latch level for same-vsync taps. */
+    public static final float PRESS_RESPONSE = 0.18f, PRESS_BOUNCE = 0.22f;
+    public static final float PRESS_SCALE_DELTA = 0.09f, PRESS_MIN_TAP_LEVEL = 0.35f;
     /** Master-spring fan curve top C1 ease-out knee width and tight anchor-body icon fade multiples. */
     public static final float FAN_TOP_KNEE = 0.22f;
     public static final float FAN_STIFFNESS_SCALE = 0.45f;
@@ -337,6 +340,12 @@ public final class GlassMorphMath {
         }
         out[0] = cx + dx * t;
         out[1] = cy + dy * t;
+    }
+
+    /** Advances a normalized tactile press spring ({@code target} clamped to {@code [0, 1]}) over unscaled {@code dt}. */
+    public static void pressStep(float[] state, int offset, float target, float dt) {
+        final float safeTarget = Float.isFinite(target) ? clamp01(target) : 0f;
+        springStep(state, offset, safeTarget, stiffness(PRESS_RESPONSE), dampingRatio(PRESS_BOUNCE), dt);
     }
 
     /** Softened stiffness for the synchronous cluster master spring so open/close glide without premature cutoff. */

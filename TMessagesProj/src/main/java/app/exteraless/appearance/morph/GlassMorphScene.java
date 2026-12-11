@@ -52,7 +52,7 @@ public final class GlassMorphScene {
     private static final float LEGACY_DURATION = 0.35f, LEGACY_SCALE = 0.4f;
 
     // a spring per channel: position, velocity
-    private static final int CX = 0, CY = 2, W = 4, H = 6, P = 8, MS = 10, RISE = 12, FW = 14, FH = 16, RECOIL = 18, CHANNELS = 20;
+    private static final int CX = 0, CY = 2, W = 4, H = 6, P = 8, MS = 10, RISE = 12, FW = 14, FH = 16, RECOIL = 18, PRESS = 20, CHANNELS = 22;
 
     private static final class Blob {
         View view;
@@ -61,7 +61,8 @@ public final class GlassMorphScene {
         int role;
         boolean placed;
         final float[] s = new float[CHANNELS];
-        float targetP = 1f, targetMs = 1f;
+        float targetP = 1f, targetMs = 1f, targetPress;
+        boolean pressPendingRelease;
         float criticalScale = 1f;
         /** Flows into it: tracks edge gap, anchor bulge, and seed origin. */
         @Nullable Blob partner;
@@ -286,6 +287,7 @@ public final class GlassMorphScene {
         final boolean wasHidden = view.getVisibility() != View.VISIBLE;
         if (wasHidden) {
             blob.drawnSinceShow = false;
+            clearPressState(blob);
         }
         view.setVisibility(View.VISIBLE);
         if (startInstantOrLegacy(blob, true, from, delaySec)) {
@@ -326,6 +328,7 @@ public final class GlassMorphScene {
         blob.targetP = 1f;
         blob.targetMs = 1f;
         if (wasHidden || submergedAtSource) {
+            clearPressState(blob);
             setChannel(blob, P, 0f);
             blob.delay = Math.max(0f, delaySec);
             blob.needsSeedSnap = true;
@@ -368,6 +371,7 @@ public final class GlassMorphScene {
             relinkForAbsorb(blob, target);
             blob.drawnSinceShow = false;
             blob.delay = 0f;
+            clearPressState(blob);
             if (blob.transition || blob.critical || blob.hideAtRest
                     || blob.needsSeedSnap || blob.waitingToAbsorb
                     || blob.s[P] > 0f || blob.s[P + 1] != 0f) {
@@ -410,6 +414,8 @@ public final class GlassMorphScene {
         blob.waitingToAbsorb = (fromRest && delaySec > 0f) || (blob.chainedWait && hasActiveAbsorbingChild(blob));
         blob.wasBridged = false;
         blob.s[RECOIL + 1] = 0f;
+        blob.pressPendingRelease = false;
+        blob.targetPress = 0f;
         setEnabled(blob, false);
         start();
     }
@@ -422,10 +428,14 @@ public final class GlassMorphScene {
         }
         detachFromFan(blob);
         if (!show && view.getVisibility() != View.VISIBLE && blob.s[P] <= ABSORB_FINISH_PRESENCE) {
+            clearPressState(blob);
             setEnabled(blob, false);
             return;
         }
         if (show) {
+            if (view.getVisibility() != View.VISIBLE) {
+                clearPressState(blob);
+            }
             view.setVisibility(View.VISIBLE);
         }
         if (startInstantOrLegacy(blob, show, null, 0f)) {
@@ -446,6 +456,8 @@ public final class GlassMorphScene {
         blob.targetP = show ? 1f : 0f;
         blob.targetMs = show ? 1f : scale;
         if (!show) {
+            blob.pressPendingRelease = false;
+            blob.targetPress = 0f;
             setEnabled(blob, false);
         }
         if (show && blob.s[P] <= 0.001f) {
@@ -483,6 +495,68 @@ public final class GlassMorphScene {
         return blob != null && isBlobInteractive(blob);
     }
 
+    /** Drives the tactile glass press swell for an interactive bound view across both merged and idle rendering. */
+    public void setPressed(@NonNull View view, boolean pressed) {
+        final Blob blob = find(view);
+        if (blob == null) {
+            return;
+        }
+        if (!pressed) {
+            if (legacy || !LiquidGlassTuning.motionEnabled() || !blob.placed
+                    || blob.view.getVisibility() != View.VISIBLE) {
+                final boolean hadNonZero = blob.s[PRESS] != 0f || blob.s[PRESS + 1] != 0f
+                        || blob.targetPress != 0f || blob.pressPendingRelease;
+                clearPressState(blob);
+                if (hadNonZero) {
+                    if (blob.placed) {
+                        apply(blob);
+                    }
+                    host.invalidate();
+                }
+                return;
+            }
+            if (blob.targetPress >= 0.5f && blob.s[PRESS] < GlassMorphMath.PRESS_MIN_TAP_LEVEL) {
+                blob.pressPendingRelease = true;
+                start();
+                return;
+            }
+            blob.pressPendingRelease = false;
+            blob.targetPress = 0f;
+            if (blob.s[PRESS] != 0f || blob.s[PRESS + 1] != 0f) {
+                start();
+            }
+            return;
+        }
+        if (legacy || !LiquidGlassTuning.motionEnabled() || !place(blob) || !isBlobInteractive(blob)) {
+            return;
+        }
+        final boolean wasPending = blob.pressPendingRelease;
+        blob.pressPendingRelease = false;
+        if (blob.targetPress != 1f || wasPending) {
+            blob.targetPress = 1f;
+            start();
+        }
+    }
+
+    /** True when the synchronous cluster targets open or any bound non-anchor member is visible/pending open. */
+    public boolean isClusterExpanded(@NonNull View anchorView, @NonNull View... memberViews) {
+        final Blob anchor = find(anchorView);
+        if (fanActive && anchor != null && fanAnchor == anchor && fanCount > 0 && containsAllFanBlobs(memberViews)) {
+            return fanTarget >= 0.5f;
+        }
+        for (View v : memberViews) {
+            if (v == null || v == anchorView) {
+                continue;
+            }
+            final Blob b0 = find(v);
+            if (b0 != null && b0.view.getVisibility() == View.VISIBLE
+                    && (b0.pending || (b0.targetP >= 0.5f && !b0.hideAtRest))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Opens or closes a row of cluster buttons ({@code memberViews}, ordered nearest-to-anchor to farthest) using one
      * shared interruptible master spring {@code t} in {@code [0, 1]} so opening fans inside-out, closing folds
@@ -516,6 +590,10 @@ public final class GlassMorphScene {
                 final Blob b0 = fanBlobs[i];
                 b0.targetP = fanTarget;
                 b0.hideAtRest = !show;
+                if (!show) {
+                    b0.pressPendingRelease = false;
+                    b0.targetPress = 0f;
+                }
                 setEnabled(b0, isBlobInteractive(b0));
             }
             int extras = 0;
@@ -594,6 +672,7 @@ public final class GlassMorphScene {
             final Blob b0 = fanBlobs[i];
             if (b0.view.getVisibility() != View.VISIBLE) {
                 b0.drawnSinceShow = false;
+                clearPressState(b0);
                 b0.view.setVisibility(View.VISIBLE);
             }
             b0.pending = false;
@@ -614,6 +693,10 @@ public final class GlassMorphScene {
             b0.targetP = fanTarget;
             b0.targetMs = 1f;
             b0.hideAtRest = !show;
+            if (!show) {
+                b0.pressPendingRelease = false;
+                b0.targetPress = 0f;
+            }
         }
         applyFanGeometry(fanState[0], false);
         for (int i = 0; i < fanCount; i++) {
@@ -743,7 +826,9 @@ public final class GlassMorphScene {
                 final float ki = activeI ? GlassMorphMath.bridgeRadius(smoothPx, visPi, gap) : 0f;
                 final float kj = activeJ ? GlassMorphMath.bridgeRadius(smoothPx, visPj, gap) : 0f;
                 float pairK = Math.max(ki, kj);
-                if (gap <= 0f && (bi.transition || bj.transition || bi.s[RECOIL] != 0f || bj.s[RECOIL] != 0f)) {
+                if (gap <= 0f && (bi.transition || bj.transition
+                        || bi.s[RECOIL] != 0f || bj.s[RECOIL] != 0f
+                        || bi.s[PRESS] != 0f || bj.s[PRESS] != 0f)) {
                     transition = true;
                     anyUnseparated = true;
                     final boolean submergedFanPair = bi.fanDriven && bj.fanDriven
@@ -904,14 +989,15 @@ public final class GlassMorphScene {
                 dt /= scale;
             }
         }
-        dt = Math.max(0f, Math.min(dt, 1f / 30f)) * timeScale;
+        final float rawDt = Math.max(0f, Math.min(dt, 1f / 30f));
+        dt = rawDt * timeScale;
         fanHidAny = false;
         boolean busy = stepFan(dt);
         boolean hidAny = fanHidAny;
         for (int i = 0; i < count; i++) {
             final Blob b0 = blobs[i];
             final boolean wasVis = b0.view.getVisibility() == View.VISIBLE;
-            busy |= step(b0, dt);
+            busy |= step(b0, dt, rawDt);
             if (wasVis && b0.view.getVisibility() != View.VISIBLE) {
                 hidAny = true;
             }
@@ -920,7 +1006,7 @@ public final class GlassMorphScene {
             for (int i = 0; i < count; i++) {
                 final Blob b0 = blobs[i];
                 if (b0.waitingToAbsorb && b0.delay <= 0f && (!b0.chainedWait || !hasActiveAbsorbingChild(b0))) {
-                    busy |= step(b0, dt);
+                    busy |= step(b0, dt, 0f);
                 }
             }
         }
@@ -929,7 +1015,12 @@ public final class GlassMorphScene {
         }
         if (!busy) {
             for (int i = 0; i < count; i++) {
-                if (blobs[i].s[RECOIL] != 0f || blobs[i].s[RECOIL + 1] != 0f) {
+                final Blob b0 = blobs[i];
+                if (b0.view.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                if (b0.s[RECOIL] != 0f || b0.s[RECOIL + 1] != 0f
+                        || b0.pressPendingRelease || b0.s[PRESS] != b0.targetPress || b0.s[PRESS + 1] != 0f) {
                     busy = true;
                     break;
                 }
@@ -944,7 +1035,7 @@ public final class GlassMorphScene {
     }
 
     /** True while the blob still moves. */
-    private boolean step(Blob blob, float dt) {
+    private boolean step(Blob blob, float dt, float rawDt) {
         if (!blob.placed) {
             return false;
         }
@@ -967,6 +1058,7 @@ public final class GlassMorphScene {
                     blob.chainedWait = false;
                     blob.view.setVisibility(View.GONE);
                     blob.view.setAlpha(0f);
+                    clearPressState(blob);
                     setEnabled(blob, false);
                 }
                 return false;
@@ -1022,6 +1114,28 @@ public final class GlassMorphScene {
             }
         } else if (blob.s[RECOIL] != 0f || blob.s[RECOIL + 1] != 0f) {
             setChannel(blob, RECOIL, 0f);
+        }
+        if (rawDt > 0f) {
+            if (!GlassMorphMath.atRest(blob.s[PRESS], blob.s[PRESS + 1], blob.targetPress)) {
+                GlassMorphMath.pressStep(blob.s, PRESS, blob.targetPress, rawDt);
+                if (blob.pressPendingRelease && blob.s[PRESS] >= GlassMorphMath.PRESS_MIN_TAP_LEVEL) {
+                    blob.pressPendingRelease = false;
+                    blob.targetPress = 0f;
+                    moving = true;
+                } else if (GlassMorphMath.atRest(blob.s[PRESS], blob.s[PRESS + 1], blob.targetPress)) {
+                    setChannel(blob, PRESS, blob.targetPress);
+                } else {
+                    moving = true;
+                }
+            } else if (blob.pressPendingRelease) {
+                blob.pressPendingRelease = false;
+                blob.targetPress = 0f;
+                moving = blob.s[PRESS] != 0f || blob.s[PRESS + 1] != 0f;
+            } else if (blob.s[PRESS] != blob.targetPress || blob.s[PRESS + 1] != 0f) {
+                setChannel(blob, PRESS, blob.targetPress);
+            }
+        } else if (blob.pressPendingRelease || blob.s[PRESS] != blob.targetPress || blob.s[PRESS + 1] != 0f) {
+            moving = true;
         }
         if (blob.fanDriven) {
             return true;
@@ -1148,6 +1262,8 @@ public final class GlassMorphScene {
                 setEnabled(blob, false);
                 setChannel(blob, MS, 1f);
                 setChannel(blob, RECOIL, 0f);
+                clearPressState(blob);
+                moving = false;
             }
             return moving;
         }
@@ -1323,6 +1439,7 @@ public final class GlassMorphScene {
         setChannel(blob, P, presence);
         setChannel(blob, MS, 1f);
         setChannel(blob, RECOIL, 0f);
+        clearPressState(blob);
         discardBlurHost(blob);
         blob.s[RISE] = blob.s[RISE + 1] = blob.s[FW + 1] = blob.s[FH + 1] = 0f;
         blob.s[FW] = blob.s[FH] = 1f;
@@ -1376,6 +1493,7 @@ public final class GlassMorphScene {
                 setChannel(b0, P, 0f);
                 setChannel(b0, MS, 1f);
                 setChannel(b0, RECOIL, 0f);
+                clearPressState(b0);
                 discardBlurHost(b0);
                 relinkDependents(b0, receiver);
                 b0.partner = null;
@@ -1745,8 +1863,11 @@ public final class GlassMorphScene {
             h *= GlassMorphMath.pulseScale(s[RISE], s[FH], GlassMorphMath.pulseM(s[H] / AndroidUtilities.density));
         }
         final float recoilScale = 1f + s[RECOIL];
-        w *= recoilScale;
-        h *= recoilScale;
+        final float rawPress = 1f + s[PRESS] * GlassMorphMath.PRESS_SCALE_DELTA;
+        final float pressScale = (Float.isFinite(rawPress) && rawPress > 0.5f) ? rawPress : 0.5f;
+        final float dynScale = recoilScale * pressScale;
+        w *= dynScale;
+        h *= dynScale;
         final float[] r = blob.rect;
         r[0] = s[CX] - w / 2f;
         r[1] = s[CY] - h / 2f;
@@ -1758,6 +1879,12 @@ public final class GlassMorphScene {
     private void drawnRect(Blob blob, float[] out) {
         computeRect(blob);
         System.arraycopy(blob.rect, 0, out, 0, 4);
+    }
+
+    private static void clearPressState(Blob blob) {
+        blob.targetPress = 0f;
+        blob.pressPendingRelease = false;
+        setChannel(blob, PRESS, 0f);
     }
 
     private static void setChannel(Blob blob, int channel, float value) {
