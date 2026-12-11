@@ -380,7 +380,15 @@ public class ActionBarMenuItem extends FrameLayout {
 
     @Override
     public void setVisibility(int visibility) {
+        final int oldVis = getVisibility();
         super.setVisibility(forceHidden ? GONE : visibility);
+        final int newVis = getVisibility();
+        if (newVis != VISIBLE) {
+            cancelDragOpenPending();
+        }
+        if (oldVis != newVis && parentMenu != null) {
+            parentMenu.onMenuItemVisibilityChanged(this, oldVis, newVis);
+        }
     }
 
     @Override

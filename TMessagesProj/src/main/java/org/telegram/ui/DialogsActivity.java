@@ -1778,7 +1778,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleY(s);
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleX(s);
 
-            final float titleAlpha = containersAlpha * (1f - progressToActionMode);
+            final float amProgress = (actionBar != null && actionBar.isHeaderGlassMorphActive())
+                    ? actionBar.getActionModeFactor() : progressToActionMode;
+            final float titleAlpha = containersAlpha * (1f - amProgress);
             updateActionBarTitleAlpha(titleAlpha);
         } else {
             actionBar.getTitlesContainer().setScaleY(1f);
@@ -1788,7 +1790,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleY(1f);
             actionBar.getAdditionalSubTitleOverlayContainer().setScaleX(1f);
 
-            final float titleAlpha = 1f - progressToActionMode;
+            final float amProgress = (actionBar != null && actionBar.isHeaderGlassMorphActive())
+                    ? actionBar.getActionModeFactor() : progressToActionMode;
+            final float titleAlpha = 1f - amProgress;
             updateActionBarTitleAlpha(titleAlpha);
         }
     }
@@ -3833,6 +3837,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 actionBar.setMenuGlassColorProvider(BlurredBackgroundProviderImpl.dialogsMenuGlass(resourceProvider));
                 actionBar.setMenuRise(dp(8));
+                actionBar.setOnActionModeFactorChangeListener(() -> {
+                    checkUi_itemBackButtonVisibility();
+                    if (fragmentView != null) {
+                        fragmentView.invalidate();
+                    }
+                });
             }
         //}
         actionBar.setTitleActionRunnable(() -> {
@@ -7195,6 +7205,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         final ActionBarMenu actionMode = actionBar.createActionMode(false, tag);
+        actionModeViews.clear();
         final boolean styledHeaderMode = shouldUseDialogsHeaderGlass() || isMaterial3OpaqueHeader();
         final int actionIconColorKey = styledHeaderMode
                 ? Theme.key_windowBackgroundWhiteBlackText
@@ -9734,9 +9745,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         actionBarColorAnimator = ValueAnimator.ofFloat(progressToActionMode, 0);
         actionBarColorAnimator.addUpdateListener(valueAnimator -> {
             progressToActionMode = (float) valueAnimator.getAnimatedValue();
+            final boolean morphOwned = actionBar.isHeaderGlassMorphActive();
             for (int i = 0; i < actionBar.getChildCount(); i++) {
-                if (actionBar.getChildAt(i).getVisibility() == View.VISIBLE && actionBar.getChildAt(i) != actionBar.getActionMode() && actionBar.getChildAt(i) != actionBar.getBackButton()) {
-                    actionBar.getChildAt(i).setAlpha(1f - progressToActionMode);
+                final View child = actionBar.getChildAt(i);
+                if (child.getVisibility() == View.VISIBLE && child != actionBar.getActionMode() && child != actionBar.getBackButton()) {
+                    if (morphOwned && (child == actionBar.getMenu()
+                            || child == actionBar.getTitlesContainer()
+                            || child == actionBar.getAdditionalSubTitleOverlayContainer()
+                            || child == actionBar.getTitleTextView()
+                            || child == actionBar.getTitleTextView2()
+                            || child == actionBar.getSubtitleTextView())) {
+                        continue;
+                    }
+                    child.setAlpha(1f - progressToActionMode);
                 }
             }
             checkUi_itemBackButtonVisibility();
@@ -10716,7 +10737,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 updateVisibleRows(MessagesController.UPDATE_MASK_REORDER);
             }
 
-            if (!searchIsShowed) {
+            if (!searchIsShowed && !actionBar.isHeaderGlassMorphActive()) {
                 AnimatorSet animatorSet = new AnimatorSet();
                 ArrayList<Animator> animators = new ArrayList<>();
                 for (int a = 0; a < actionModeViews.size(); a++) {
@@ -10728,6 +10749,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 animatorSet.playTogether(animators);
                 animatorSet.setDuration(200);
                 animatorSet.start();
+            } else if (!searchIsShowed) {
+                for (int a = 0; a < actionModeViews.size(); a++) {
+                    View view = actionModeViews.get(a);
+                    AndroidUtilities.clearDrawableAnimation(view);
+                    view.setScaleY(1f);
+                }
             }
 
             if (actionBarColorAnimator != null) {
@@ -10741,9 +10768,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             actionBarColorAnimator.addUpdateListener(valueAnimator -> {
                 progressToActionMode = (float) valueAnimator.getAnimatedValue();
+                final boolean morphOwned = actionBar.isHeaderGlassMorphActive();
                 for (int i = 0; i < actionBar.getChildCount(); i++) {
-                    if (actionBar.getChildAt(i).getVisibility() == View.VISIBLE && actionBar.getChildAt(i) != actionBar.getActionMode() && actionBar.getChildAt(i) != actionBar.getBackButton()) {
-                        actionBar.getChildAt(i).setAlpha(1f - progressToActionMode);
+                    final View child = actionBar.getChildAt(i);
+                    if (child.getVisibility() == View.VISIBLE && child != actionBar.getActionMode() && child != actionBar.getBackButton()) {
+                        if (morphOwned && (child == actionBar.getMenu()
+                                || child == actionBar.getTitlesContainer()
+                                || child == actionBar.getAdditionalSubTitleOverlayContainer()
+                                || child == actionBar.getTitleTextView()
+                                || child == actionBar.getTitleTextView2()
+                                || child == actionBar.getSubtitleTextView())) {
+                            continue;
+                        }
+                        child.setAlpha(1f - progressToActionMode);
                     }
                 }
                 if (fragmentView != null) {
@@ -15125,7 +15162,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
-        final float factor = Math.max(progressToActionMode, factor1 * factor2 * factor3);
+        final float amProgress = actionBar.isHeaderGlassMorphActive()
+                ? actionBar.getActionModeFactor() : progressToActionMode;
+        final float factor = Math.max(amProgress, factor1 * factor2 * factor3);
         FragmentFloatingButton.setAnimatedVisibility(actionBar.getBackButton(), factor);
     }
 

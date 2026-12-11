@@ -333,4 +333,31 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("recoil bank must settle to exact 0", settled);
         assertEquals(0f, bank.offset(HeaderGlassMorphLogic.SLOT_MENU), 1e-6f);
     }
+
+    @Test
+    public void midCloseReversalPreservesSavedNormalMenuAnchorEvenIfMenuRectIsEmpty() {
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        final Object a = new Object();
+        final Object b = new Object();
+
+        eng.requestOpen(true, true, true, 900f, 30f, 1020f, 168f);
+        eng.syncRightItems(new Object[]{a, b}, new float[]{951f, 789f}, new float[]{99f, 99f},
+                new float[]{69f, 69f}, 2, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        for (int f = 0; f < 30; f++) {
+            eng.step(1f / 120f, 45f, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        eng.requestClose(true);
+        for (int f = 0; f < 10; f++) {
+            eng.step(1f / 120f, 45f, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        assertTrue(eng.fanActive && eng.fanState[0] > 0f);
+        // Simulate reversal while normal menu pill was faded out (hasNormalMenu = false, empty rect)
+        eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
+        assertTrue("mid-close reversal must keep saved hasNormalMenuAnchor", eng.hasNormalMenuAnchor);
+        assertEquals(900f, eng.normalMenuAnchorRect[0], 1e-4f);
+        assertEquals(1020f, eng.normalMenuAnchorRect[2], 1e-4f);
+        assertFalse("mid-close reversal must not arm pendingFanOpen", eng.pendingFanOpen);
+    }
 }

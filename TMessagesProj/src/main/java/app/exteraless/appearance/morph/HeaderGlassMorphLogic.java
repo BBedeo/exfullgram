@@ -466,21 +466,24 @@ public final class HeaderGlassMorphLogic {
         public boolean requestOpen(boolean animated, boolean hostReady, boolean hasNormalMenu,
                                    float menuL, float menuT, float menuR, float menuB) {
             actionModeOpen = true;
-            hasNormalMenuAnchor = hasNormalMenu && menuR > menuL && menuB > menuT;
-            if (hasNormalMenuAnchor) {
-                normalMenuAnchorRect[0] = menuL;
-                normalMenuAnchorRect[1] = menuT;
-                normalMenuAnchorRect[2] = menuR;
-                normalMenuAnchorRect[3] = menuB;
-            } else {
-                Arrays.fill(normalMenuAnchorRect, 0f);
+            final boolean reversingMidClose = fanActive && fanState[0] > 0f;
+            if (!reversingMidClose) {
+                hasNormalMenuAnchor = hasNormalMenu && menuR > menuL && menuB > menuT;
+                if (hasNormalMenuAnchor) {
+                    normalMenuAnchorRect[0] = menuL;
+                    normalMenuAnchorRect[1] = menuT;
+                    normalMenuAnchorRect[2] = menuR;
+                    normalMenuAnchorRect[3] = menuB;
+                } else {
+                    Arrays.fill(normalMenuAnchorRect, 0f);
+                }
             }
             if (!animated || !hostReady) {
                 snapOpen();
                 return false;
             }
-            if (fanActive && fanState[0] > 0f) {
-                // Reversing mid-close: keep live spring position & velocity, do NOT arm pendingFanOpen!
+            if (reversingMidClose) {
+                // Reversing mid-close: keep live spring position, velocity & saved normal menu anchor!
                 pendingFanOpen = false;
                 fanTarget = 1f;
                 return false;

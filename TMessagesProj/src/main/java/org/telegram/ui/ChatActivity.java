@@ -673,6 +673,7 @@ public class ChatActivity extends BaseFragment implements
     public ChatActivityFragmentView contentView;
     private ChatBigEmptyView bigEmptyView;
     private ArrayList<View> actionModeViews = new ArrayList<>();
+    private LayoutTransition actionModeLayoutTransition;
     public ChatAvatarContainer avatarContainer;
     private AnimatedTextView selectedMessagesCountTextView;
     private RecyclerListView.OnItemClickListener mentionsOnItemClickListener;
@@ -11893,7 +11894,8 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         });
-        actionMode.setLayoutTransition(transition);
+        actionModeLayoutTransition = transition;
+        actionMode.setLayoutTransition(actionBar.isHeaderGlassMorphActive() ? null : actionModeLayoutTransition);
 
         selectedMessagesCountTextView = new AnimatedTextView(actionMode.getContext(), true, true, true);
         selectedMessagesCountTextView.setTextSize(dp(18));
@@ -36272,6 +36274,7 @@ public class ChatActivity extends BaseFragment implements
 
         createActionMode();
         final ActionBarMenu actionMode = actionBar.createActionMode();
+        actionMode.setLayoutTransition(actionBar.isHeaderGlassMorphActive() ? null : actionModeLayoutTransition);
         View item = actionMode.getItem(forward);
         if (item != null) {
             item.setVisibility(View.VISIBLE);
@@ -36310,16 +36313,24 @@ public class ChatActivity extends BaseFragment implements
         chatLayoutManager.setCanScrollVertically(true);
         updatePinnedMessageView(true);
 
-        AnimatorSet animatorSet = new AnimatorSet();
-        ArrayList<Animator> animators = new ArrayList<>();
-        for (int a = 0; a < actionModeViews.size(); a++) {
-            View view = actionModeViews.get(a);
-            AndroidUtilities.clearDrawableAnimation(view);
-            animators.add(ObjectAnimator.ofFloat(view, View.SCALE_Y, 0.1f, 1.0f));
+        if (!actionBar.isHeaderGlassMorphActive()) {
+            AnimatorSet animatorSet = new AnimatorSet();
+            ArrayList<Animator> animators = new ArrayList<>();
+            for (int a = 0; a < actionModeViews.size(); a++) {
+                View view = actionModeViews.get(a);
+                AndroidUtilities.clearDrawableAnimation(view);
+                animators.add(ObjectAnimator.ofFloat(view, View.SCALE_Y, 0.1f, 1.0f));
+            }
+            animatorSet.playTogether(animators);
+            animatorSet.setDuration(250);
+            animatorSet.start();
+        } else {
+            for (int a = 0; a < actionModeViews.size(); a++) {
+                View view = actionModeViews.get(a);
+                AndroidUtilities.clearDrawableAnimation(view);
+                view.setScaleY(1f);
+            }
         }
-        animatorSet.playTogether(animators);
-        animatorSet.setDuration(250);
-        animatorSet.start();
 
         addToSelectedMessages(message, listView);
 
@@ -53740,6 +53751,10 @@ public class ChatActivity extends BaseFragment implements
         }
         if (blurredBackgroundColorProviderWhite != null) {
             blurredBackgroundColorProviderWhite.updateColors();
+        }
+        if (actionBar != null && actionBar.isGlassMode()) {
+            actionBar.setHeaderGlassLens(app.exteraless.appearance.LiquidGlassTuning.isActive());
+            actionBar.updateColors();
         }
 
         if (chatActivityEnterView != null) {
