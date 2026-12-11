@@ -870,12 +870,18 @@ public class GlassMorphMathTest {
     @Test
     public void pressSpringLiftsQuickTapSettlesCleanlyAndIsIndependentOfFanState() {
         final float dt = 1f / 120f;
-        final float[] holds = {0.03f, 0.05f, 0.15f};
+        // Plush ramp: first 2 frames (16.7 ms) rise smoothly instead of snapping straight to full scale.
+        final float[] ramp = {0f, 0f};
+        GlassMorphMath.pressStep(ramp, 0, 1f, dt);
+        GlassMorphMath.pressStep(ramp, 0, 1f, dt);
+        assertTrue("press rose too aggressively in first 2 frames: " + ramp[0], ramp[0] > 0.02f && ramp[0] < 0.15f);
+
+        final float[] holds = {0.05f, 0.12f, 0.25f};
         for (float hold : holds) {
             final float[] press = {0f, 0f};
             float peak = 0f;
             boolean settled = false;
-            for (int f = 1; f <= 200; f++) {
+            for (int f = 1; f <= 300; f++) {
                 final float sec = f * dt;
                 final float target = sec <= hold ? 1f : 0f;
                 GlassMorphMath.pressStep(press, 0, target, dt);
@@ -888,7 +894,8 @@ public class GlassMorphMathTest {
                 }
             }
             assertTrue("press peak too weak for hold=" + hold + ": " + peak,
-                    peak * GlassMorphMath.PRESS_SCALE_DELTA >= 0.03f);
+                    peak * GlassMorphMath.PRESS_SCALE_DELTA >= 0.025f);
+            assertTrue("press peak overshot harshly for hold=" + hold + ": " + peak, peak <= 1.02f);
             assertTrue("press did not settle for hold=" + hold, settled);
         }
 
@@ -898,7 +905,7 @@ public class GlassMorphMathTest {
         boolean pendingRelease = true;
         float latchedPeak = 0f;
         boolean latchedSettled = false;
-        for (int f = 1; f <= 200; f++) {
+        for (int f = 1; f <= 300; f++) {
             GlassMorphMath.pressStep(latched, 0, latchedTarget, dt);
             latchedPeak = Math.max(latchedPeak, latched[0]);
             if (pendingRelease && latched[0] >= GlassMorphMath.PRESS_MIN_TAP_LEVEL) {
@@ -927,7 +934,7 @@ public class GlassMorphMathTest {
             GlassMorphMath.pressStep(anchorPress, 0, 1f, dt);
             GlassMorphMath.springStep(fan, 0, (f % 3 == 0) ? 0f : 1f, fanK, fanZ, dt * 0.25f);
         }
-        assertTrue("anchor press must remain lifted across fanCluster reversals: " + anchorPress[0], anchorPress[0] > 0.7f);
+        assertTrue("anchor press must remain lifted across fanCluster reversals: " + anchorPress[0], anchorPress[0] > 0.5f);
     }
 
     @Test
