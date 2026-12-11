@@ -875,12 +875,12 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void setSceneMode(int mode) {
         cancelPending();
-        clearSandboxPress();
         sceneMode = mode;
         headerHost.setVisibility(mode == MODE_HEADER ? View.VISIBLE : View.GONE);
         pairHost.setVisibility(mode == MODE_PAIR ? View.VISIBLE : View.GONE);
         toolbarHost.setVisibility(mode == MODE_TOOLBAR ? View.VISIBLE : View.GONE);
         soloHost.setVisibility(mode == MODE_SOLO ? View.VISIBLE : View.GONE);
+        clearSandboxPress();
         stylePillButton(headerTabBtn, mode == MODE_HEADER);
         stylePillButton(pairTabBtn, mode == MODE_PAIR);
         stylePillButton(toolbarTabBtn, mode == MODE_TOOLBAR);
