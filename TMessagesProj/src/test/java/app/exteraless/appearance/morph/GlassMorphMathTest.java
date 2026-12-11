@@ -652,4 +652,123 @@ public class GlassMorphMathTest {
             assertEquals(1f, GlassMorphMath.contentAlpha(p[idx][0], true, false), 1e-6f);
         }
     }
+
+    @Test
+    public void fanClusterOrderOutsideInGapAndReversibleIcons() {
+        final float btn = 44f, halfBtn = btn * 0.5f, restGap = 10f;
+        final float[] restX = {-54f, -108f, -162f};
+        final float[] anchorRect = {-halfBtn, -halfBtn, halfBtn, halfBtn};
+        assertEquals(0.75f, GlassMorphMath.fanThreshold(0, 3), 1e-6f);
+        assertEquals(0.88f, GlassMorphMath.fanThreshold(1, 3), 1e-6f);
+        assertEquals(1.00f, GlassMorphMath.fanThreshold(2, 3), 1e-6f);
+        assertEquals(1.00f, GlassMorphMath.fanThreshold(0, 1), 1e-6f);
+        assertEquals(0f, GlassMorphMath.fanProgress(0f, 0.75f), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanProgress(0.75f, 0.75f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.smoothClamp01Deriv(1f), 1e-6f);
+        final float eps = 1e-4f;
+        final float[] derivProbes = {0.2f, 0.5f, 1f - GlassMorphMath.FAN_TOP_KNEE, 0.89f, 0.96f};
+        for (float u : derivProbes) {
+            final float fd = (GlassMorphMath.smoothClamp01(u + eps) - GlassMorphMath.smoothClamp01(u - eps)) / (2f * eps);
+            assertEquals("smoothClamp01Deriv mismatch at u=" + u, fd, GlassMorphMath.smoothClamp01Deriv(u), 2e-2f);
+        }
+        assertEquals(0f, GlassMorphMath.fanAnchorClearance(GlassMorphMath.FAN_ANCHOR_CLEAR_START * btn, btn), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanAnchorClearance(GlassMorphMath.FAN_ANCHOR_CLEAR_END * btn, btn), 1e-6f);
+        assertEquals(1f, GlassMorphMath.fanAnchorClearance(0f, 0f), 1e-6f);
+
+        // Strict monotonicity x_lock < x_down < x_search < x_menu and edge gap <= resting gap for all t in (0, 1].
+        final float[] matchScales = {0.05f, 0.30f, 0.58f, 0.80f};
+        final float[] seed = new float[2];
+        for (float ms : matchScales) {
+            final float sw = btn * ms;
+            GlassMorphMath.emergeSeedAnchor(anchorRect, new float[] {-54f - halfBtn, -halfBtn, -54f + halfBtn, halfBtn},
+                    sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, seed);
+            final float sx = seed[0];
+            for (int step = 1; step <= 1000; step++) {
+                final float t = step / 1000f;
+                final float[] x = new float[3];
+                final float[] r = new float[3];
+                for (int i = 0; i < 3; i++) {
+                    final float pi = GlassMorphMath.fanProgress(t, GlassMorphMath.fanThreshold(i, 3));
+                    x[i] = GlassMorphMath.lerp(sx, restX[i], pi);
+                    r[i] = 0.5f * GlassMorphMath.lerp(sw, btn, pi);
+                }
+                assertTrue("order violated ms=" + ms + " t=" + t, x[2] < x[1] && x[1] < x[0] && x[0] < 0f);
+                assertTrue("menu-search gap > restGap", (0f - halfBtn) - (x[0] + r[0]) <= restGap + 1e-4f);
+                assertTrue("search-down gap > restGap", (x[0] - r[0]) - (x[1] + r[1]) <= restGap + 1e-4f);
+                assertTrue("down-lock gap > restGap", (x[1] - r[1]) - (x[2] + r[2]) <= restGap + 1e-4f);
+            }
+        }
+
+        // Absorb (t: 1 -> 0) moves lock strictly before down and search (outside-in) with edge gap <= restGap across all presets.
+        final float dt = (1f / 120f) * 0.25f;
+        for (LiquidGlassPreset preset : LiquidGlassPreset.ALL) {
+            final float sw = btn * preset.matchScale;
+            GlassMorphMath.emergeSeedAnchor(anchorRect, new float[] {-54f - halfBtn, -halfBtn, -54f + halfBtn, halfBtn},
+                    sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, seed);
+            final float sx = seed[0];
+            final float[] master = {1f, 0f};
+            final int[] firstMove = {-1, -1, -1};
+            for (int f = 1; f <= 2000; f++) {
+                GlassMorphMath.springStep(master, 0, 0f, preset.stiffness, preset.damping, dt);
+                final float t = Math.max(0f, Math.min(1f, master[0]));
+                if (t <= 0f) {
+                    break;
+                }
+                final float[] x = new float[3];
+                final float[] r = new float[3];
+                for (int i = 0; i < 3; i++) {
+                    final float pi = GlassMorphMath.fanProgress(t, GlassMorphMath.fanThreshold(i, 3));
+                    x[i] = GlassMorphMath.lerp(sx, restX[i], pi);
+                    r[i] = 0.5f * GlassMorphMath.lerp(sw, btn, pi);
+                    if (firstMove[i] < 0 && x[i] > restX[i] + 0.05f) {
+                        firstMove[i] = f;
+                    }
+                }
+                assertTrue(preset.name + " order violated on absorb", x[2] < x[1] && x[1] < x[0] && x[0] < 0f);
+                assertTrue(preset.name + " menu-search gap > restGap", (0f - halfBtn) - (x[0] + r[0]) <= restGap + 1e-4f);
+                assertTrue(preset.name + " search-down gap > restGap", (x[0] - r[0]) - (x[1] + r[1]) <= restGap + 1e-4f);
+                assertTrue(preset.name + " down-lock gap > restGap", (x[1] - r[1]) - (x[2] + r[2]) <= restGap + 1e-4f);
+            }
+            assertTrue(preset.name + " must fold outside-in (lock -> down -> search): "
+                    + java.util.Arrays.toString(firstMove),
+                    firstMove[2] > 0 && firstMove[2] < firstMove[1] && firstMove[1] < firstMove[0]);
+        }
+
+        // 10 random mid-flight reversals of master spring t preserve velocity, exact reversibility, and vivid icons for t > 0.5.
+        final LiquidGlassPreset ios = LiquidGlassPreset.IOS_EXACT;
+        final float sw = btn * ios.matchScale;
+        GlassMorphMath.emergeSeedAnchor(anchorRect, new float[] {-54f - halfBtn, -halfBtn, -54f + halfBtn, halfBtn},
+                sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, seed);
+        final float sx = seed[0];
+        final float[] master = {0f, 0f};
+        float target = 1f;
+        final java.util.Random rng = new java.util.Random(42L);
+        int aboveHalfSamples = 0;
+        for (int rev = 0; rev < 10; rev++) {
+            final int frames = 12 + rng.nextInt(45);
+            for (int f = 0; f < frames; f++) {
+                GlassMorphMath.springStep(master, 0, target, ios.stiffness, ios.damping, dt);
+                final float t = Math.max(0f, Math.min(1f, master[0]));
+                if (t > 0.5f) {
+                    aboveHalfSamples++;
+                    for (int i = 0; i < 3; i++) {
+                        final float pi = GlassMorphMath.fanProgress(t, GlassMorphMath.fanThreshold(i, 3));
+                        final float xi = GlassMorphMath.lerp(sx, restX[i], pi);
+                        final float alphaIn = GlassMorphMath.contentAlpha(pi, true, false)
+                                * GlassMorphMath.fanAnchorClearance(Math.abs(xi), btn);
+                        final float alphaOut = GlassMorphMath.contentAlpha(pi, false, false)
+                                * GlassMorphMath.fanAnchorClearance(Math.abs(xi), btn);
+                        assertEquals("reversible alpha mismatch", alphaIn, alphaOut, 1e-6f);
+                        assertTrue("icon faded too hard at t=" + t + " idx=" + i + " alpha=" + alphaIn, alphaIn > 0.5f);
+                    }
+                }
+            }
+            final float posBefore = master[0], velBefore = master[1];
+            target = target > 0.5f ? 0f : 1f;
+            GlassMorphMath.springStep(master, 0, target, ios.stiffness, ios.damping, 1e-4f);
+            assertEquals("position jump on reversal", posBefore, master[0], 1e-3f);
+            assertEquals("velocity jump on reversal", velBefore, master[1], 0.1f);
+        }
+        assertTrue("expected reversal samples with t > 0.5", aboveHalfSamples > 20);
+    }
 }
