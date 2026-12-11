@@ -26,6 +26,9 @@ public final class GlassMorphMath {
     /** Surface-tension radial micro-impulse spring parameters (+3..4% swell on bud, pinch-off, coalescence). */
     public static final float RECOIL_RESPONSE = 0.28f, RECOIL_BOUNCE = 0.45f;
     public static final float RECOIL_BUD_KICK = 1.45f, RECOIL_PINCH_KICK = 1.60f, RECOIL_COALESCE_KICK = 1.70f;
+    /** Master-spring fan curve top C1 ease-out knee width and tight anchor-body icon fade multiples. */
+    public static final float FAN_TOP_KNEE = 0.22f;
+    public static final float FAN_ANCHOR_CLEAR_START = 0.55f, FAN_ANCHOR_CLEAR_END = 0.72f;
 
     /** The stiffness of an iOS spring of this response (s): {@code (2π / response)²}. */
     public static float stiffness(float response) {
@@ -332,6 +335,60 @@ public final class GlassMorphMath {
         }
         out[0] = cx + dx * t;
         out[1] = cy + dy * t;
+    }
+
+    /** Saturation threshold {@code b_i} in {@code (0, 1]} from nearest member ({@code 0}) to farthest ({@code count - 1}). */
+    public static float fanThreshold(int index, int count) {
+        if (count <= 1) {
+            return 1f;
+        }
+        if (count == 3) {
+            return index <= 0 ? 0.75f : (index == 1 ? 0.88f : 1f);
+        }
+        return 0.75f + 0.25f * clamp01((float) index / (count - 1));
+    }
+
+    /** Monotonic [0, 1] ramp: linear launch from 0, joining 1 via a C1 quadratic knee of width {@link #FAN_TOP_KNEE}. */
+    public static float smoothClamp01(float u) {
+        if (u <= 0f) {
+            return 0f;
+        }
+        if (u >= 1f) {
+            return 1f;
+        }
+        final float k = FAN_TOP_KNEE;
+        final float m = 1f / (1f - 0.5f * k);
+        if (u <= 1f - k) {
+            return m * u;
+        }
+        final float r = (1f - u) / k;
+        return 1f - 0.5f * m * k * r * r;
+    }
+
+    /** Analytic derivative of {@link #smoothClamp01(float)} for continuous velocity hand-off when detaching a fan. */
+    public static float smoothClamp01Deriv(float u) {
+        if (u <= 0f || u >= 1f) {
+            return 0f;
+        }
+        final float k = FAN_TOP_KNEE;
+        final float m = 1f / (1f - 0.5f * k);
+        return u <= 1f - k ? m : m * (1f - u) / k;
+    }
+
+    /** Normalized progress {@code p_i(t)} of a fan member given master spring progress {@code t} and saturation {@code threshold}. */
+    public static float fanProgress(float masterT, float threshold) {
+        if (threshold <= 1e-4f) {
+            return masterT > 0f ? 1f : 0f;
+        }
+        return smoothClamp01(masterT / threshold);
+    }
+
+    /** Soft icon fade strictly inside/on the anchor body ({@code dist <= 0.55 * buttonSizePx}); 1 once clear. */
+    public static float fanAnchorClearance(float distToAnchorPx, float buttonSizePx) {
+        if (buttonSizePx <= 0f) {
+            return 1f;
+        }
+        return smoothstep(FAN_ANCHOR_CLEAR_START * buttonSizePx, FAN_ANCHOR_CLEAR_END * buttonSizePx, distToAnchorPx);
     }
 
     public static float lerp(float a, float b, float t) {

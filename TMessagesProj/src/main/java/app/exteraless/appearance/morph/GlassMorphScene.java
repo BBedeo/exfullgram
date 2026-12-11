@@ -67,6 +67,8 @@ public final class GlassMorphScene {
         @Nullable Blob partner;
         /** Emerging or absorbing: in the union. */
         boolean transition;
+        /** Driven synchronously by the cluster master fan spring while {@link #fanActive} is true. */
+        boolean fanDriven;
         /** True while staggered emerge waits for its delay before budding out. */
         boolean needsSeedSnap;
         /** True while reverse-chain absorb waits for delay or an upstream absorbing child. */
@@ -102,7 +104,15 @@ public final class GlassMorphScene {
     private final @Nullable BlurredBackgroundColorProvider colors;
     private final Blob[] blobs = new Blob[MAX];
     private final Blob[] packedBlobs = new Blob[MAX];
+    private final Blob[] fanBlobs = new Blob[MAX];
+    private final Blob[] fanScratch = new Blob[MAX];
     private int count;
+    private boolean fanActive;
+    private boolean fanHidAny;
+    private @Nullable Blob fanAnchor;
+    private int fanCount;
+    private final float[] fanState = new float[2];
+    private float fanTarget;
     private LiquidGlassPreset preset = LiquidGlassPreset.DEFAULT;
     private @Nullable BlurredBackgroundDrawable mergeGlass;
     private boolean merging;
@@ -238,6 +248,7 @@ public final class GlassMorphScene {
         for (int i = 0; i < count; i++) {
             if (blobs[i].view == view) {
                 final Blob blob = blobs[i];
+                detachFromFan(blob);
                 System.arraycopy(blobs, i + 1, blobs, i, count - i - 1);
                 blobs[--count] = null;
                 relinkDependents(blob, blob.partner);
@@ -271,6 +282,7 @@ public final class GlassMorphScene {
         if (blob == null) {
             return;
         }
+        detachFromFan(blob);
         final boolean wasHidden = view.getVisibility() != View.VISIBLE;
         if (wasHidden) {
             blob.drawnSinceShow = false;
@@ -351,6 +363,7 @@ public final class GlassMorphScene {
         if (blob == null) {
             return;
         }
+        detachFromFan(blob);
         if (view.getVisibility() != View.VISIBLE) {
             relinkForAbsorb(blob, target);
             blob.drawnSinceShow = false;
@@ -407,6 +420,7 @@ public final class GlassMorphScene {
         if (blob == null) {
             return;
         }
+        detachFromFan(blob);
         if (!show && view.getVisibility() != View.VISIBLE && blob.s[P] <= ABSORB_FINISH_PRESENCE) {
             setEnabled(blob, false);
             return;
@@ -467,6 +481,148 @@ public final class GlassMorphScene {
     public boolean isInteractive(@NonNull View view) {
         final Blob blob = find(view);
         return blob != null && isBlobInteractive(blob);
+    }
+
+    /**
+     * Opens or closes a row of cluster buttons ({@code memberViews}, ordered nearest-to-anchor to farthest) using one
+     * shared interruptible master spring {@code t} in {@code [0, 1]} so opening fans inside-out, closing folds
+     * outside-in without overtaking or exceeding the resting gap, and mid-flight calls reverse the same spring.
+     */
+    public void fanCluster(@NonNull View anchorView, boolean show, @NonNull View... memberViews) {
+        final Blob anchor = find(anchorView);
+        if (anchor == null || legacy || !LiquidGlassTuning.motionEnabled() || !place(anchor)
+                || anchor.view.getVisibility() != View.VISIBLE) {
+            clearFan();
+            delegateFan(anchorView, show, memberViews);
+            return;
+        }
+        for (View v : memberViews) {
+            if (v == null || v == anchorView) {
+                continue;
+            }
+            final Blob b0 = find(v);
+            if (b0 == null || (!show && b0.view.getVisibility() != View.VISIBLE)) {
+                continue;
+            }
+            if (!place(b0)) {
+                clearFan();
+                delegateFan(anchorView, show, memberViews);
+                return;
+            }
+        }
+        if (fanActive && fanAnchor == anchor && fanCount > 0 && containsAllFanBlobs(memberViews)) {
+            fanTarget = show ? 1f : 0f;
+            for (int i = 0; i < fanCount; i++) {
+                final Blob b0 = fanBlobs[i];
+                b0.targetP = fanTarget;
+                b0.hideAtRest = !show;
+                setEnabled(b0, isBlobInteractive(b0));
+            }
+            int extras = 0;
+            for (View v : memberViews) {
+                if (v == null || v == anchorView) {
+                    continue;
+                }
+                final Blob b0 = find(v);
+                if (b0 == null || b0.fanDriven || arrayContains(fanScratch, extras, b0)) {
+                    continue;
+                }
+                if (extras < MAX - 1) {
+                    fanScratch[extras++] = b0;
+                }
+            }
+            for (int i = 0; i < extras; i++) {
+                final Blob extra = fanScratch[i];
+                fanScratch[i] = null;
+                if (!show && extra.view.getVisibility() == View.VISIBLE) {
+                    absorb(extra.view, anchorView, 0f);
+                } else if (show && !isBlobRestVisible(extra)) {
+                    emerge(extra.view, anchorView, 0f);
+                }
+            }
+            start();
+            return;
+        }
+        int selected = 0;
+        for (View v : memberViews) {
+            if (v == null || v == anchorView) {
+                continue;
+            }
+            final Blob b0 = find(v);
+            if (b0 == null || arrayContains(fanScratch, selected, b0)) {
+                continue;
+            }
+            if (!show && b0.view.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            if (show && isBlobRestVisible(b0)) {
+                continue;
+            }
+            if (selected < MAX - 1) {
+                fanScratch[selected++] = b0;
+            }
+        }
+        if (selected == 0) {
+            return;
+        }
+        boolean allGone = true, allAtFullRest = true;
+        for (int i = 0; i < selected; i++) {
+            final Blob b0 = fanScratch[i];
+            if (b0.view.getVisibility() == View.VISIBLE) {
+                allGone = false;
+            }
+            if (!isBlobRestVisible(b0)) {
+                allAtFullRest = false;
+            }
+        }
+        if (!allGone && !allAtFullRest) {
+            java.util.Arrays.fill(fanScratch, 0, selected, null);
+            clearFan();
+            delegateFan(anchorView, show, memberViews);
+            return;
+        }
+        clearFan();
+        System.arraycopy(fanScratch, 0, fanBlobs, 0, selected);
+        java.util.Arrays.fill(fanScratch, 0, selected, null);
+        fanAnchor = anchor;
+        fanCount = selected;
+        fanState[0] = allGone ? 0f : 1f;
+        fanState[1] = 0f;
+        fanTarget = show ? 1f : 0f;
+        fanActive = true;
+        for (int i = 0; i < fanCount; i++) {
+            final Blob b0 = fanBlobs[i];
+            if (b0.view.getVisibility() != View.VISIBLE) {
+                b0.drawnSinceShow = false;
+                b0.view.setVisibility(View.VISIBLE);
+            }
+            b0.pending = false;
+            b0.pendingFrom = null;
+            b0.pendingDelay = 0f;
+            b0.delay = 0f;
+            b0.needsSeedSnap = false;
+            b0.waitingToAbsorb = false;
+            b0.chainedWait = false;
+            b0.wasBridged = false;
+            b0.critical = false;
+            b0.legacyTime = -1f;
+            setChannel(b0, RECOIL, 0f);
+            discardBlurHost(b0);
+            b0.fanDriven = true;
+            b0.partner = anchor;
+            b0.transition = true;
+            b0.targetP = fanTarget;
+            b0.targetMs = 1f;
+            b0.hideAtRest = !show;
+        }
+        applyFanGeometry(fanState[0], false);
+        for (int i = 0; i < fanCount; i++) {
+            apply(fanBlobs[i]);
+        }
+        if (show && allGone) {
+            kickRecoil(anchor, GlassMorphMath.RECOIL_BUD_KICK);
+        }
+        start();
     }
 
     private static boolean isBlobInteractive(Blob blob) {
@@ -555,7 +711,14 @@ public final class GlassMorphScene {
             } else if (bk > GlassMorphMath.MERGE_EXIT_K_PX) {
                 anyUnseparated = true;
             }
-            if (blob.targetP >= 0.5f && blob.wasBridged && !neckConnected && partner != null && gap > 0f) {
+            final Blob neckRef = blob.fanDriven ? fanPrevNeighbor(blob, partner) : partner;
+            float neckGap = gap;
+            if (neckRef != null && neckRef != partner && neckRef.placed) {
+                neckGap = GlassMorphMath.edgeGap(blob.rect, neckRef.rect);
+                final float neckK = GlassMorphMath.bridgeRadius(smoothPx, visP, neckGap);
+                neckConnected = neckGap <= 0f || neckK > neckGap * 2f;
+            }
+            if (blob.targetP >= 0.5f && blob.wasBridged && !neckConnected && neckRef != null && neckGap > 0f) {
                 kickRecoil(blob, GlassMorphMath.RECOIL_PINCH_KICK);
             }
             blob.wasBridged = blob.targetP >= 0.5f && neckConnected;
@@ -576,13 +739,19 @@ public final class GlassMorphScene {
                 }
                 final float gap = GlassMorphMath.edgeGap(bi.rect, bj.rect);
                 final boolean activeJ = bj.transition && !isWaitingToAbsorb(bj);
+                final float visPj = activeJ ? visualPresence(bj) : 0f;
                 final float ki = activeI ? GlassMorphMath.bridgeRadius(smoothPx, visPi, gap) : 0f;
-                final float kj = activeJ ? GlassMorphMath.bridgeRadius(smoothPx, visualPresence(bj), gap) : 0f;
+                final float kj = activeJ ? GlassMorphMath.bridgeRadius(smoothPx, visPj, gap) : 0f;
                 float pairK = Math.max(ki, kj);
                 if (gap <= 0f && (bi.transition || bj.transition || bi.s[RECOIL] != 0f || bj.s[RECOIL] != 0f)) {
                     transition = true;
                     anyUnseparated = true;
-                    if (pairK <= 0.001f && !GlassMorphMath.isContainedIn(bi.rect, bj.rect)
+                    final boolean submergedFanPair = bi.fanDriven && bj.fanDriven
+                            && (Math.max(visPi, visPj) <= 0.001f
+                            || (fanAnchor != null && fanAnchor.placed
+                            && GlassMorphMath.isContainedIn(bi.rect, fanAnchor.rect)
+                            && GlassMorphMath.isContainedIn(bj.rect, fanAnchor.rect)));
+                    if (!submergedFanPair && pairK <= 0.001f && !GlassMorphMath.isContainedIn(bi.rect, bj.rect)
                             && !GlassMorphMath.isContainedIn(bj.rect, bi.rect)) {
                         pairK = GlassMorphMath.bridgeRadius(smoothPx, 0.5f, gap);
                     }
@@ -736,8 +905,9 @@ public final class GlassMorphScene {
             }
         }
         dt = Math.max(0f, Math.min(dt, 1f / 30f)) * timeScale;
-        boolean busy = false;
-        boolean hidAny = false;
+        fanHidAny = false;
+        boolean busy = stepFan(dt);
+        boolean hidAny = fanHidAny;
         for (int i = 0; i < count; i++) {
             final Blob b0 = blobs[i];
             final boolean wasVis = b0.view.getVisibility() == View.VISIBLE;
@@ -850,6 +1020,11 @@ public final class GlassMorphScene {
             } else {
                 moving = true;
             }
+        } else if (blob.s[RECOIL] != 0f || blob.s[RECOIL + 1] != 0f) {
+            setChannel(blob, RECOIL, 0f);
+        }
+        if (blob.fanDriven) {
+            return true;
         }
         if (blob.needsSeedSnap) {
             final float remDt = Math.max(0f, dt - blob.delay);
@@ -972,6 +1147,7 @@ public final class GlassMorphScene {
                 setBlur(blob, 0f);
                 setEnabled(blob, false);
                 setChannel(blob, MS, 1f);
+                setChannel(blob, RECOIL, 0f);
             }
             return moving;
         }
@@ -1006,7 +1182,10 @@ public final class GlassMorphScene {
         } else if (blob.transition) {
             view.setScaleX((r[2] - r[0]) / lw);
             view.setScaleY((r[3] - r[1]) / lh);
-            final float iconA = GlassMorphMath.contentAlpha(visualPresence(blob), blob.targetP >= 0.5f, false);
+            float iconA = GlassMorphMath.contentAlpha(visualPresence(blob), blob.targetP >= 0.5f, false);
+            if (blob.fanDriven && fanAnchor != null && fanAnchor.placed) {
+                iconA *= fanAnchorClearance(blob, fanAnchor, Math.min(lw, lh));
+            }
             view.setAlpha(iconA);
             setBlur(blob, iconA > ALPHA_EPSILON ? preset.blur * 0.45f * AndroidUtilities.density * (1f - iconA) : 0f);
             setEnabled(blob, isBlobInteractive(blob));
@@ -1033,6 +1212,7 @@ public final class GlassMorphScene {
     }
 
     private void finishAll() {
+        clearFan();
         running = false;
         Choreographer.getInstance().removeFrameCallback(frame);
         for (int i = 0; i < count; i++) {
@@ -1146,6 +1326,205 @@ public final class GlassMorphScene {
         discardBlurHost(blob);
         blob.s[RISE] = blob.s[RISE + 1] = blob.s[FW + 1] = blob.s[FH + 1] = 0f;
         blob.s[FW] = blob.s[FH] = 1f;
+    }
+
+    private boolean stepFan(float dt) {
+        if (!fanActive) {
+            return false;
+        }
+        if (fanAnchor == null || !fanAnchor.placed || fanAnchor.view.getVisibility() != View.VISIBLE || fanCount == 0) {
+            clearFan();
+            return false;
+        }
+        final float prevT = fanState[0];
+        GlassMorphMath.springStep(fanState, 0, fanTarget, preset.stiffness, preset.damping, dt);
+        final boolean reachedOpen = fanTarget >= 0.5f && (fanState[0] >= 1f
+                || GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
+                || (GlassMorphMath.fanProgress(fanState[0], 1f) >= 0.9997f && Math.abs(fanState[1]) <= 0.05f));
+        final boolean reachedClose = fanTarget < 0.5f && (fanState[0] <= 0f
+                || GlassMorphMath.atRest(fanState[0], fanState[1], 0f));
+        final float t = reachedOpen ? 1f : (reachedClose ? 0f : GlassMorphMath.clamp01(fanState[0]));
+        applyFanGeometry(t, !reachedOpen && !reachedClose);
+        if (reachedOpen) {
+            for (int i = 0; i < fanCount; i++) {
+                final Blob b0 = fanBlobs[i];
+                snapRect(b0);
+                setChannel(b0, P, 1f);
+                setChannel(b0, MS, 1f);
+                b0.transition = false;
+                b0.hideAtRest = false;
+                b0.wasBridged = false;
+                discardBlurHost(b0);
+            }
+            clearFan();
+            return false;
+        }
+        if (reachedClose) {
+            final Blob receiver = fanAnchor;
+            for (int i = 0; i < fanCount; i++) {
+                final Blob b0 = fanBlobs[i];
+                b0.drawnSinceShow = false;
+                b0.transition = false;
+                b0.hideAtRest = false;
+                b0.wasBridged = false;
+                b0.pulseTime = -1f;
+                b0.s[RISE] = b0.s[RISE + 1] = b0.s[FW + 1] = b0.s[FH + 1] = 0f;
+                b0.s[FW] = b0.s[FH] = 1f;
+                setChannel(b0, P, 0f);
+                setChannel(b0, MS, 1f);
+                setChannel(b0, RECOIL, 0f);
+                discardBlurHost(b0);
+                relinkDependents(b0, receiver);
+                b0.partner = null;
+                b0.view.setVisibility(View.GONE);
+                b0.view.setAlpha(0f);
+                setBlur(b0, 0f);
+                setEnabled(b0, false);
+            }
+            clearFan();
+            fanHidAny = true;
+            if (prevT > 0.001f && receiver != null) {
+                kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private void applyFanGeometry(float t, boolean writeVelocity) {
+        final Blob anchor = fanAnchor;
+        if (anchor == null) {
+            return;
+        }
+        final float acx = anchor.s[CX], acy = anchor.s[CY];
+        final float pw = Math.max(1f, anchor.s[W] * anchor.s[MS]);
+        final float ph = Math.max(1f, anchor.s[H] * anchor.s[MS]);
+        a[0] = acx - pw * 0.5f;
+        a[1] = acy - ph * 0.5f;
+        a[2] = acx + pw * 0.5f;
+        a[3] = acy + ph * 0.5f;
+        final boolean moving = writeVelocity && fanState[0] > 0f && fanState[0] < 1f;
+        for (int i = 0; i < fanCount; i++) {
+            final Blob b0 = fanBlobs[i];
+            layoutRect(b0, b);
+            final float rw = b[2] - b[0], rh = b[3] - b[1];
+            final float rcx = (b[0] + b[2]) * 0.5f, rcy = (b[1] + b[3]) * 0.5f;
+            final float baseScale = preset.matchScale;
+            final float uni = Math.min(
+                    rw > 0f ? Math.min(rw * baseScale, pw) / rw : baseScale,
+                    rh > 0f ? Math.min(rh * baseScale, ph) / rh : baseScale);
+            final float sw = rw * uni, sh = rh * uni;
+            GlassMorphMath.emergeSeedAnchor(a, b, Math.min(sw, sh) * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, point);
+            final float threshold = GlassMorphMath.fanThreshold(i, fanCount);
+            final float pi = GlassMorphMath.fanProgress(t, threshold);
+            float dpiDt = 0f;
+            if (moving && threshold > 1e-4f) {
+                final float cand = GlassMorphMath.smoothClamp01Deriv(t / threshold) * (fanState[1] / threshold);
+                if (Float.isFinite(cand)) {
+                    dpiDt = cand;
+                }
+            }
+            b0.s[CX] = GlassMorphMath.lerp(point[0], rcx, pi);
+            b0.s[CX + 1] = (rcx - point[0]) * dpiDt;
+            b0.s[CY] = GlassMorphMath.lerp(point[1], rcy, pi);
+            b0.s[CY + 1] = (rcy - point[1]) * dpiDt;
+            b0.s[W] = GlassMorphMath.lerp(sw, rw, pi);
+            b0.s[W + 1] = (rw - sw) * dpiDt;
+            b0.s[H] = GlassMorphMath.lerp(sh, rh, pi);
+            b0.s[H + 1] = (rh - sh) * dpiDt;
+            b0.s[P] = pi;
+            b0.s[P + 1] = dpiDt;
+            setChannel(b0, MS, 1f);
+        }
+    }
+
+    private void detachFromFan(Blob blob) {
+        if (fanActive && (blob.fanDriven || blob == fanAnchor)) {
+            clearFan();
+        }
+    }
+
+    private void clearFan() {
+        for (int i = 0; i < fanCount; i++) {
+            if (fanBlobs[i] != null) {
+                fanBlobs[i].fanDriven = false;
+                fanBlobs[i] = null;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            blobs[i].fanDriven = false;
+        }
+        fanCount = 0;
+        fanAnchor = null;
+        fanActive = false;
+        fanState[0] = 0f;
+        fanState[1] = 0f;
+    }
+
+    private void delegateFan(View anchorView, boolean show, View[] memberViews) {
+        for (View v : memberViews) {
+            if (v == null || v == anchorView) {
+                continue;
+            }
+            if (show) {
+                emerge(v, anchorView, 0f);
+            } else {
+                absorb(v, anchorView, 0f);
+            }
+        }
+    }
+
+    private boolean containsAllFanBlobs(View[] memberViews) {
+        for (int i = 0; i < fanCount; i++) {
+            final View want = fanBlobs[i].view;
+            boolean found = false;
+            for (View v : memberViews) {
+                if (v == want) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean arrayContains(Blob[] arr, int len, Blob needle) {
+        for (int i = 0; i < len; i++) {
+            if (arr[i] == needle) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isBlobRestVisible(Blob blob) {
+        return blob.view.getVisibility() == View.VISIBLE
+                && !blob.transition && !blob.critical && blob.legacyTime < 0f
+                && blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f;
+    }
+
+    @Nullable
+    private Blob fanPrevNeighbor(Blob blob, @Nullable Blob fallback) {
+        for (int i = 1; i < fanCount; i++) {
+            if (fanBlobs[i] == blob) {
+                return fanBlobs[i - 1];
+            }
+        }
+        return fallback;
+    }
+
+    private static float fanAnchorClearance(Blob blob, Blob anchor, float buttonSizePx) {
+        final float ocx = anchor.s[CX], ocy = anchor.s[CY];
+        final float ohw = Math.max(0.5f, anchor.s[W] * anchor.s[MS] * 0.5f);
+        final float ohh = Math.max(0.5f, anchor.s[H] * anchor.s[MS] * 0.5f);
+        final float or = Math.min(ohw, ohh);
+        final float sx = ohw - or, sy = ohh - or;
+        final float qx = Math.max(ocx - sx, Math.min(ocx + sx, blob.s[CX]));
+        final float qy = Math.max(ocy - sy, Math.min(ocy + sy, blob.s[CY]));
+        return GlassMorphMath.fanAnchorClearance((float) Math.hypot(blob.s[CX] - qx, blob.s[CY] - qy), buttonSizePx);
     }
 
     private void snapSeedToPartner(Blob blob, boolean inheritVelocity) {
@@ -1290,6 +1669,9 @@ public final class GlassMorphScene {
     }
 
     private float visualPresence(Blob blob) {
+        if (blob.fanDriven) {
+            return blob.s[P];
+        }
         if (!(blob.transition && blob.targetP == 0f && blob.hideAtRest) || isWaitingToAbsorb(blob)) {
             return blob.s[P];
         }
