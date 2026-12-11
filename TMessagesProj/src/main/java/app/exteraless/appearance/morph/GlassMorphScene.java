@@ -314,12 +314,10 @@ public final class GlassMorphScene {
         blob.targetP = 1f;
         blob.targetMs = 1f;
         if (wasHidden || submergedAtSource) {
-            final boolean fromRest = wasHidden
-                    || (!blob.drawnSinceShow && blob.s[P] <= ALPHA_EPSILON && Math.abs(blob.s[P + 1]) < 0.01f);
             setChannel(blob, P, 0f);
-            blob.delay = GlassMorphMath.effectiveWaveDelay(delaySec, fromRest);
+            blob.delay = Math.max(0f, delaySec);
             blob.needsSeedSnap = true;
-            blob.chainedWait = fromRest && waitForPartner;
+            blob.chainedWait = waitForPartner;
             if (blob.delay <= 0f) {
                 snapSeedToPartner(blob, false);
                 kickRecoil(resolveLivePartner(blob), GlassMorphMath.RECOIL_BUD_KICK);
@@ -386,8 +384,7 @@ public final class GlassMorphScene {
             materialize(view, false);
             return;
         }
-        final boolean fromRest = !blob.transition && !blob.critical && blob.legacyTime < 0f
-                && blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f;
+        final boolean fromRest = blob.s[P] >= 0.999f && Math.abs(blob.s[P + 1]) < 0.01f;
         blob.needsSeedSnap = false;
         blob.partner = target;
         blob.hideAtRest = true;
@@ -396,8 +393,8 @@ public final class GlassMorphScene {
         blob.targetP = 0f;
         blob.targetMs = 1f;
         blob.chainedWait = fromRest && waitForChildren;
-        blob.delay = GlassMorphMath.effectiveWaveDelay(delaySec, fromRest);
-        blob.waitingToAbsorb = blob.delay > 0f || (blob.chainedWait && hasActiveAbsorbingChild(blob));
+        blob.delay = fromRest ? Math.max(0f, delaySec) : 0f;
+        blob.waitingToAbsorb = (fromRest && delaySec > 0f) || (blob.chainedWait && hasActiveAbsorbingChild(blob));
         blob.wasBridged = false;
         blob.s[RECOIL + 1] = 0f;
         setEnabled(blob, false);
@@ -470,24 +467,6 @@ public final class GlassMorphScene {
     public boolean isInteractive(@NonNull View view) {
         final Blob blob = find(view);
         return blob != null && isBlobInteractive(blob);
-    }
-
-    /** True when every bound view is settled (hidden and idle, or visible at rest {@code p >= 0.999}). */
-    public boolean isClusterAtRest(@NonNull View... views) {
-        for (View view : views) {
-            final Blob blob = find(view);
-            if (blob == null) {
-                continue;
-            }
-            if (blob.pending || blob.transition || blob.critical || blob.legacyTime >= 0f) {
-                return false;
-            }
-            if (view.getVisibility() == View.VISIBLE
-                    && (blob.s[P] < 0.999f || Math.abs(blob.s[P + 1]) >= 0.01f)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static boolean isBlobInteractive(Blob blob) {
