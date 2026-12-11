@@ -114,7 +114,7 @@ public final class GlassMorphScene {
     private int fanCount;
     private final float[] fanState = new float[2];
     private float fanTarget;
-    private float fanPeakT;
+    private boolean fanCoalesceKicked;
     private LiquidGlassPreset preset = LiquidGlassPreset.DEFAULT;
     private @Nullable BlurredBackgroundDrawable mergeGlass;
     private boolean merging;
@@ -667,7 +667,7 @@ public final class GlassMorphScene {
         fanCount = selected;
         fanState[0] = allGone ? 0f : 1f;
         fanState[1] = 0f;
-        fanPeakT = fanState[0];
+        fanCoalesceKicked = false;
         fanTarget = show ? 1f : 0f;
         fanActive = true;
         for (int i = 0; i < fanCount; i++) {
@@ -1455,18 +1455,31 @@ public final class GlassMorphScene {
             clearFan();
             return false;
         }
+        final float prevT = fanState[0];
         GlassMorphMath.springStep(fanState, 0, fanTarget,
                 GlassMorphMath.fanStiffness(preset.stiffness),
                 GlassMorphMath.fanDamping(preset.damping), dt);
-        fanPeakT = Math.max(fanPeakT, fanState[0]);
-        final float endVel = fanState[1];
-        final boolean reachedOpen = fanTarget >= 0.5f && (GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
+        final boolean closing = fanTarget < 0.5f;
+        if (closing && fanState[0] <= 0f) {
+            fanState[0] = 0f;
+            fanState[1] = 0f;
+        }
+        if (!closing && fanState[0] > GlassMorphMath.FAN_COALESCE_TRIGGER_T) {
+            fanCoalesceKicked = false;
+        }
+        if (GlassMorphMath.shouldKickFanCoalesce(closing, fanCoalesceKicked, prevT, fanState[0])) {
+            fanCoalesceKicked = true;
+            kickRecoil(fanAnchor, GlassMorphMath.RECOIL_COALESCE_KICK);
+        }
+        final boolean reachedOpen = !closing && (GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
                 || (GlassMorphMath.fanProgress(fanState[0], 1f) >= 0.9997f && Math.abs(fanState[1]) <= 0.05f));
-        final boolean reachedClose = fanTarget < 0.5f && (GlassMorphMath.atRest(fanState[0], fanState[1], 0f)
+        final float t = reachedOpen ? 1f : GlassMorphMath.clamp01(fanState[0]);
+        applyFanGeometry(t, !reachedOpen);
+        final boolean reachedClose = closing && (fanState[0] <= 0f
+                || GlassMorphMath.atRest(fanState[0], fanState[1], 0f)
                 || (fanState[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
-                        && Math.abs(fanState[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V));
-        final float t = reachedOpen ? 1f : (reachedClose ? 0f : GlassMorphMath.clamp01(fanState[0]));
-        applyFanGeometry(t, !reachedOpen && !reachedClose);
+                        && Math.abs(fanState[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V)
+                || allFanMembersSubmerged());
         if (reachedOpen) {
             for (int i = 0; i < fanCount; i++) {
                 final Blob b0 = fanBlobs[i];
@@ -1504,13 +1517,28 @@ public final class GlassMorphScene {
                 setBlur(b0, 0f);
                 setEnabled(b0, false);
             }
-            final float peakT = fanPeakT;
             clearFan();
             fanHidAny = true;
-            if (peakT > 0.01f && endVel <= 0.01f && receiver != null) {
-                kickRecoil(receiver, GlassMorphMath.RECOIL_COALESCE_KICK);
-            }
             return false;
+        }
+        return true;
+    }
+
+    /** True once every active fan drop satisfies {@link GlassMorphMath#canFinishAbsorb} inside the live anchor rect. */
+    private boolean allFanMembersSubmerged() {
+        if (fanAnchor == null || !fanAnchor.placed || fanCount == 0) {
+            return false;
+        }
+        final float smoothPx = preset.smoothness * AndroidUtilities.density;
+        drawnRect(fanAnchor, a);
+        for (int i = 0; i < fanCount; i++) {
+            final Blob b0 = fanBlobs[i];
+            computeRect(b0);
+            final float margin = GlassMorphMath.containmentMargin(b0.rect, a);
+            final float absorbK = GlassMorphMath.mergeK(smoothPx, b0.s[P]);
+            if (!GlassMorphMath.canFinishAbsorb(b0.s[P], 0f, margin, absorbK, ABSORB_FINISH_PRESENCE)) {
+                return false;
+            }
         }
         return true;
     }
@@ -1583,7 +1611,7 @@ public final class GlassMorphScene {
         fanActive = false;
         fanState[0] = 0f;
         fanState[1] = 0f;
-        fanPeakT = 0f;
+        fanCoalesceKicked = false;
     }
 
     private void delegateFan(View anchorView, boolean show, View[] memberViews) {
