@@ -428,6 +428,15 @@ public class ActionBarMenu extends LinearLayout {
             ids.clear();
         }
         removeAllViews();
+        if (parentActionBar != null) {
+            parentActionBar.onMenuCleared(this);
+        }
+    }
+
+    void onMenuItemVisibilityChanged(View item, int oldVis, int newVis) {
+        if (parentActionBar != null) {
+            parentActionBar.onMenuItemVisibilityChanged(this, item, oldVis, newVis);
+        }
     }
 
     public void onMenuButtonPressed() {
@@ -887,15 +896,22 @@ public class ActionBarMenu extends LinearLayout {
                 return false;
             }
             final float scale = parentActionBar.getActionModeChildDrawScale(child);
+            final float tx = parentActionBar.getActionModeChildTranslateX(child);
             final boolean scaled = Math.abs(scale - 1f) > 0.0005f;
+            final boolean shifted = Math.abs(tx) > 0.05f;
             if (morphAlpha >= 0.996f) {
-                if (!scaled) {
+                if (!scaled && !shifted) {
                     return super.drawChild(canvas, child, drawingTime);
                 }
-                final float px = parentActionBar.getActionModeChildPivotX(child, getX());
-                final float py = parentActionBar.getActionModeChildPivotY(child);
                 final int save = canvas.save();
-                canvas.scale(scale, scale, px, py);
+                if (shifted) {
+                    canvas.translate(tx, 0f);
+                }
+                if (scaled) {
+                    final float px = parentActionBar.getActionModeChildPivotX(child, getX());
+                    final float py = parentActionBar.getActionModeChildPivotY(child);
+                    canvas.scale(scale, scale, px, py);
+                }
                 final boolean drawn = super.drawChild(canvas, child, drawingTime);
                 canvas.restoreToCount(save);
                 return drawn;
@@ -910,12 +926,15 @@ public class ActionBarMenu extends LinearLayout {
                 b = morphLayerBounds[3];
             } else {
                 final float pad = dp(8) + Math.max(0f, (scale - 1f) * Math.max(child.getWidth(), child.getHeight()));
-                l = child.getX() - pad;
+                l = child.getX() + tx - pad;
                 t = child.getY() - pad;
-                r = child.getX() + child.getWidth() + pad;
+                r = child.getX() + child.getWidth() + tx + pad;
                 b = child.getY() + child.getHeight() + pad;
             }
             final int save = canvas.saveLayerAlpha(l, t, r, b, Math.round(255f * morphAlpha));
+            if (shifted) {
+                canvas.translate(tx, 0f);
+            }
             if (scaled) {
                 canvas.scale(scale, scale, px, py);
             }
@@ -928,6 +947,9 @@ public class ActionBarMenu extends LinearLayout {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (!isActionMode && parentActionBar != null && parentActionBar.isActionModeShowed()) {
+            return false;
+        }
         return super.dispatchTouchEvent(ev);
     }
 

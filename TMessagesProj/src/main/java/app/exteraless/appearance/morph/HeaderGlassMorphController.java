@@ -581,7 +581,7 @@ public final class HeaderGlassMorphController {
             final View v = (View) slot.key;
             final float dx = (am.fanActive || !GlassMorphMath.atRest(slot.cx[0], slot.cx[1], slot.restCx, 300f))
                     ? (slot.cx[0] - slot.restCx) : 0f;
-            if (Math.abs(v.getTranslationX() - dx) > 0.05f) {
+            if ((dx == 0f && v.getTranslationX() != 0f) || Math.abs(v.getTranslationX() - dx) > 0.05f) {
                 v.setTranslationX(dx);
             }
         }
@@ -702,6 +702,10 @@ public final class HeaderGlassMorphController {
         if (d == null) {
             return;
         }
+        final BlurredBackgroundDrawable sibling = host.getRestingBackDrawable();
+        if (sibling != null) {
+            d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
+        }
         d.setShadowAlpha(host.getPillShadowAlpha());
         d.setAlpha(255);
         d.setMergeOptics(null, 0f);
@@ -720,6 +724,10 @@ public final class HeaderGlassMorphController {
         if (d == null) {
             return;
         }
+        final BlurredBackgroundDrawable sibling = host.getRestingMenuDrawable();
+        if (sibling != null) {
+            d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
+        }
         d.setShadowAlpha(host.getPillShadowAlpha());
         d.setAlpha(255);
         d.setMergeOptics(null, 0f);
@@ -737,6 +745,26 @@ public final class HeaderGlassMorphController {
     /** True while normal {@code glassDrawableBack} should skip its own {@code .draw(canvas)} (drawn inside mergeLeft). */
     public boolean suppressesNormalBackDraw() {
         return mergeLeftActive && !leftCloseIsAnchor && am.fanActive;
+    }
+
+    /** True while standalone Action Mode back pill should be skipped (drawn inside {@code mergeGlassLeft}). */
+    public boolean isLeftBackSuppressed() {
+        return mergeLeftActive && !leftCloseIsAnchor;
+    }
+
+    /** True while standalone Action Mode close pill for {@code view} is drawn inside {@code mergeGlassLeft}. */
+    public boolean isLeftCloseSuppressed(@Nullable View view) {
+        return mergeLeftActive && view != null && view == leftCloseView;
+    }
+
+    /** True while standalone Action Mode counter pill for {@code view} is drawn inside {@code mergeGlassLeft}. */
+    public boolean isLeftCounterSuppressed(@Nullable View view) {
+        return mergeLeftActive && view != null && view == leftCounterView;
+    }
+
+    /** Live uniform scale of an absent-back left close anchor during Level-A materialize fallback. */
+    public float getLeftCloseScale() {
+        return leftCloseScale;
     }
 
     // -------------------------------------------------------------------------
@@ -793,10 +821,31 @@ public final class HeaderGlassMorphController {
         return morphScale * pressScale;
     }
 
-    /** Returns canvas X pivot in {@code ActionBarMenu}-local coordinates for scaling {@code child}. */
+    /** Pure Canvas X translation (in px) so emerging counter/close content rides inside its left merge pill. */
+    public float getActionModeChildTranslateX(@NonNull View child) {
+        if (!isActionModeMorphActive() || !mergeLeftActive) {
+            return 0f;
+        }
+        if (child == leftCounterView
+                && counterCurRect[2] > counterCurRect[0]
+                && counterRestRect[2] > counterRestRect[0]) {
+            return ((counterCurRect[0] + counterCurRect[2]) - (counterRestRect[0] + counterRestRect[2])) * 0.5f;
+        }
+        if (child == leftCloseView && !leftCloseIsAnchor
+                && extraCloseCurRect[2] > extraCloseCurRect[0]
+                && extraCloseRestRect[2] > extraCloseRestRect[0]) {
+            return ((extraCloseCurRect[0] + extraCloseCurRect[2]) - (extraCloseRestRect[0] + extraCloseRestRect[2])) * 0.5f;
+        }
+        return 0f;
+    }
+
+    /** Returns canvas X pivot in {@code ActionBarMenu}-local resting coordinates for scaling {@code child}. */
     public float getActionModeChildPivotX(@NonNull View child, float menuOffsetX) {
-        if (child == leftCounterView && counterCurRect[2] > counterCurRect[0]) {
-            return (counterCurRect[0] + counterCurRect[2]) * 0.5f - menuOffsetX;
+        if (child == leftCounterView && counterRestRect[2] > counterRestRect[0]) {
+            return (counterRestRect[0] + counterRestRect[2]) * 0.5f - menuOffsetX;
+        }
+        if (child == leftCloseView && !leftCloseIsAnchor && extraCloseRestRect[2] > extraCloseRestRect[0]) {
+            return (extraCloseRestRect[0] + extraCloseRestRect[2]) * 0.5f - menuOffsetX;
         }
         return child.getX() + child.getWidth() * 0.5f;
     }
@@ -814,6 +863,15 @@ public final class HeaderGlassMorphController {
             outLtrb[1] = Math.min(child.getY(), counterCurRect[1]) - pad;
             outLtrb[2] = counterCurRect[2] - menuOffsetX + pad;
             outLtrb[3] = Math.max(child.getY() + child.getHeight(), counterCurRect[3]) + pad;
+            return true;
+        }
+        if (child == leftCloseView && !leftCloseIsAnchor && mergeLeftActive
+                && extraCloseCurRect[2] > extraCloseCurRect[0]) {
+            final float pad = AndroidUtilities.dp(8);
+            outLtrb[0] = extraCloseCurRect[0] - menuOffsetX - pad;
+            outLtrb[1] = Math.min(child.getY(), extraCloseCurRect[1]) - pad;
+            outLtrb[2] = extraCloseCurRect[2] - menuOffsetX + pad;
+            outLtrb[3] = Math.max(child.getY() + child.getHeight(), extraCloseCurRect[3]) + pad;
             return true;
         }
         return false;
@@ -900,6 +958,15 @@ public final class HeaderGlassMorphController {
             final HeaderGlassMorphLogic.AmSlot s = am.slots[i];
             if (s.active && !s.ghost && s.key instanceof View) {
                 ((View) s.key).setTranslationX(0f);
+            }
+        }
+        final ViewGroup amView = host.getActionModeContainer();
+        if (amView != null) {
+            for (int i = 0, n = amView.getChildCount(); i < n; i++) {
+                final View child = amView.getChildAt(i);
+                if (child != null && "ActionBarMenuItem".equals(child.getClass().getSimpleName())) {
+                    child.setTranslationX(0f);
+                }
             }
         }
     }
@@ -1154,6 +1221,7 @@ public final class HeaderGlassMorphController {
                     host.onActionModeMorphFactorChanged(curFactor);
                 }
                 if (stepResult.reachedOpen) {
+                    clearActionModeSlotTranslations();
                     applyNormalHeaderHiddenForOpen();
                     host.onActionModeMorphFinishedOpen();
                 }
