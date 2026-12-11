@@ -801,20 +801,40 @@ public class GlassMorphMathTest {
                     GlassMorphMath.effectiveWaveDelay(absorbDelays[1], clusterAtRest),
                     GlassMorphMath.effectiveWaveDelay(absorbDelays[2], clusterAtRest)
             };
+            assertEquals(0f, tailRem[0], 1e-6f);
             assertEquals(0f, tailRem[1], 1e-6f);
+            assertEquals(0f, tailRem[2], 1e-6f);
+            final float[] tailHideT = {-1f, -1f, -1f};
+            float tailT = 0f;
             for (int f = 0; f < 1600; f++) {
+                tailT += dt;
                 for (int i = 0; i < 3; i++) {
                     if (!vis[i]) {
                         continue;
                     }
-                    GlassMorphMath.springStep(cx[i], 0, xMenu, preset.stiffness, preset.damping, dt);
-                    GlassMorphMath.springStep(sz[i], 0, seedW, preset.stiffness, preset.damping, dt);
-                    GlassMorphMath.springStep(pr[i], 0, 0f, preset.stiffness, preset.damping, dt);
+                    float sdt = dt;
+                    if (tailRem[i] > 0f) {
+                        final float remDt = Math.max(0f, dt - tailRem[i]);
+                        tailRem[i] = Math.max(0f, tailRem[i] - dt);
+                        if (tailRem[i] > 0f || remDt <= 1e-5f) {
+                            continue;
+                        }
+                        sdt = remDt;
+                    }
+                    GlassMorphMath.springStep(cx[i], 0, xMenu, preset.stiffness, preset.damping, sdt);
+                    GlassMorphMath.springStep(sz[i], 0, seedW, preset.stiffness, preset.damping, sdt);
+                    GlassMorphMath.springStep(pr[i], 0, 0f, preset.stiffness, preset.damping, sdt);
                     final float margin = halfBtn - sz[i][0] * 0.5f - Math.abs(cx[i][0] - xMenu);
                     final float ak = GlassMorphMath.mergeK(smoothPx, pr[i][0]);
                     if (pr[i][0] <= GlassMorphMath.ABSORB_SEAMLESS_PRESENCE
                             && GlassMorphMath.canFinishAbsorb(pr[i][0], 0f, margin, ak, 0.01f)) {
                         vis[i] = false;
+                        tailHideT[i] = tailT;
+                    }
+                }
+                for (int i = 0; i < 3; i++) {
+                    if (vis[i]) {
+                        assertTrue(preset.name + " tail overshot menu", cx[i][0] <= xMenu);
                     }
                 }
                 if (vis[0] && vis[1]) {
@@ -824,6 +844,8 @@ public class GlassMorphMathTest {
                     assertTrue(preset.name + " tail lock overtook down", cx[2][0] < cx[1][0]);
                 }
             }
+            assertTrue(preset.name + " tail sequential hide order violated",
+                    tailHideT[0] > 0f && tailHideT[0] <= tailHideT[1] && tailHideT[1] <= tailHideT[2]);
         }
     }
 
@@ -856,31 +878,76 @@ public class GlassMorphMathTest {
         assertEquals(1f, GlassMorphMath.neighborClearance(1.00f * btn, btn, 1f), 1e-6f);
         assertEquals(1f, GlassMorphMath.neighborClearance(0f, btn, 0f), 1e-6f);
 
-        // Dual-receiver hide continuity for chained cascade (matchScale = 0.05..0.58 and 1.20x pulsed root)
-        final float rootLive = btn;
-        final float primLive = btn * 0.5f;
-        final float primDistInsideRoot = 0.5f * (rootLive - primLive) - 0.5f;
-        final float pStart = 0.5f * (rootLive - primLive);
-        final float pMask = GlassMorphMath.smoothstep(pStart, 0.75f * btn, primDistInsideRoot);
-        assertEquals(0f, pMask, 1e-6f);
-        final float mPrim = GlassMorphMath.smoothstep(0.5f * primLive, 0.70f * btn, 22.5f);
-        final float mRoot = GlassMorphMath.smoothstep(0.5f * rootLive, 0.75f * btn, 33f);
-        assertEquals(mRoot, GlassMorphMath.blendReceiverMask(mPrim, mRoot, pMask), 1e-6f);
-        assertEquals(0f, GlassMorphMath.blendReceiverMask(0f, mRoot, 1f), 1e-6f);
-        assertEquals(0f, GlassMorphMath.blendReceiverMask(mPrim, 0f, 1f), 1e-6f);
-        assertEquals(mPrim, GlassMorphMath.blendReceiverMask(mPrim, 1f, 1f), 1e-6f);
+        // Dual-receiver hide continuity across matchScale {0.05, 0.58}, rootLive {44, 52.8, 56}, fractional mRoot, and denom == 0
+        final float[] matchScales = {0.05f, 0.58f};
+        final float[] rootLives = {btn, pulsed, 56f};
+        int nonzeroRelinkChecks = 0;
+        for (float ms : matchScales) {
+            final float primLive = btn * ms;
+            for (float rootLive : rootLives) {
+                final float pStart = Math.max(0f, 0.5f * (rootLive - primLive));
+                final float pEnd = Math.max(pStart + 1e-3f, GlassMorphMath.ANCHOR_CLEAR_START * Math.max(btn, rootLive));
+                final float primDistInside = Math.max(0f, pStart - 0.5f);
+                final float pMask = GlassMorphMath.smoothstep(pStart, pEnd, primDistInside);
+                assertEquals(0f, pMask, 1e-6f);
+                final float rootStart = GlassMorphMath.NEIGHBOR_MASK_START * rootLive;
+                final float rootEnd = Math.max(rootStart + 1e-3f, GlassMorphMath.ANCHOR_CLEAR_START * Math.max(btn, rootLive));
+                // Place download halfway through root's mask ramp so 0 < mRoot < 1 (non-degenerate fractional check)
+                final float downDistFromRoot = 0.5f * (rootStart + rootEnd);
+                final float downDistFromPrim = Math.abs(downDistFromRoot - primDistInside);
+                final float mPrim = GlassMorphMath.smoothstep(
+                        GlassMorphMath.NEIGHBOR_MASK_START * primLive,
+                        Math.max(GlassMorphMath.NEIGHBOR_MASK_START * primLive + 1e-3f,
+                                GlassMorphMath.NEIGHBOR_CLEAR_START * Math.max(btn, primLive)),
+                        downDistFromPrim);
+                final float mRoot = GlassMorphMath.smoothstep(rootStart, rootEnd, downDistFromRoot);
+                assertTrue(mRoot > 0.4f && mRoot < 0.6f);
+                assertTrue(mPrim > 0f);
+                assertEquals(mRoot, GlassMorphMath.blendReceiverMask(mPrim, mRoot, pMask), 1e-6f);
+                // Counterfactual lock clearance immediately before vs after intermediate search hides (relink download -> root)
+                final float scBefore = GlassMorphMath.neighborClearance(0.5f * btn, btn,
+                        GlassMorphMath.blendReceiverMask(mPrim, mRoot, pMask));
+                final float scAfter = GlassMorphMath.neighborClearance(0.5f * btn, btn, mRoot);
+                assertTrue(scBefore > 0f && scBefore < 1f);
+                assertEquals("chained relink clearance jump", scBefore, scAfter, 1e-6f);
+                nonzeroRelinkChecks++;
+            }
+        }
+        assertEquals(6, nonzeroRelinkChecks);
+        assertEquals(0f, GlassMorphMath.blendReceiverMask(0f, 0.4f, 0f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.blendReceiverMask(0f, 0.5f, 1f), 1e-6f);
+        assertEquals(0f, GlassMorphMath.blendReceiverMask(0.6f, 0f, 1f), 1e-6f);
+        assertEquals(0.6f, GlassMorphMath.blendReceiverMask(0.6f, 1f, 1f), 1e-6f);
 
-        // 100 rapid spam-tap trials at 0.25x on IOS_EXACT: zero anchor/sibling overlap violations and zero hide pop
+        // Counterfactual frozen-coordinate check: hiding search inside a 1.20x pulsed menu while down is visible at -48 dp
+        final float downX = -48f;
+        final float searchXAtHide = -(0.5f * (pulsed - btn * 0.05f) - 0.2f);
+        final float maskAtHide = GlassMorphMath.smoothstep(
+                GlassMorphMath.NEIGHBOR_MASK_START * pulsed,
+                GlassMorphMath.ANCHOR_CLEAR_START * pulsed, Math.abs(searchXAtHide));
+        final float scWithSearch = GlassMorphMath.anchorClearance(Math.abs(downX), btn, pulsed)
+                * GlassMorphMath.neighborClearance(Math.abs(downX - searchXAtHide), btn, maskAtHide);
+        final float scWithoutSearch = GlassMorphMath.anchorClearance(Math.abs(downX), btn, pulsed);
+        assertTrue(scWithoutSearch > 0.99f);
+        assertEquals("pulsed hide clearance pop", scWithoutSearch, scWithSearch, 1e-6f);
+
+        // 100 rapid spam-tap trials at 0.25x with wave delays & emergeSeedAnchor: zero anchor/sibling overlap and zero counterfactual hide jump
         final LiquidGlassPreset preset = LiquidGlassPreset.IOS_EXACT;
         final float dt = (1f / 60f) * 0.25f;
         final float[] restX = {-54f, -108f, -162f};
+        final float[] emergeDelays = {0f, 0.025f, 0.050f};
+        final float[] absorbDelays = {0f, 0.015f, 0.030f};
+        final float[] anchorRect = {-btn * 0.5f, -btn * 0.5f, btn * 0.5f, btn * 0.5f};
+        final float[] pt = new float[2];
         final java.util.Random rng = new java.util.Random(11L);
+        int hideEventsChecked = 0;
         for (int trial = 0; trial < 100; trial++) {
             final float[][] cx = {{restX[0], 0f}, {restX[1], 0f}, {restX[2], 0f}};
             final float[][] sz = {{btn, 0f}, {btn, 0f}, {btn, 0f}};
             final float[][] pr = {{1f, 0f}, {1f, 0f}, {1f, 0f}};
+            final float[] rem = {0f, 0f, 0f};
             final boolean[] vis = {true, true, true};
-            final float[] prevA = {1f, 1f, 1f};
+            final boolean[] trans = {false, false, false};
             final float[] taps = new float[12];
             for (int k = 0; k < taps.length; k++) {
                 taps[k] = rng.nextFloat() * 1.4f;
@@ -893,62 +960,96 @@ public class GlassMorphMathTest {
                 t += dt;
                 while (ti < taps.length && t >= taps[ti]) {
                     tgt = tgt > 0.5f ? 0f : 1f;
+                    final boolean atRest = !trans[0] && !trans[1] && !trans[2];
                     for (int i = 0; i < 3; i++) {
-                        if (tgt > 0.5f && !vis[i]) {
-                            vis[i] = true;
-                            cx[i][0] = -6f;
-                            cx[i][1] = 0f;
-                            sz[i][0] = btn * preset.matchScale;
-                            sz[i][1] = 0f;
-                            pr[i][0] = 0f;
-                            pr[i][1] = 0f;
-                            prevA[i] = 0f;
+                        if (tgt > 0.5f) {
+                            if (!vis[i]) {
+                                vis[i] = true;
+                                final float sw = btn * preset.matchScale;
+                                GlassMorphMath.emergeSeedAnchor(anchorRect,
+                                        new float[] {restX[i] - btn * 0.5f, -btn * 0.5f, restX[i] + btn * 0.5f, btn * 0.5f},
+                                        sw * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, pt);
+                                cx[i][0] = pt[0];
+                                cx[i][1] = 0f;
+                                sz[i][0] = sw;
+                                sz[i][1] = 0f;
+                                pr[i][0] = 0f;
+                                pr[i][1] = 0f;
+                                rem[i] = GlassMorphMath.effectiveWaveDelay(emergeDelays[i], atRest);
+                            } else {
+                                rem[i] = 0f;
+                            }
+                            trans[i] = true;
+                        } else if (vis[i]) {
+                            rem[i] = GlassMorphMath.effectiveWaveDelay(absorbDelays[i], atRest);
+                            trans[i] = true;
                         }
                     }
                     ti++;
                 }
-                boolean hid = false;
+                final boolean[] willHide = {false, false, false};
+                boolean anyHide = false;
                 for (int i = 0; i < 3; i++) {
                     if (!vis[i]) {
                         continue;
                     }
-                    GlassMorphMath.springStep(cx[i], 0, tgt > 0.5f ? restX[i] : 0f, preset.stiffness, preset.damping, dt);
-                    GlassMorphMath.springStep(sz[i], 0, tgt > 0.5f ? btn : btn * preset.matchScale, preset.stiffness, preset.damping, dt);
-                    GlassMorphMath.springStep(pr[i], 0, tgt, preset.stiffness, preset.damping, dt);
+                    float sdt = dt;
+                    if (rem[i] > 0f) {
+                        final float remDt = Math.max(0f, dt - rem[i]);
+                        rem[i] = Math.max(0f, rem[i] - dt);
+                        if (rem[i] > 0f || remDt <= 1e-5f) {
+                            continue;
+                        }
+                        sdt = remDt;
+                    }
+                    GlassMorphMath.springStep(cx[i], 0, tgt > 0.5f ? restX[i] : 0f, preset.stiffness, preset.damping, sdt);
+                    GlassMorphMath.springStep(sz[i], 0, tgt > 0.5f ? btn : btn * preset.matchScale, preset.stiffness, preset.damping, sdt);
+                    GlassMorphMath.springStep(pr[i], 0, tgt, preset.stiffness, preset.damping, sdt);
                     if (tgt < 0.5f) {
                         final float margin = btn * 0.5f - sz[i][0] * 0.5f - Math.abs(cx[i][0]);
                         final float ak = GlassMorphMath.mergeK(preset.smoothness * 3f, pr[i][0]);
                         if (pr[i][0] <= GlassMorphMath.ABSORB_SEAMLESS_PRESENCE
                                 && GlassMorphMath.canFinishAbsorb(pr[i][0], 0f, margin * 3f, ak, 0.01f)) {
-                            vis[i] = false;
-                            prevA[i] = 0f;
-                            hid = true;
+                            willHide[i] = true;
+                            anyHide = true;
                         }
+                    } else if (Math.abs(cx[i][0] - restX[i]) <= 0.05f && Math.abs(cx[i][1]) <= 0.33f
+                            && GlassMorphMath.atRest(pr[i][0], pr[i][1], 1f)) {
+                        trans[i] = false;
+                    }
+                }
+                if (anyHide) {
+                    final float[] scBefore = new float[3];
+                    for (int i = 0; i < 3; i++) {
+                        if (!vis[i] || willHide[i]) {
+                            continue;
+                        }
+                        scBefore[i] = computeFlatClearance(i, cx, vis, rem, tgt, btn);
+                    }
+                    for (int i = 0; i < 3; i++) {
+                        if (willHide[i]) {
+                            vis[i] = false;
+                            trans[i] = false;
+                            hideEventsChecked++;
+                        }
+                    }
+                    for (int i = 0; i < 3; i++) {
+                        if (!vis[i]) {
+                            continue;
+                        }
+                        assertEquals("counterfactual hide clearance jump",
+                                scBefore[i], computeFlatClearance(i, cx, vis, rem, tgt, btn), 1e-6f);
                     }
                 }
                 final float[] alphas = new float[3];
                 for (int i = 0; i < 3; i++) {
-                    if (!vis[i]) {
+                    if (!vis[i] || (tgt > 0.5f && rem[i] > 0f)) {
                         continue;
                     }
                     final float vp = tgt > 0.5f
                             ? pr[i][0] : GlassMorphMath.absorbVisualPresence(pr[i][0], Math.abs(cx[i][0]), Math.abs(restX[i]));
-                    final float ac = GlassMorphMath.anchorClearance(Math.abs(cx[i][0]), btn, btn);
-                    float nc = 1f;
-                    for (int j = 0; j < i; j++) {
-                        if (!vis[j]) {
-                            continue;
-                        }
-                        final float mask = GlassMorphMath.smoothstep(
-                                GlassMorphMath.NEIGHBOR_MASK_START * btn,
-                                GlassMorphMath.ANCHOR_CLEAR_START * btn, Math.abs(cx[j][0]));
-                        nc = Math.min(nc, GlassMorphMath.neighborClearance(Math.abs(cx[i][0] - cx[j][0]), btn, mask));
-                    }
-                    alphas[i] = GlassMorphMath.contentAlpha(vp, tgt > 0.5f, false) * ac * nc;
-                    if (hid) {
-                        assertEquals("alpha jump on hide frame", prevA[i], alphas[i], 1e-4f);
-                    }
-                    prevA[i] = alphas[i];
+                    alphas[i] = GlassMorphMath.contentAlpha(vp, tgt > 0.5f, false)
+                            * computeFlatClearance(i, cx, vis, rem, tgt, btn);
                 }
                 for (int i = 0; i < 3; i++) {
                     if (vis[i] && Math.abs(cx[i][0]) < GlassMorphMath.ANCHOR_CLEAR_START * btn) {
@@ -962,5 +1063,21 @@ public class GlassMorphMathTest {
                 }
             }
         }
+        assertTrue("expected hide transitions during spam sweep", hideEventsChecked > 50);
+    }
+
+    private static float computeFlatClearance(int idx, float[][] cx, boolean[] vis, float[] rem, float tgt, float btn) {
+        final float ac = GlassMorphMath.anchorClearance(Math.abs(cx[idx][0]), btn, btn);
+        float nc = 1f;
+        for (int j = 0; j < idx; j++) {
+            if (!vis[j] || (tgt > 0.5f && rem[j] > 0f)) {
+                continue;
+            }
+            final float mask = GlassMorphMath.smoothstep(
+                    GlassMorphMath.NEIGHBOR_MASK_START * btn,
+                    GlassMorphMath.ANCHOR_CLEAR_START * btn, Math.abs(cx[j][0]));
+            nc = Math.min(nc, GlassMorphMath.neighborClearance(Math.abs(cx[idx][0] - cx[j][0]), btn, mask));
+        }
+        return ac * nc;
     }
 }
