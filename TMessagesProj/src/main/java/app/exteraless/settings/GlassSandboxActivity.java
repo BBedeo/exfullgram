@@ -9,7 +9,9 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
@@ -100,6 +102,17 @@ public class GlassSandboxActivity extends BaseFragment {
     private boolean backdropDirty = true;
 
     private static final int MODE_HEADER = 0, MODE_PAIR = 1, MODE_TOOLBAR = 2, MODE_SOLO = 3;
+    private static final int TOOLBAR_SLOT_DP = 44;
+    private static final int TOOLBAR_PITCH_DP = 46;
+    private static final int TOOLBAR_OUTER_PAD_DP = 6;
+    private static final int TOOLBAR_RIGHT_MARGIN_DP = 14;
+    private static final int TOOLBAR_PAD_DP = 12;
+    private static final int TOOLBAR_COLLAPSED_W_DP = TOOLBAR_SLOT_DP;
+    private static final int TOOLBAR_EXPANDED_W_DP = TOOLBAR_OUTER_PAD_DP * 2 + TOOLBAR_SLOT_DP + 3 * TOOLBAR_PITCH_DP;
+
+    private final RectF toolbarClipRect = new RectF();
+    private final Path toolbarClipPath = new Path();
+    private boolean toolbarClipValid;
 
     private BlurredBackgroundDrawableViewFactory factory;
     private GlassMorphScene headerScene, pairScene, soloScene;
@@ -240,6 +253,18 @@ public class GlassSandboxActivity extends BaseFragment {
                 recordDrawTiming((System.nanoTime() - t0) / 1e6f);
                 super.dispatchDraw(canvas);
             }
+
+            @Override
+            protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+                if (child != toolbarMenuBtn && toolbarClipValid) {
+                    final int save = canvas.save();
+                    canvas.clipPath(toolbarClipPath);
+                    final boolean more = super.drawChild(canvas, child, drawingTime);
+                    canvas.restoreToCount(save);
+                    return more;
+                }
+                return super.drawChild(canvas, child, drawingTime);
+            }
         };
         toolbarHost.setClipChildren(false);
         toolbarHost.setClipToPadding(false);
@@ -278,9 +303,10 @@ public class GlassSandboxActivity extends BaseFragment {
 
         toolbarGlass = factory.create(toolbarHost, colors);
         toolbarGlass.setLiquidGlassEffectAllowed();
-        toolbarGlass.setHeaderGlassLens(true);
-        toolbarGlass.setPadding(dp(10));
-        toolbarGlass.setClipToOutline(!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LiquidGlassEffect.engineActive()));
+        toolbarGlass.setElasticPillLens(true);
+        toolbarGlass.setPadding(dp(TOOLBAR_PAD_DP));
+        toolbarGlass.setClipToOutline(true);
+        toolbarGlass.setRadius(dp(TOOLBAR_SLOT_DP) * 0.5f);
         toolbarGlass.updateColors();
 
         menuBtn = makeGlassIcon(context, R.drawable.ic_ab_other);
@@ -340,10 +366,13 @@ public class GlassSandboxActivity extends BaseFragment {
         toolbarItems[0] = makeGlassIcon(context, R.drawable.msg_search);
         toolbarItems[1] = makeGlassIcon(context, R.drawable.msg_download);
         toolbarItems[2] = makeGlassIcon(context, R.drawable.msg_secret);
-        toolbarHost.addView(toolbarMenuBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
-        toolbarHost.addView(toolbarItems[0], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 60, 0));
-        toolbarHost.addView(toolbarItems[1], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 106, 0));
-        toolbarHost.addView(toolbarItems[2], LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 152, 0));
+        toolbarHost.addView(toolbarMenuBtn, LayoutHelper.createFrame(TOOLBAR_SLOT_DP, TOOLBAR_SLOT_DP,
+                Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, TOOLBAR_RIGHT_MARGIN_DP, 0));
+        for (int idx = 0; idx < toolbarItems.length; idx++) {
+            final int rm = TOOLBAR_RIGHT_MARGIN_DP + TOOLBAR_OUTER_PAD_DP + (idx + 1) * TOOLBAR_PITCH_DP;
+            toolbarHost.addView(toolbarItems[idx], LayoutHelper.createFrame(TOOLBAR_SLOT_DP, TOOLBAR_SLOT_DP,
+                    Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, rm, 0));
+        }
         toolbarMenuBtn.bringToFront();
         toolbarMenuBtn.setOnClickListener(v -> toggleToolbarExpand());
         for (ImageView item : toolbarItems) {
@@ -411,6 +440,14 @@ public class GlassSandboxActivity extends BaseFragment {
             headerScene.setLegacy(legacyMode);
             pairScene.setLegacy(legacyMode);
             soloScene.setLegacy(legacyMode);
+            if (toolbarRunning) {
+                stopToolbarLoop();
+                toolbarLegacyTime = -1f;
+                toolbarSpring[0] = toolbarExpanded ? 1f : 0f;
+                toolbarSpring[1] = 0f;
+                applyToolbarState();
+                toolbarHost.invalidate();
+            }
             updateEngineToggleCell();
             updateBridgeToggleState();
             refreshStatusText();
@@ -942,12 +979,13 @@ public class GlassSandboxActivity extends BaseFragment {
                 toolbarSpring[1] = 0f;
             }
         }
+        if (!moving) {
+            toolbarRunning = false;
+        }
         applyToolbarState();
         toolbarHost.invalidate();
         if (moving) {
             Choreographer.getInstance().postFrameCallback(toolbarFrame);
-        } else {
-            toolbarRunning = false;
         }
     }
 
@@ -955,14 +993,17 @@ public class GlassSandboxActivity extends BaseFragment {
         if (toolbarHost == null || toolbarHost.getWidth() <= 0) {
             return;
         }
-        final int collapsedW = dp(44), expandedW = dp(182);
+        final float d = AndroidUtilities.density;
+        final float collapsedW = dp(TOOLBAR_COLLAPSED_W_DP), expandedW = dp(TOOLBAR_EXPANDED_W_DP);
         final float curW = Math.max(collapsedW, GlassMorphMath.lerp(collapsedW, expandedW, toolbarSpring[0]));
+        toolbarMenuBtn.setTranslationX(-dp(TOOLBAR_OUTER_PAD_DP) * GlassMorphMath.clamp01(toolbarSpring[0]));
         final boolean keepVisible = toolbarExpanded || toolbarRunning;
         for (int idx = 0; idx < toolbarItems.length; idx++) {
             final ImageView item = toolbarItems[idx];
             if (!keepVisible) {
                 item.setVisibility(View.GONE);
                 item.setAlpha(0f);
+                item.setTranslationX(0f);
                 item.setEnabled(false);
                 item.setClickable(false);
                 setToolbarItemBlur(idx, item, 0f);
@@ -971,16 +1012,18 @@ public class GlassSandboxActivity extends BaseFragment {
             if (item.getVisibility() != View.VISIBLE) {
                 item.setVisibility(View.VISIBLE);
             }
-            final float revealStart = dp(44 + idx * 36);
-            final float localU = GlassMorphMath.clamp01((curW - revealStart) / dp(40));
-            final float alpha = GlassMorphMath.smoothstep(0.05f, 0.95f, localU);
-            final float sc = GlassMorphMath.lerp(0.68f, 1f, alpha);
+            final float centerFromR = TOOLBAR_OUTER_PAD_DP + TOOLBAR_SLOT_DP * 0.5f + (idx + 1) * TOOLBAR_PITCH_DP;
+            final float revealStart = (centerFromR + 15f) * d;
+            final float revealEnd = Math.min((centerFromR + 28f) * d, expandedW);
+            final float localU = GlassMorphMath.clamp01((curW - revealStart) / Math.max(1f, revealEnd - revealStart));
+            final float alpha = GlassMorphMath.smoothstep(0f, 1f, localU);
+            final float sc = GlassMorphMath.lerp(0.85f, 1f, alpha);
             item.setAlpha(alpha);
             item.setScaleX(sc);
             item.setScaleY(sc);
-            item.setTranslationX(GlassMorphMath.lerp(dp(12), 0f, alpha));
+            item.setTranslationX(0f);
             setToolbarItemBlur(idx, item,
-                    alpha > 0.001f ? currentPreset.blur * 0.45f * AndroidUtilities.density * (1f - alpha) : 0f);
+                    alpha > 0.001f ? currentPreset.blur * 0.30f * d * (1f - alpha) : 0f);
             final boolean interactive = toolbarExpanded && alpha >= 0.65f;
             item.setEnabled(interactive);
             item.setClickable(interactive);
@@ -1004,25 +1047,29 @@ public class GlassSandboxActivity extends BaseFragment {
 
     private void drawToolbarGlass(Canvas canvas) {
         if (toolbarGlass == null || toolbarHost.getWidth() <= 0 || toolbarHost.getHeight() <= 0) {
+            toolbarClipValid = false;
             return;
         }
-        final int pad = dp(10);
-        final float collapsedW = dp(44), expandedW = dp(182);
+        final int pad = dp(TOOLBAR_PAD_DP);
+        final float collapsedW = dp(TOOLBAR_COLLAPSED_W_DP), expandedW = dp(TOOLBAR_EXPANDED_W_DP);
         final float w = Math.max(collapsedW, GlassMorphMath.lerp(collapsedW, expandedW, toolbarSpring[0]));
-        final float h = dp(44);
-        final float r = toolbarHost.getWidth() - dp(14);
+        final float h = dp(TOOLBAR_SLOT_DP);
+        final float r = toolbarHost.getWidth() - dp(TOOLBAR_RIGHT_MARGIN_DP);
         final float l = r - w;
         final float cy = toolbarHost.getHeight() * 0.5f;
         final float t = cy - h * 0.5f, b = cy + h * 0.5f;
+        final float clipInset = dp(2);
+        toolbarClipRect.set(l + clipInset, t, Math.max(l + clipInset, r - clipInset), b);
+        toolbarClipPath.rewind();
+        final float clipR = h * 0.5f;
+        toolbarClipPath.addRoundRect(toolbarClipRect, clipR, clipR, Path.Direction.CW);
+        toolbarClipValid = true;
         final int il = Math.round(l), it = Math.round(t);
         final int ir = Math.max(il + 1, Math.round(r)), ib = Math.max(it + 1, Math.round(b));
         final float bw = ir - il, bh = ib - it;
         final float sx = bw > 0f ? w / bw : 1f, sy = bh > 0f ? h / bh : 1f;
         final float dx = (l + r) * 0.5f - (il + ir) * 0.5f;
         final float dy = (t + b) * 0.5f - (it + ib) * 0.5f;
-        final float maxR = Math.min(bw, bh) * 0.5f;
-        toolbarGlass.setClipToOutline(!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LiquidGlassEffect.engineActive()));
-        toolbarGlass.setRadius(Math.min(dp(22) / Math.max(Math.min(sx, sy), 1e-4f), maxR));
         toolbarGlass.setBounds(il - pad, it - pad, ir + pad, ib + pad);
         toolbarGlass.setAlpha(255);
         if (Math.abs(dx) > 1e-4f || Math.abs(dy) > 1e-4f || Math.abs(sx - 1f) > 1e-3f || Math.abs(sy - 1f) > 1e-3f) {

@@ -72,6 +72,9 @@ def main() -> int:
     ):
         need(effect, token, f"LiquidGlassEffect missing {token}")
 
+    engine_shader = read(MAIN / "res/raw/liquid_glass_engine_shader.agsl")
+    need(engine_shader, "1.0 - smoothstep(-0.85, 0.6, sdRaw)", "engine shader edge AA smoothstep must be ascending")
+
     drawable = read(MAIN / "java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java")
     for token in (
         "setMergeShapes(float[] shapes, int count, float mergeK, int fillColor, int stride)",
@@ -82,6 +85,8 @@ def main() -> int:
         "hasMergeRoleOptics = false;",
         "mergeStride < LiquidGlassEffect.MERGE_STRIDE_EXT",
         "extPad",
+        "effectiveMaxK",
+        "floatingAaPad(",
     ):
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
@@ -91,7 +96,8 @@ def main() -> int:
                   "shouldMergePair(", "MERGE_EXIT_K_PX", "RECOIL_PINCH_KICK", "contentAlpha(", "glassAlpha(",
                   "smoothstep(0.22f, 0.78f, u)", "SEED_INSET_FACTOR", "emergeSeedAnchor(",
                   "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession(",
-                  "fanThreshold(", "smoothClamp01(", "smoothClamp01Deriv(", "fanProgress(", "fanAnchorClearance("):
+                  "fanThreshold(", "smoothClamp01(", "smoothClamp01Deriv(", "fanProgress(", "fanAnchorClearance(",
+                  "FAN_STIFFNESS_SCALE", "fanStiffness(", "fanDamping(", "pressStep(", "PRESS_MIN_TAP_LEVEL"):
         need(math, token, f"GlassMorphMath missing {token}")
     for forbidden in ("neighborClearance", "blendReceiverMask"):
         if forbidden in math:
@@ -141,6 +147,10 @@ def main() -> int:
         "private void applyFanGeometry(",
         "private void detachFromFan(",
         "submergedFanPair",
+        "public void setPressed(",
+        "public boolean isClusterExpanded(",
+        "pressPendingRelease",
+        "rawDt",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
     for forbidden in ("isClusterAtRest", "neighborClearance", "blendReceiverMask"):
@@ -175,6 +185,8 @@ def main() -> int:
     need(math_test, "mergeSessionLatchHoldsBetweenWaveLinksAndReleasesOnce", "GlassMorphMathTest missing merge session latch test")
     need(math_test, "spamTapReversalsAndRepeatedHiddenAbsorbNeverLockCluster", "GlassMorphMathTest missing spam-tap cluster regression test")
     need(math_test, "fanClusterOrderOutsideInGapAndReversibleIcons", "GlassMorphMathTest missing fanCluster invariant test")
+    need(math_test, "fanClusterPacingTakesFullCriticallyDampedDuration", "GlassMorphMathTest missing fanCluster pacing test")
+    need(math_test, "pressSpringLiftsQuickTapSettlesCleanlyAndIsIndependentOfFanState", "GlassMorphMathTest missing press spring test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (
@@ -188,6 +200,11 @@ def main() -> int:
         "OEGlassSandboxSceneToolbar",
         "OEGlassSandboxForceMerge",
         "Math.abs(v - binding.value)",
+        "toolbarGlass.setElasticPillLens(true);",
+        "toolbarGlass.setClipToOutline(true);",
+        "TOOLBAR_EXPANDED_W_DP",
+        "TOOLBAR_PAD_DP",
+        "toolbarClipPath",
     ):
         need(sandbox, token, f"GlassSandboxActivity missing {token}")
     toggle_block = sandbox.split("private void toggleClusterEmerge()", 1)[1].split("private void togglePairEmerge()", 1)[0]
