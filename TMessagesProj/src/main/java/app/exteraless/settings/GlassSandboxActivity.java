@@ -777,14 +777,15 @@ public class GlassSandboxActivity extends BaseFragment {
         cancelPending();
         clusterVisible = !clusterVisible;
         materializeVisible = clusterVisible;
+        final boolean fromRest = headerScene.isClusterAtRest(searchBtn, downloadBtn, lockBtn);
         if (clusterVisible) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, menuBtn, 0.025f);
-            headerScene.emerge(lockBtn, menuBtn, 0.050f);
+            headerScene.emerge(downloadBtn, menuBtn, fromRest ? 0.025f : 0f);
+            headerScene.emerge(lockBtn, menuBtn, fromRest ? 0.050f : 0f);
         } else {
-            headerScene.absorb(lockBtn, menuBtn, 0f);
-            headerScene.absorb(downloadBtn, menuBtn, 0.035f);
-            headerScene.absorb(searchBtn, menuBtn, 0.070f);
+            headerScene.absorb(searchBtn, menuBtn, 0f);
+            headerScene.absorb(downloadBtn, menuBtn, fromRest ? 0.015f : 0f);
+            headerScene.absorb(lockBtn, menuBtn, fromRest ? 0.030f : 0f);
         }
     }
 
