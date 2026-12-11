@@ -33,9 +33,12 @@ public final class GlassMorphMath {
     /** Master-spring fan curve top C1 ease-out knee width and tight anchor-body icon fade multiples. */
     public static final float FAN_TOP_KNEE = 0.22f;
     public static final float FAN_STIFFNESS_SCALE = 0.45f;
+    /** Softer underdamped close spring (clamped at t = 0) matching open's visible travel without an asymptotic tail. */
+    public static final float FAN_CLOSE_STIFFNESS_SCALE = 0.21f;
+    public static final float FAN_CLOSE_DAMPING_SCALE = 0.84f, FAN_CLOSE_MIN_DAMPING = 0.72f;
     public static final float FAN_CLOSE_SETTLE_T = 0.004f, FAN_CLOSE_SETTLE_V = 0.06f;
     /** Master progress {@code t} crossing downward that peaks anchor inhale recoil right at full immersion. */
-    public static final float FAN_COALESCE_TRIGGER_T = 0.020f;
+    public static final float FAN_COALESCE_TRIGGER_T = 0.058f;
     /** Minimum peak master progress {@code t} reached before a close earns the anchor inhale recoil pulse. */
     public static final float FAN_COALESCE_MIN_PEAK_T = 0.25f;
     /** Per-button progress {@code p_i} crossing upward that triggers each drop's radial landing breath on open. */
@@ -364,6 +367,20 @@ public final class GlassMorphMath {
     /** Critically damped (or overdamped when configured higher) damping ratio for the cluster master spring. */
     public static float fanDamping(float presetDamping) {
         return (Float.isFinite(presetDamping) && presetDamping > 1f) ? presetDamping : 1f;
+    }
+
+    /** Softer close stiffness so visible fold travel matches open's calm tempo instead of rushing into the anchor. */
+    public static float fanCloseStiffness(float presetStiffness) {
+        final float scaled = presetStiffness * FAN_CLOSE_STIFFNESS_SCALE;
+        return (Float.isFinite(scaled) && scaled > 1f) ? scaled : 1f;
+    }
+
+    /** Mildly underdamped close damping (clamped at t = 0) eliminating the hidden asymptotic tail inside the anchor. */
+    public static float fanCloseDamping(float presetDamping) {
+        if (!Float.isFinite(presetDamping)) {
+            return FAN_CLOSE_MIN_DAMPING;
+        }
+        return Math.max(FAN_CLOSE_MIN_DAMPING, presetDamping * FAN_CLOSE_DAMPING_SCALE);
     }
 
     /** True on the single downward crossing of {@link #FAN_COALESCE_TRIGGER_T} after opening past {@link #FAN_COALESCE_MIN_PEAK_T}. */
