@@ -262,6 +262,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (headerMorph == null) {
             headerMorph = new app.exteraless.appearance.morph.HeaderGlassMorphController(headerMorphHost);
         }
+        headerMorph.setActionModeMorphEnabled(true);
 
         glassDrawable = factory.create(this)
                 .setColorProvider(colorProvider)
@@ -1222,7 +1223,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         doOnActionModeFactorChanged = listener;
     }
 
+    public ActionBarMenu getMenu() {
+        return menu;
+    }
+
     public float getActionModeFactor() {
+        if (headerMorph != null && headerMorph.isActionModeMorphActive()
+                && (actionModeVisible || headerMorph.isActionModeTransitionRunning())) {
+            return headerMorph.getActionModeFactor();
+        }
         return actionMode != null ? actionMode.getAlpha() : 0;
     }
 
@@ -1356,10 +1365,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         actionModeVisible = true;
+        final boolean morphActionMode = headerMorph != null && headerMorph.isActionModeMorphActive();
         checkMenuItemsWidth();
         if (animated) {
             ArrayList<Animator> animators = new ArrayList<>();
-            animators.add(ObjectAnimator.ofFloat(actionMode, View.ALPHA, 0.0f, 1.0f));
+            if (!morphActionMode) {
+                animators.add(ObjectAnimator.ofFloat(actionMode, View.ALPHA, 0.0f, 1.0f));
+            }
             if (hidingViews != null) {
                 for (int a = 0; a < hidingViews.length; a++) {
                     if (hidingViews[a] != null) {
@@ -1380,7 +1392,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (actionModeExtraView != null) {
                 animators.add(ObjectAnimator.ofFloat(actionModeExtraView, View.TRANSLATION_Y, 0));
             }
-            if (actionModeColor == 0) {
+            if (!morphActionMode && actionModeColor == 0) {
                 if (!isSearchFieldVisible) {
                     if (titleTextView[0] != null) {
                         animators.add(ObjectAnimator.ofFloat(titleTextView[0], View.ALPHA, 0));
@@ -1403,58 +1415,68 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
             if (actionModeAnimation != null) {
                 actionModeAnimation.cancel();
+                actionModeAnimation = null;
             }
-            actionModeAnimation = new AnimatorSet();
-            actionModeAnimation.playTogether(animators);
-            if (backgroundUpdateListener != null) {
-                ValueAnimator alphaUpdate = ValueAnimator.ofFloat(0, 1);
-                alphaUpdate.addUpdateListener(anm -> {
-                    if (backgroundUpdateListener != null) {
-                        backgroundUpdateListener.run();
-                    }
-                });
-                actionModeAnimation.playTogether(alphaUpdate);
-            }
-            actionModeAnimation.setDuration(200);
-            actionModeAnimation.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationStart(Animator animation) {
-                    actionMode.setVisibility(VISIBLE);
+            if (!morphActionMode || !animators.isEmpty()) {
+                actionModeAnimation = new AnimatorSet();
+                actionModeAnimation.playTogether(animators);
+                if (!morphActionMode && backgroundUpdateListener != null) {
+                    ValueAnimator alphaUpdate = ValueAnimator.ofFloat(0, 1);
+                    alphaUpdate.addUpdateListener(anm -> {
+                        if (backgroundUpdateListener != null) {
+                            backgroundUpdateListener.run();
+                        }
+                    });
+                    actionModeAnimation.playTogether(alphaUpdate);
                 }
+                actionModeAnimation.setDuration(200);
+                actionModeAnimation.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationStart(Animator animation) {
+                        if (!morphActionMode) {
+                            actionMode.setVisibility(VISIBLE);
+                        }
+                    }
 
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
-                        actionModeAnimation = null;
-                        if (titleTextView[0] != null) {
-                            titleTextView[0].setVisibility(INVISIBLE);
-                        }
-                        if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
-                            subtitleTextView.setVisibility(INVISIBLE);
-                        }
-                        if (menu != null) {
-                            menu.setVisibility(INVISIBLE);
-                        }
-                        if (actionModeHidingViews != null) {
-                            for (int a = 0; a < actionModeHidingViews.length; a++) {
-                                if (actionModeHidingViews[a] != null) {
-                                    if (hideView == null || a >= hideView.length || hideView[a]) {
-                                        actionModeHidingViews[a].setVisibility(INVISIBLE);
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
+                            actionModeAnimation = null;
+                            if (!morphActionMode) {
+                                if (titleTextView[0] != null) {
+                                    titleTextView[0].setVisibility(INVISIBLE);
+                                }
+                                if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
+                                    subtitleTextView.setVisibility(INVISIBLE);
+                                }
+                                if (menu != null) {
+                                    menu.setVisibility(INVISIBLE);
+                                }
+                            }
+                            if (actionModeHidingViews != null) {
+                                for (int a = 0; a < actionModeHidingViews.length; a++) {
+                                    if (actionModeHidingViews[a] != null) {
+                                        if (hideView == null || a >= hideView.length || hideView[a]) {
+                                            actionModeHidingViews[a].setVisibility(INVISIBLE);
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                @Override
-                public void onAnimationCancel(Animator animation) {
-                    if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
-                        actionModeAnimation = null;
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
+                            actionModeAnimation = null;
+                        }
                     }
-                }
-            });
-            actionModeAnimation.start();
+                });
+                actionModeAnimation.start();
+            }
+            if (morphActionMode) {
+                headerMorph.onActionModeShow(true);
+            }
             if (backButtonImageView != null) {
                 Drawable drawable = backButtonImageView.getDrawable();
                 if (drawable instanceof BackDrawable) {
@@ -1463,7 +1485,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 backButtonImageView.setBackgroundDrawable(Theme.createSelectorDrawable(itemsActionModeBackgroundColor));
             }
         } else {
-            actionMode.setAlpha(1.0f);
+            if (actionModeAnimation != null) {
+                actionModeAnimation.cancel();
+                actionModeAnimation = null;
+            }
             if (hidingViews != null) {
                 for (int a = 0; a < hidingViews.length; a++) {
                     if (hidingViews[a] != null) {
@@ -1492,15 +1517,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else {
                 AndroidUtilities.setLightStatusBar((Activity) getContext(), true);
             }
-            actionMode.setVisibility(VISIBLE);
-            if (titleTextView[0] != null) {
-                titleTextView[0].setVisibility(INVISIBLE);
-            }
-            if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
-                subtitleTextView.setVisibility(INVISIBLE);
-            }
-            if (menu != null) {
-                menu.setVisibility(INVISIBLE);
+            if (morphActionMode) {
+                headerMorph.onActionModeShow(false);
+            } else {
+                actionMode.setAlpha(1.0f);
+                actionMode.setVisibility(VISIBLE);
+                if (titleTextView[0] != null) {
+                    titleTextView[0].setVisibility(INVISIBLE);
+                }
+                if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
+                    subtitleTextView.setVisibility(INVISIBLE);
+                }
+                if (menu != null) {
+                    menu.setVisibility(INVISIBLE);
+                }
             }
             if (actionModeHidingViews != null) {
                 for (int a = 0; a < actionModeHidingViews.length; a++) {
@@ -1527,6 +1557,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         actionMode.hideAllPopupMenus();
         actionModeVisible = false;
+        final boolean morphActionMode = headerMorph != null && headerMorph.isActionModeMorphActive();
+        if (!morphActionMode && headerMorph != null && headerMorph.isActionModeTransitionRunning()) {
+            headerMorph.onActionModeHide(false);
+        }
         if (pendingMenuJellyRunnable != null) {
             removeCallbacks(pendingMenuJellyRunnable);
             pendingMenuJellyRunnable = null;
@@ -1543,7 +1577,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         checkMenuItemsWidth();
         ArrayList<Animator> animators = new ArrayList<>();
-        animators.add(ObjectAnimator.ofFloat(actionMode, View.ALPHA, 0.0f));
+        if (!morphActionMode) {
+            animators.add(ObjectAnimator.ofFloat(actionMode, View.ALPHA, 0.0f));
+        }
         if (actionModeHidingViews != null) {
             for (int a = 0; a < actionModeHidingViews.length; a++) {
                 if (actionModeHidingViews[a] != null) {
@@ -1562,16 +1598,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (actionModeExtraView != null) {
             animators.add(ObjectAnimator.ofFloat(actionModeExtraView, View.TRANSLATION_Y, actionModeExtraView.getMeasuredHeight()));
         }
-        if (!isSearchFieldVisible) {
-            if (titleTextView[0] != null) {
-                animators.add(ObjectAnimator.ofFloat(titleTextView[0], View.ALPHA, 1));
+        if (!morphActionMode) {
+            if (!isSearchFieldVisible) {
+                if (titleTextView[0] != null) {
+                    animators.add(ObjectAnimator.ofFloat(titleTextView[0], View.ALPHA, 1));
+                }
+                if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
+                    animators.add(ObjectAnimator.ofFloat(subtitleTextView, View.ALPHA, 1));
+                }
             }
-            if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
-                animators.add(ObjectAnimator.ofFloat(subtitleTextView, View.ALPHA, 1));
+            if (menu != null) {
+                animators.add(ObjectAnimator.ofFloat(menu, View.ALPHA, 1));
             }
-        }
-        if (menu != null) {
-            animators.add(ObjectAnimator.ofFloat(menu, View.ALPHA, 1));
         }
         if (actionBarColor == 0 || glassMode) {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
@@ -1582,49 +1620,58 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (actionModeAnimation != null) {
             actionModeAnimation.cancel();
+            actionModeAnimation = null;
         }
-        actionModeAnimation = new AnimatorSet();
-        actionModeAnimation.playTogether(animators);
-        if (backgroundUpdateListener != null) {
-            ValueAnimator alphaUpdate = ValueAnimator.ofFloat(0, 1);
-            alphaUpdate.addUpdateListener(anm -> {
-                if (backgroundUpdateListener != null) {
-                    backgroundUpdateListener.run();
-                }
-            });
-            actionModeAnimation.playTogether(alphaUpdate);
-        }
-        actionModeAnimation.setDuration(200);
-        actionModeAnimation.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
-                    actionModeAnimation = null;
-                    actionMode.setVisibility(INVISIBLE);
-                    if (actionModeExtraView != null) {
-                        actionModeExtraView.setVisibility(INVISIBLE);
+        if (!morphActionMode || !animators.isEmpty()) {
+            actionModeAnimation = new AnimatorSet();
+            actionModeAnimation.playTogether(animators);
+            if (!morphActionMode && backgroundUpdateListener != null) {
+                ValueAnimator alphaUpdate = ValueAnimator.ofFloat(0, 1);
+                alphaUpdate.addUpdateListener(anm -> {
+                    if (backgroundUpdateListener != null) {
+                        backgroundUpdateListener.run();
+                    }
+                });
+                actionModeAnimation.playTogether(alphaUpdate);
+            }
+            actionModeAnimation.setDuration(200);
+            actionModeAnimation.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
+                        actionModeAnimation = null;
+                        if (!morphActionMode) {
+                            actionMode.setVisibility(INVISIBLE);
+                        }
+                        if (actionModeExtraView != null) {
+                            actionModeExtraView.setVisibility(INVISIBLE);
+                        }
                     }
                 }
-            }
 
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
-                    actionModeAnimation = null;
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    if (actionModeAnimation != null && actionModeAnimation.equals(animation)) {
+                        actionModeAnimation = null;
+                    }
+                }
+            });
+            actionModeAnimation.start();
+        }
+        if (morphActionMode) {
+            headerMorph.onActionModeHide(true);
+        } else {
+            if (!isSearchFieldVisible) {
+                if (titleTextView[0] != null) {
+                    titleTextView[0].setVisibility(VISIBLE);
+                }
+                if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
+                    subtitleTextView.setVisibility(VISIBLE);
                 }
             }
-        });
-        actionModeAnimation.start();
-        if (!isSearchFieldVisible) {
-            if (titleTextView[0] != null) {
-                titleTextView[0].setVisibility(VISIBLE);
+            if (menu != null) {
+                menu.setVisibility(VISIBLE);
             }
-            if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
-                subtitleTextView.setVisibility(VISIBLE);
-            }
-        }
-        if (menu != null) {
-            menu.setVisibility(VISIBLE);
         }
         if (backButtonImageView != null) {
             Drawable drawable = backButtonImageView.getDrawable();
@@ -3308,7 +3355,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private void drawCompactTitleGlassPill(Canvas canvas, int t, int b, int p, int s,
                                            boolean hasBackButton, float backAlphaFactor,
-                                           boolean hasMenuPill, int menuLeft) {
+                                           boolean hasMenuPill, int menuLeft, float normalPillFade) {
         final SimpleTextView tv = (titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE)
                 ? titleTextView[0]
                 : (titleTextView[1] != null && titleTextView[1].getVisibility() == View.VISIBLE ? titleTextView[1] : null);
@@ -3322,7 +3369,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         final float titleAlpha = tv.getAlpha() * (container != null ? container.getAlpha() : 1f);
-        final int alphaInt = Math.round(255 * Math.max(0f, Math.min(1f, titleAlpha)));
+        final int alphaInt = Math.round(255 * Math.max(0f, Math.min(1f, titleAlpha * normalPillFade)));
         if (alphaInt <= 0) {
             return;
         }
@@ -3574,7 +3621,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 ? Math.max(searchFieldWidth, searchMenuWidth)
                 : Math.max(Math.round(getMenuItemsWidthFactor()), searchMenuWidth);
         final int width = actionModeVisible
-                ? actionMenuWidth
+                ? (isHeaderGlassMorphActive() ? defaultMenuWidth : actionMenuWidth)
                 : (isSearchFieldVisible
                         ? (chatAvatarContainer == null ? searchPillWidth : 0)
                         : defaultMenuWidth);
@@ -3633,8 +3680,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     @Override
     protected void dispatchDraw(Canvas canvas) {
         final boolean m3OpaqueBar = isMaterial3OpaqueBar();
-        final float actionModeAlpha = (actionMode != null && actionMode.getVisibility() == View.VISIBLE)
-                ? actionMode.getAlpha() : 0f;
+        final boolean morphActionMode = headerMorph != null && headerMorph.isActionModeMorphActive();
+        final float actionModeAlpha = morphActionMode
+                ? getActionModeFactor()
+                : ((actionMode != null && actionMode.getVisibility() == View.VISIBLE) ? actionMode.getAlpha() : 0f);
         if (m3OpaqueBar) {
             final int barBottom = (drawGlassTitle || actionModeAlpha > 0f)
                     ? Math.max(0, getHeight() - extraHeight)
@@ -3784,10 +3833,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         final boolean motionEnabled = LiquidGlassTuning.motionEnabled();
         final float normalPillFade = 1f - actionModeAlpha;
+        final boolean runActionModeMorph = glassMode && !m3OpaqueBar && actionMode != null
+                && (actionModeAlpha > 0.01f || (morphActionMode && headerMorph.isActionModeTransitionRunning()));
+        if (runActionModeMorph && morphActionMode) {
+            prepareActionModeMorph(p, s, t, b);
+        }
         glassTitleRestRect.setEmpty();
         if (glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && normalPillFade > 0.01f) {
             if (compactGlassTitlePill) {
-                drawCompactTitleGlassPill(canvas, t, b, p, s, hasBackButton, backAlphaFactor, hasMenuPill && menuAlphaInt > 12, menuLeft);
+                drawCompactTitleGlassPill(canvas, t, b, p, s, hasBackButton, backAlphaFactor, hasMenuPill && menuAlphaInt > 12, menuLeft, normalPillFade);
             } else if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
@@ -3823,7 +3877,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int jellyX = Math.round(dp(3.0f) * titleJelly);
                 final int jellyY = Math.round(-dp(1.4f) * titleJelly);
                 syncPillOutlineClip(glassDrawable);
-                glassDrawable.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, titleTextView[0].getAlpha()))));
+                glassDrawable.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, titleTextView[0].getAlpha() * normalPillFade))));
                 glassDrawable.setBounds(drawLeft - swell - jellyX, drawTop - swell - jellyY, drawRight + swell + jellyX, drawBottom + swell + jellyY);
                 if (headerGlassLens) {
                     glassDrawable.setElasticPressProgress(titlePress * 0.85f);
@@ -3894,7 +3948,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         && (pillAvatar.getVisibility() != VISIBLE || pillAvatar.getAlpha() < 0.05f);
                 final float searchHide = pillAvatar != null
                         ? (pillContentGone ? 1f : Math.min(1f, Math.max(0f, searchFactor))) : 0f;
-                glassDrawable.setAlpha(Math.round(customHeaderAlpha * (1f - searchHide)));
+                glassDrawable.setAlpha(Math.round(customHeaderAlpha * (1f - searchHide) * normalPillFade));
                 if (!doNotDrawCenterGlass && !m3OpaqueBar && searchHide < 0.99f) {
                     glassDrawable.draw(canvas);
                 } else {
@@ -3924,7 +3978,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
                 glassDrawableBack.setAlpha(backAlphaInt);
                 if (!m3OpaqueBar) {
-                    glassDrawableBack.draw(canvas);
+                    if (!(morphActive && headerMorph.suppressesNormalBackDraw())) {
+                        glassDrawableBack.draw(canvas);
+                    }
                 } else {
                     glassBackRestRect.setEmpty();
                 }
@@ -3960,12 +4016,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
             glassDrawableMenu.setAlpha(Math.round(menuAlphaInt * normalPillFade));
             if (!m3OpaqueBar) {
-                glassDrawableMenu.draw(canvas);
+                if (!(morphActive && headerMorph.suppressesNormalMenuDraw())) {
+                    glassDrawableMenu.draw(canvas);
+                }
             } else {
                 glassMenuRestRect.setEmpty();
             }
         }
-        if (glassMode && !m3OpaqueBar && actionModeAlpha > 0.01f && actionMode != null) {
+        if (runActionModeMorph) {
             drawActionModeGlassPills(canvas, actionModeAlpha, p, s, t, b);
         } else {
             clearUnusedActionModePills(0);
@@ -4214,6 +4272,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return headerMorph != null ? headerMorph.getActionModeChildDrawScale(child) : 1f;
     }
 
+    float getActionModeChildTranslateX(@NonNull View child) {
+        return headerMorph != null ? headerMorph.getActionModeChildTranslateX(child) : 0f;
+    }
+
     float getActionModeChildPivotX(@NonNull View child, float menuOffsetX) {
         return headerMorph != null ? headerMorph.getActionModeChildPivotX(child, menuOffsetX) : (child.getX() + child.getWidth() * 0.5f);
     }
@@ -4224,6 +4286,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     boolean getActionModeChildLayerBounds(@NonNull View child, float menuOffsetX, @NonNull float[] outLtrb) {
         return headerMorph != null && headerMorph.getActionModeChildLayerBounds(child, menuOffsetX, outLtrb);
+    }
+
+    void onMenuItemVisibilityChanged(@NonNull ActionBarMenu sourceMenu, @NonNull View item, int oldVis, int newVis) {
+        if (sourceMenu == actionMode && headerMorph != null) {
+            headerMorph.onActionModeItemVisibilityChanged(item, oldVis, newVis);
+        }
+    }
+
+    void onMenuCleared(@NonNull ActionBarMenu sourceMenu) {
+        if (headerMorph != null) {
+            headerMorph.onMenuCleared(sourceMenu == actionMode);
+        }
     }
 
     private void settleAllGlassAnimationsOnDetach() {
@@ -4392,6 +4466,65 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         pill.draw(canvas);
     }
 
+    private final float[] tmpMorphRect = new float[4];
+
+    private void prepareActionModeMorph(int p, int s, int t, int b) {
+        if (headerMorph == null || !headerMorph.isActionModeMorphActive() || actionMode == null) {
+            return;
+        }
+        final float offsetX = actionMode.getX();
+        final int shapeHalfMax = s / 2;
+        final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE;
+        final int backCx = hasBack
+                ? Math.round(backButtonImageView.getX() + backButtonImageView.getWidth() / 2f)
+                : -s;
+        View counterView = null;
+        boolean counterFits = false;
+        int counterL = 0;
+        int counterR = 0;
+        View extraCloseView = null;
+        int extraCloseCx = 0;
+        for (int i = 0, n = actionMode.getChildCount(); i < n; i++) {
+            final View child = actionMode.getChildAt(i);
+            if (child == null || child.getVisibility() != VISIBLE || child.getWidth() <= 0) {
+                continue;
+            }
+            if (child instanceof ActionBarMenuItem) {
+                continue;
+            } else if (child instanceof ImageView) {
+                final int cx = Math.round(offsetX + (child.getLeft() + child.getRight()) / 2f + child.getTranslationX());
+                if (Math.abs(cx - backCx) >= s && extraCloseView == null) {
+                    extraCloseView = child;
+                    extraCloseCx = cx;
+                }
+            } else if (child instanceof org.telegram.ui.Components.NumberTextView) {
+                final float tw = ((org.telegram.ui.Components.NumberTextView) child).getTextWidth();
+                final int left = Math.round(offsetX + child.getLeft() - dp(6));
+                final int width = Math.max(s, Math.round(tw) + dp(20));
+                final boolean fits = left + width <= offsetX + child.getRight() + dp(1);
+                if (counterView == null) {
+                    counterView = child;
+                    counterFits = fits;
+                    counterL = left;
+                    counterR = left + width;
+                }
+            } else if (child instanceof org.telegram.ui.Components.AnimatedTextView) {
+                final org.telegram.ui.Components.AnimatedTextView atv = (org.telegram.ui.Components.AnimatedTextView) child;
+                final float tw = atv.getDrawable() != null ? atv.getDrawable().getCurrentWidth() : atv.width();
+                final float needed = tw + dp(8);
+                final boolean fits = tw > 0 && atv.getWidth() >= needed;
+                if (counterView == null) {
+                    counterView = child;
+                    counterFits = fits;
+                    counterL = Math.round(offsetX + child.getLeft() - dp(6));
+                    counterR = Math.round(offsetX + child.getLeft() + tw + dp(14));
+                }
+            }
+        }
+        headerMorph.prepareActionModeDraw(offsetX, p, s, t, b,
+                hasBack, backCx, counterView, counterFits, counterL, counterR, extraCloseView, extraCloseCx);
+    }
+
     /**
      * Selection mode on glass: a separate pill under the back button, under the counter (only while its text
      * fits) and under every visible button, so the pills follow the set of buttons that is shown right now.
@@ -4399,6 +4532,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private void drawActionModeGlassPills(Canvas canvas, float amAlpha, int p, int s, int t, int b) {
         if (headerMorph != null) {
             headerMorph.clearActionModePressRects();
+        }
+        final boolean morphActive = headerMorph != null && headerMorph.isActionModeMorphActive();
+        if (morphActive) {
+            headerMorph.drawMergedLeft(canvas);
+            headerMorph.drawMergedRight(canvas);
         }
         final int alphaInt = Math.round(255 * Math.max(0f, Math.min(1f, amAlpha)));
         if (alphaInt <= 0) {
@@ -4415,17 +4553,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int bl = backCx - shapeHalfMax - p;
             final int br = backCx + shapeHalfMax + p;
             glassBackRestRect.set(bl, t, br, b);
-            final float backPress = isHeaderGlassMorphActive()
-                    ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
-                    : 0f;
-            final int bSwell = Math.round(dp(2.4f) * backPress);
-            final BlurredBackgroundDrawable backPill = actionModePill(index++);
-            if (backPill != null) {
-                syncPillOutlineClip(backPill);
-                backPill.setBounds(bl - bSwell, t - bSwell, br + bSwell, b + bSwell);
-                backPill.setElasticPressProgress(backPress * 0.85f);
-                backPill.setAlpha(alphaInt);
-                backPill.draw(canvas);
+            if (!(morphActive && headerMorph.isLeftBackSuppressed())) {
+                final float backPress = isHeaderGlassMorphActive()
+                        ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
+                        : 0f;
+                final int bSwell = Math.round(dp(2.4f) * backPress);
+                final BlurredBackgroundDrawable backPill = actionModePill(index++);
+                if (backPill != null) {
+                    syncPillOutlineClip(backPill);
+                    backPill.setBounds(bl - bSwell, t - bSwell, br + bSwell, b + bSwell);
+                    backPill.setElasticPressProgress(backPress * 0.85f);
+                    backPill.setAlpha(alphaInt);
+                    backPill.draw(canvas);
+                }
             }
         }
 
@@ -4438,22 +4578,37 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (child.getAlpha() <= 0.05f) {
                     continue;
                 }
-                final float cx = offsetX + (child.getLeft() + child.getRight()) / 2f + child.getTranslationX();
-                int half = Math.min(shapeHalfMax, Math.max(dp(10), child.getWidth() / 2 - dp(1)));
-                if (child.getLayoutParams() instanceof MarginLayoutParams) {
-                    // buttons crowded into overlapping margins get smaller pills rather than touching ones
-                    final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
-                    half = Math.min(half, Math.max(dp(10), (child.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - dp(1)));
+                if (morphActive && headerMorph.isRightActionModePillSuppressed(child)) {
+                    continue;
                 }
                 final int a = Math.round(alphaInt * Math.min(1f, child.getAlpha() * 2f));
-                final int cut = shapeHalfMax - half; // a smaller pill stays round
-                drawActionModePill(canvas, index++, Math.round(cx - half - p), Math.round(cx + half + p), t + cut, b - cut, a, child);
+                if (morphActive && headerMorph.getLiveRightPillRect(child, tmpMorphRect)) {
+                    drawActionModePill(canvas, index++,
+                            Math.round(tmpMorphRect[0] - p), Math.round(tmpMorphRect[2] + p),
+                            Math.round(tmpMorphRect[1] - p), Math.round(tmpMorphRect[3] + p), a, child);
+                } else {
+                    final float cx = offsetX + (child.getLeft() + child.getRight()) / 2f + child.getTranslationX();
+                    int half = Math.min(shapeHalfMax, Math.max(dp(10), child.getWidth() / 2 - dp(1)));
+                    if (child.getLayoutParams() instanceof MarginLayoutParams) {
+                        // buttons crowded into overlapping margins get smaller pills rather than touching ones
+                        final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+                        half = Math.min(half, Math.max(dp(10), (child.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - dp(1)));
+                    }
+                    final int cut = shapeHalfMax - half; // a smaller pill stays round
+                    drawActionModePill(canvas, index++, Math.round(cx - half - p), Math.round(cx + half + p), t + cut, b - cut, a, child);
+                }
             } else if (child instanceof ImageView) {
                 // the close cross of the chat list and of the search results
                 final int cx = Math.round(offsetX + (child.getLeft() + child.getRight()) / 2f + child.getTranslationX());
                 if (Math.abs(cx - backCx) >= s) { // never a second pill on the back button's
+                    if (morphActive && headerMorph.isLeftCloseSuppressed(child)) {
+                        continue;
+                    }
                     final int a = Math.round(alphaInt * Math.min(1f, child.getAlpha() * 2f));
-                    drawActionModePill(canvas, index++, cx - shapeHalfMax - p, cx + shapeHalfMax + p, t, b, a, child);
+                    final float closeScale = morphActive ? headerMorph.getLeftCloseScale() : 1f;
+                    final int half = Math.max(dp(4), Math.round(shapeHalfMax * closeScale));
+                    final int cut = shapeHalfMax - half;
+                    drawActionModePill(canvas, index++, cx - half - p, cx + half + p, t + cut, b - cut, a, child);
                 }
             } else if (child instanceof org.telegram.ui.Components.NumberTextView) {
                 // the other lists' counter: a pill round for a short number, the digits moved to its middle
@@ -4462,7 +4617,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int width = Math.max(s, Math.round(tw) + dp(20));
                 final boolean fits = left + width <= offsetX + child.getRight() + dp(1);
                 child.setTranslationX(fits ? (width - tw) / 2f - dp(6) : 0);
-                if (fits) {
+                if (fits && !(morphActive && headerMorph.isLeftCounterSuppressed(child))) {
                     drawActionModePill(canvas, index++, left - p, left + width + p, t, b, alphaInt, null);
                 }
             } else if (child instanceof org.telegram.ui.Components.AnimatedTextView) {
@@ -4472,7 +4627,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final boolean fits = tw > 0 && atv.getWidth() >= needed;
                 // A counter cut by the buttons would be a text without a pill: hide it instead.
                 atv.setAlpha(fits ? 1f : 0f);
-                if (fits) {
+                if (fits && !(morphActive && headerMorph.isLeftCounterSuppressed(child))) {
                     final int left = Math.round(offsetX + child.getLeft() - dp(6));
                     final int right = Math.round(offsetX + child.getLeft() + tw + dp(14));
                     drawActionModePill(canvas, index++, left - p, right + p, t, b, alphaInt, null);
@@ -4486,7 +4641,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void onDescendantInvalidated(@NonNull View child, @NonNull View target) {
         super.onDescendantInvalidated(child, target);
         // new digits redraw only the counter: its pill and its place follow from here
-        if (glassMode && child == actionMode && target instanceof org.telegram.ui.Components.NumberTextView) {
+        if (glassMode && child == actionMode
+                && (target instanceof org.telegram.ui.Components.NumberTextView
+                || target instanceof org.telegram.ui.Components.AnimatedTextView)) {
             invalidate();
         }
     }

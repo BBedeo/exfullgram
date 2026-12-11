@@ -235,11 +235,128 @@ def main() -> int:
                     "OEGlassSandboxForceMerge", "OEGlassSandboxScenePair", "OEGlassSandboxSceneToolbar"):
             need(xml, key, f"{locale} missing {key}")
 
+    # Phase 2A: Real Header Liquid Glass Morphing bridge & wiring
+    hdr_logic = read(MAIN / "java/app/exteraless/appearance/morph/HeaderGlassMorphLogic.java")
+    for token in (
+        "class PressState",
+        "class RecoilBank",
+        "class ActionModeEngine",
+        "pendingFanOpen",
+        "packRightCluster(",
+        "packLeftCluster(",
+        "shouldSuppressOverflowSlot(",
+        "isSubmergedFanPair(",
+        "normalizeMorphDt(",
+        "scaleForPill(",
+        "WIDE_PILL_MAX_DELTA",
+        "SEARCH_FIELD_MAX_DELTA",
+    ):
+        need(hdr_logic, token, f"HeaderGlassMorphLogic missing {token}")
+    for forbidden in ("import android.", "LocaleController.isRTL"):
+        if forbidden in hdr_logic:
+            errors.append(f"HeaderGlassMorphLogic must not contain {forbidden}")
+
+    hdr_ctrl = read(MAIN / "java/app/exteraless/appearance/morph/HeaderGlassMorphController.java")
+    for token in (
+        "public interface Host",
+        "setActionModeMorphEnabled(",
+        "onActionModeShow(",
+        "onActionModeHide(",
+        "prepareActionModeDraw(",
+        "drawMergedLeft(",
+        "drawMergedRight(",
+        "onOverlayOpened(",
+        "onTouchDispatchResult(",
+        "getActionModeChildDrawAlpha(",
+        "getActionModeChildDrawScale(",
+        "getActionModeChildTranslateX(",
+        "getActionModeChildLayerBounds(",
+        "ValueAnimator.getDurationScale()",
+        "Build.VERSION_CODES.TIRAMISU",
+        "setAlpha(0);",
+        "setBounds(0, 0, 0, 0);",
+    ):
+        need(hdr_ctrl, token, f"HeaderGlassMorphController missing {token}")
+
+    press_drv = read(MAIN / "java/app/exteraless/appearance/morph/GlassPressDriver.java")
+    for token in ("onTouchEvent(", "onTouchDispatchResult(", "settle(", "Choreographer.getInstance()"):
+        need(press_drv, token, f"GlassPressDriver missing {token}")
+
+    hdr_test = read(TEST / "java/app/exteraless/appearance/morph/HeaderGlassMorphLogicTest.java")
+    for token in (
+        "pressStateLiftsQuickTapSettlesCleanlyAndRespectsWidePillCap",
+        "actionModeFanOpenCloseSymmetryZeroReboundAndCoalesceTiming",
+        "midCloseReversalPreservesVelocityWithoutArmingPendingOpen",
+        "absentRightAnchorMaterializesInPlaceAndSkipsMenuCoalesce",
+        "dynamicGhostSlotAbsorbRevivalAndRightmostFallback",
+        "overSixTabletItemsCapMergeAtSixAndSuppressOverlappingOverflow",
+        "midCloseReversalPreservesSavedNormalMenuAnchorEvenIfMenuRectIsEmpty",
+    ):
+        need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
+
+    action_bar = read(MAIN / "java/org/telegram/ui/ActionBar/ActionBar.java")
+    for token in (
+        "HeaderGlassMorphController",
+        "headerMorph.setActionModeMorphEnabled(true);",
+        "headerMorph.onOverlayOpened();",
+        "headerMorph.onActionModeShow(",
+        "headerMorph.onActionModeHide(",
+        "prepareActionModeMorph(",
+        "syncPillOutlineClip(",
+        "clearUnusedActionModePills(",
+        "public void onPause()",
+        "settleAllGlassAnimationsOnDetach(",
+        "headerMorph.suppressesNormalMenuDraw()",
+        "headerMorph.suppressesNormalBackDraw()",
+        "target instanceof org.telegram.ui.Components.AnimatedTextView",
+    ):
+        need(action_bar, token, f"ActionBar missing Phase 2A token {token}")
+
+    action_bar_menu = read(MAIN / "java/org/telegram/ui/ActionBar/ActionBarMenu.java")
+    for token in (
+        "public boolean isGlassMode()",
+        "ScaleStateListAnimator.reset(",
+        "parentActionBar.isActionModeShowed()",
+        "getActionModeChildDrawAlpha(",
+        "getActionModeChildTranslateX(",
+        "onMenuItemVisibilityChanged(",
+        "onMenuCleared(this)",
+    ):
+        need(action_bar_menu, token, f"ActionBarMenu missing Phase 2A token {token}")
+
+    menu_item = read(MAIN / "java/org/telegram/ui/ActionBar/ActionBarMenuItem.java")
+    for token in ("cancelDragOpenPending()", "onMenuItemVisibilityChanged(this, oldVis, newVis)"):
+        need(menu_item, token, f"ActionBarMenuItem missing Phase 2A token {token}")
+
+    search_field = read(MAIN / "java/org/telegram/ui/Components/FragmentSearchField.java")
+    for token in ("GlassPressDriver", "settleGlassPress()", "onTouchDispatchResult("):
+        need(search_field, token, f"FragmentSearchField missing Phase 2A token {token}")
+
+    right_sliding = read(MAIN / "java/org/telegram/ui/RightSlidingDialogContainer.java")
+    for token in ("currentActionBarView.isGlassMode()", "currentActionBarView.getActionModeFactor()"):
+        need(right_sliding, token, f"RightSlidingDialogContainer missing Phase 2A token {token}")
+
+    dialogs = read(MAIN / "java/org/telegram/ui/DialogsActivity.java")
+    for token in (
+        "actionBar.setOnActionModeFactorChangeListener(",
+        "actionBar.isHeaderGlassMorphActive()",
+        "actionModeViews.clear();",
+    ):
+        need(dialogs, token, f"DialogsActivity missing Phase 2A token {token}")
+
+    chat = read(MAIN / "java/org/telegram/ui/ChatActivity.java")
+    for token in (
+        "actionModeLayoutTransition",
+        "actionBar.isHeaderGlassMorphActive() ? null : actionModeLayoutTransition",
+        "actionBar.setHeaderGlassLens(app.exteraless.appearance.LiquidGlassTuning.isActive());",
+    ):
+        need(chat, token, f"ChatActivity missing Phase 2A token {token}")
+
     if errors:
         for e in errors:
             print("FAIL:", e)
         return 1
-    print("PASS: Phase 1 Liquid Glass morph engine and sandbox invariants hold")
+    print("PASS: Phase 1 + Phase 2A Liquid Glass morph engine, sandbox, and header invariants hold")
     return 0
 
 
