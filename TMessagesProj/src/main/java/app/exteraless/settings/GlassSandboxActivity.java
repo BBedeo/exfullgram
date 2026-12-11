@@ -717,8 +717,10 @@ public class GlassSandboxActivity extends BaseFragment {
         final TextView valueView = new TextView(context);
         valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         valueView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        valueView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        valueView.setSingleLine(true);
         valueView.setText(formatter.format(initial));
-        header.addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        header.addView(valueView, LayoutHelper.createLinear(68, LayoutHelper.WRAP_CONTENT));
         box.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final SeekBarView seek = new SeekBarView(context, getResourceProvider());
@@ -739,8 +741,14 @@ public class GlassSandboxActivity extends BaseFragment {
                     v = Math.round(v / step) * step;
                 }
                 v = Math.max(min, Math.min(max, v));
+                if (Math.abs(v - binding.value) <= 1e-4f) {
+                    return;
+                }
                 binding.value = v;
-                valueView.setText(formatter.format(v));
+                final String formatted = formatter.format(v);
+                if (!TextUtils.equals(valueView.getText(), formatted)) {
+                    valueView.setText(formatted);
+                }
                 consumer.onValue(v);
             }
         });
@@ -771,12 +779,12 @@ public class GlassSandboxActivity extends BaseFragment {
         materializeVisible = clusterVisible;
         if (clusterVisible) {
             headerScene.emerge(searchBtn, menuBtn, 0f);
-            headerScene.emerge(downloadBtn, searchBtn, 0.028f);
-            headerScene.emerge(lockBtn, downloadBtn, 0.056f);
+            headerScene.emerge(downloadBtn, menuBtn, 0.025f);
+            headerScene.emerge(lockBtn, menuBtn, 0.050f);
         } else {
-            headerScene.absorb(lockBtn, downloadBtn, 0f);
-            headerScene.absorb(downloadBtn, searchBtn, 0.030f);
-            headerScene.absorb(searchBtn, menuBtn, 0.060f);
+            headerScene.absorb(lockBtn, menuBtn, 0f);
+            headerScene.absorb(downloadBtn, menuBtn, 0.035f);
+            headerScene.absorb(searchBtn, menuBtn, 0.070f);
         }
     }
 
@@ -1048,8 +1056,8 @@ public class GlassSandboxActivity extends BaseFragment {
         forceMergeToggleCell.setChecked(false);
         pulsePill.setText(getString(R.string.OEGlassSandboxPulseEdit), false);
         headerScene.emerge(searchBtn, menuBtn, 0f);
-        headerScene.emerge(downloadBtn, searchBtn, 0f);
-        headerScene.emerge(lockBtn, downloadBtn, 0f);
+        headerScene.emerge(downloadBtn, menuBtn, 0f);
+        headerScene.emerge(lockBtn, menuBtn, 0f);
         pairScene.emerge(pairSearchBtn, pairMenuBtn, 0f);
         stopToolbarLoop();
         toolbarLegacyTime = -1f;

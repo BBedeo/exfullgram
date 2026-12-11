@@ -131,8 +131,15 @@ def main() -> int:
         "liveContainmentMargin(",
         "shouldKeepMergeSession(",
         "setForceMergeZeroK(",
+        "blob.delay = 0f;",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
+    absorb_block = scene.split("public void absorb(@NonNull View view", 1)[1].split("public void materialize(", 1)[0]
+    need(absorb_block, "if (view.getVisibility() != View.VISIBLE)", "GlassMorphScene.absorb must early-noop on GONE views")
+    snap_block = scene.split("private void snapSeedToPartner(", 1)[1].split("private Blob resolveLivePartner(", 1)[0]
+    need(snap_block, "drawnRect(p, a);", "snapSeedToPartner must read drawnRect(p, a)")
+    if "layoutRect(p, a)" in snap_block:
+        errors.append("snapSeedToPartner must not fall back to layoutRect(p, a)")
     if "velocityStretch" in scene:
         errors.append("GlassMorphScene must not retain velocityStretch")
     if "swallowed[" in scene:
@@ -154,6 +161,7 @@ def main() -> int:
     need(math_test, "rapidReversalKeepsSymmetricIconVisibilityAndPositiveBridge", "GlassMorphMathTest missing rapid reversal test")
     need(math_test, "emergeReversedMidwayNeverHidesImmediatelyAndSeedPeeksCloseToEdge", "GlassMorphMathTest missing reverse teleport test")
     need(math_test, "mergeSessionLatchHoldsBetweenWaveLinksAndReleasesOnce", "GlassMorphMathTest missing merge session latch test")
+    need(math_test, "spamTapReversalsAndRepeatedHiddenAbsorbNeverLockCluster", "GlassMorphMathTest missing spam-tap cluster regression test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (
@@ -166,8 +174,19 @@ def main() -> int:
         "OEGlassSandboxScenePair",
         "OEGlassSandboxSceneToolbar",
         "OEGlassSandboxForceMerge",
+        "Math.abs(v - binding.value)",
     ):
         need(sandbox, token, f"GlassSandboxActivity missing {token}")
+    toggle_block = sandbox.split("private void toggleClusterEmerge()", 1)[1].split("private void togglePairEmerge()", 1)[0]
+    for token in (
+        "headerScene.emerge(searchBtn, menuBtn,",
+        "headerScene.emerge(downloadBtn, menuBtn,",
+        "headerScene.emerge(lockBtn, menuBtn,",
+        "headerScene.absorb(lockBtn, menuBtn,",
+        "headerScene.absorb(downloadBtn, menuBtn,",
+        "headerScene.absorb(searchBtn, menuBtn,",
+    ):
+        need(toggle_block, token, f"toggleClusterEmerge missing stationary anchor call {token}")
     if "beginRecording(" in sandbox:
         errors.append("GlassSandboxActivity must not call GlassSourceBitmap.beginRecording()")
 

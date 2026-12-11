@@ -298,13 +298,18 @@ public final class GlassMorphScene {
         } else {
             submergedAtSource = false;
         }
+        blob.pending = false;
+        blob.pendingFrom = null;
+        blob.pendingDelay = 0f;
         blob.partner = source;
         blob.waitingToAbsorb = false;
+        blob.chainedWait = false;
         blob.wasBridged = false;
         blob.s[RECOIL + 1] = 0f;
         blob.hideAtRest = false;
         blob.critical = false;
         blob.legacyTime = -1f;
+        blob.delay = 0f;
         blob.transition = true;
         blob.targetP = 1f;
         blob.targetMs = 1f;
@@ -346,6 +351,18 @@ public final class GlassMorphScene {
         if (blob == null) {
             return;
         }
+        if (view.getVisibility() != View.VISIBLE) {
+            relinkForAbsorb(blob, target);
+            blob.drawnSinceShow = false;
+            blob.delay = 0f;
+            if (blob.transition || blob.critical || blob.hideAtRest
+                    || blob.needsSeedSnap || blob.waitingToAbsorb
+                    || blob.s[P] > 0f || blob.s[P + 1] != 0f) {
+                settle(blob, 0f);
+            }
+            setEnabled(blob, false);
+            return;
+        }
         final float liveMargin = liveContainmentMargin(blob, target);
         if (GlassMorphMath.canHideImmediatelyOnAbsorb(isWaitingToEmerge(blob), blob.drawnSinceShow, blob.s[P], liveMargin)) {
             relinkForAbsorb(blob, target);
@@ -358,13 +375,6 @@ public final class GlassMorphScene {
                 apply(blob);
             }
             host.invalidate();
-            return;
-        }
-        if (view.getVisibility() != View.VISIBLE && blob.s[P] <= ABSORB_FINISH_PRESENCE) {
-            relinkForAbsorb(blob, target);
-            blob.drawnSinceShow = false;
-            settle(blob, 0f);
-            setEnabled(blob, false);
             return;
         }
         if (startInstantOrLegacy(blob, false, null, 0f)) {
@@ -768,6 +778,10 @@ public final class GlassMorphScene {
         if (!blob.placed) {
             return false;
         }
+        if (blob.view.getVisibility() != View.VISIBLE
+                && !blob.transition && !blob.critical && blob.legacyTime < 0f) {
+            return false;
+        }
         if (blob.legacyTime >= 0f) {
             blob.legacyTime += dt / LEGACY_DURATION;
             final float t = Math.min(1f, blob.legacyTime);
@@ -1106,6 +1120,9 @@ public final class GlassMorphScene {
         blob.pending = false;
         blob.pendingFrom = null;
         blob.pendingDelay = 0f;
+        blob.delay = 0f;
+        blob.legacyTime = -1f;
+        blob.pulseTime = -1f;
         blob.needsSeedSnap = false;
         blob.waitingToAbsorb = false;
         blob.chainedWait = false;
@@ -1133,18 +1150,17 @@ public final class GlassMorphScene {
 
     private void snapSeedToPartner(Blob blob, boolean inheritVelocity) {
         blob.needsSeedSnap = false;
-        final Blob p = resolveLivePartner(blob);
-        if (p == null || !p.placed) {
+        Blob p = resolveLivePartner(blob);
+        if (p == null) {
+            p = resolveRootAnchor(blob);
+        }
+        if (p == null || !p.placed || p.view.getVisibility() != View.VISIBLE || isWaitingToEmerge(p)) {
             snapRect(blob);
             return;
         }
         layoutRect(blob, b);
         final float rw = b[2] - b[0], rh = b[3] - b[1];
-        if (p.view.getVisibility() == View.VISIBLE && !isWaitingToEmerge(p)) {
-            drawnRect(p, a);
-        } else {
-            layoutRect(p, a);
-        }
+        drawnRect(p, a);
         final float pw = Math.max(1f, a[2] - a[0]), ph = Math.max(1f, a[3] - a[1]);
         final float baseScale = preset.matchScale;
         final float uni = Math.min(
