@@ -1,0 +1,1473 @@
+package app.exteraless.appearance.morph;
+
+import java.util.Arrays;
+
+/**
+ * Pure-Java physics, state-machine, and cluster packing logic for {@link HeaderGlassMorphController} and
+ * {@link GlassPressDriver}. Zero Android imports so every invariant runs in standalone JUnit 4 tests.
+ * <p>
+ * Reuses {@link GlassMorphMath} 1:1 (Phase 1 golden reference): soft tactile press ({@code 0.28s / 0.86} on unscaled
+ * {@code rawDt}), single interruptible master-spring Action Mode fan ({@code fanStiffness/fanDamping} open,
+ * {@code fanCloseStiffness/fanCloseDamping} close clamped at {@code t = 0}), dynamic ghost-slot swaps, and split
+ * Left/Right {@code MERGE_MAX = 6} packing with {@link GlassMorphMath#shouldKeepMergeSession} hysteresis.
+ */
+public final class HeaderGlassMorphLogic {
+
+    private HeaderGlassMorphLogic() {
+    }
+
+    /** Normal header pill slot indices. */
+    public static final int SLOT_BACK = 0, SLOT_TITLE = 1, SLOT_MENU = 2, NORMAL_SLOTS = 3;
+    /** Maximum Action Mode pill press channels tracked simultaneously. */
+    public static final int MAX_AM_PRESS = 10;
+    /** Total press channels (3 normal + 10 Action Mode). */
+    public static final int TOTAL_PRESS_SLOTS = NORMAL_SLOTS + MAX_AM_PRESS;
+    /** Maximum Action Mode right-cluster slots tracked (live + absorbing ghosts). */
+    public static final int MAX_AM_SLOTS = 12;
+    /** Hard per-cluster merge shader shape budget matching {@code LiquidGlassEffect.MERGE_MAX}. */
+    public static final int MERGE_MAX = 6;
+    /** Extended shape stride matching {@code LiquidGlassEffect.MERGE_STRIDE_EXT}. */
+    public static final int MERGE_STRIDE_EXT = 16;
+    /** Header optical role matching {@link GlassMorphScene#ROLE_HEADER}. */
+    public static final int ROLE_HEADER = 1;
+    /** Maximum wide-pill press scale delta for ActionBar title/menu capsules and search fields. */
+    public static final float WIDE_PILL_MAX_DELTA = 0.032f;
+    public static final float SEARCH_FIELD_MAX_DELTA = 0.015f;
+    /** Starting circular scale when materializing an anchor pill with no normal-mode counterpart. */
+    public static final float ABSENT_ANCHOR_START_SCALE = 0.72f;
+    /** Gentle radial breath impulse when normal menu pill width changes appreciably. */
+    public static final float MENU_WIDTH_RECOIL_KICK = GlassMorphMath.RECOIL_BUD_KICK * 0.72f;
+    /** Velocity cap matching {@link GlassMorphScene} radial recoil safety ceiling. */
+    public static final float MAX_RECOIL_VELOCITY = 2.2f;
+    /** Sub-frame clamp upper bound (30 fps floor) applied after durationScale normalization. */
+    public static final float MAX_STEP_DT = 1f / 30f;
+
+    /** Clamps an unclamped frame delta (seconds) for unscaled tactile press springs. */
+    public static float clampRawDt(float frameDtSec) {
+        if (!Float.isFinite(frameDtSec) || frameDtSec <= 0f) {
+            return 0f;
+        }
+        return Math.min(frameDtSec, MAX_STEP_DT);
+    }
+
+    /**
+     * Normalizes an unclamped frame delta by {@code ValueAnimator.getDurationScale()} <em>before</em> clamping to
+     * {@link #MAX_STEP_DT} (invariant from RG e4491f279 so slow-mo never blows up or stalls).
+     */
+    public static float normalizeMorphDt(float frameDtSec, float durationScale) {
+        if (!Float.isFinite(frameDtSec) || frameDtSec <= 0f) {
+            return 0f;
+        }
+        final float scaled = (Float.isFinite(durationScale) && durationScale > 0f)
+                ? (frameDtSec / durationScale)
+                : frameDtSec;
+        return Math.min(Math.max(0f, scaled), MAX_STEP_DT);
+    }
+
+    /**
+     * Computes uniform glass pill press scale: circular buttons lift up to {@code +8%}
+     * ({@link GlassMorphMath#PRESS_SCALE_DELTA}); wide capsules scale proportionally gentler capped at
+     * {@code maxWideDelta} so wide bars never distort text or clip outside tight padding.
+     */
+    public static float scaleForPill(float level, float widthPx, float heightPx, float maxWideDelta) {
+        if (!Float.isFinite(level) || level <= 0f
+                || !Float.isFinite(widthPx) || widthPx <= 0f
+                || !Float.isFinite(heightPx) || heightPx <= 0f) {
+            return 1f;
+        }
+        final float safeWide = (Float.isFinite(maxWideDelta) && maxWideDelta > 0f)
+                ? Math.min(GlassMorphMath.PRESS_SCALE_DELTA, maxWideDelta)
+                : WIDE_PILL_MAX_DELTA;
+        final float delta;
+        if (widthPx <= heightPx * 1.15f) {
+            delta = GlassMorphMath.PRESS_SCALE_DELTA;
+        } else {
+            final float ratioScaled = GlassMorphMath.PRESS_SCALE_DELTA * (heightPx / widthPx) * 1.35f;
+            delta = Math.min(safeWide, Math.max(safeWide * 0.5f, ratioScaled));
+        }
+        return 1f + delta * level;
+    }
+
+    /** Optical elastic press progress strictly proportional to the smoothed press spring channel. */
+    public static float elasticPressProgress(float level) {
+        if (!Float.isFinite(level) || level <= 0f) {
+            return 0f;
+        }
+        return GlassMorphMath.clamp01(level) * 0.85f;
+    }
+
+    /** Smooth crossfade alpha for normal {@code menu} content while Action Mode opens/closes. */
+    public static float normalMenuContentAlpha(float amFactor) {
+        return 1f - GlassMorphMath.smoothstep(0f, 0.45f, GlassMorphMath.clamp01(amFactor));
+    }
+
+    /** Smooth crossfade alpha for the Action Mode right anchor icon when morphing from normal {@code menu}. */
+    public static float actionModeAnchorAlpha(float amFactor, boolean hasNormalMenuAnchor) {
+        final float u = GlassMorphMath.clamp01(amFactor);
+        return hasNormalMenuAnchor ? GlassMorphMath.smoothstep(0.35f, 0.85f, u) : u;
+    }
+
+    /** Uniform circular scale for an anchor pill materializing in place when no normal-mode pill backs it. */
+    public static float absentAnchorScale(float progress) {
+        return GlassMorphMath.lerp(ABSENT_ANCHOR_START_SCALE, 1f, GlassMorphMath.clamp01(progress));
+    }
+
+    /** True when two fan-driven seeds sit submerged together at {@code t ~ 0} (suppresses frame-0 stub, RG 4eaba77a8). */
+    public static boolean isSubmergedFanPair(boolean aFan, float aP, boolean bFan, float bP, boolean contained) {
+        return contained || (aFan && bFan && aP <= 0.02f && bP <= 0.02f);
+    }
+
+    /**
+     * Reusable multi-slot tactile press spring bank ({@link GlassMorphMath#pressStep}) with quick-tap
+     * {@link GlassMorphMath#PRESS_MIN_TAP_LEVEL} latch and clean zero-spin rest settlement.
+     */
+    public static final class PressState {
+        private final int capacity;
+        private final float[] state;
+        private final float[] target;
+        private final boolean[] pendingRelease;
+
+        public PressState(int capacity) {
+            this.capacity = Math.max(1, capacity);
+            this.state = new float[this.capacity * 2];
+            this.target = new float[this.capacity];
+            this.pendingRelease = new boolean[this.capacity];
+        }
+
+        public int capacity() {
+            return capacity;
+        }
+
+        public void setPressed(int slot, boolean pressed) {
+            if (slot < 0 || slot >= capacity) {
+                return;
+            }
+            if (pressed) {
+                pendingRelease[slot] = false;
+                target[slot] = 1f;
+            } else {
+                final float cur = state[slot * 2];
+                if (target[slot] > 0.5f && cur < GlassMorphMath.PRESS_MIN_TAP_LEVEL) {
+                    pendingRelease[slot] = true;
+                } else {
+                    pendingRelease[slot] = false;
+                    target[slot] = 0f;
+                }
+            }
+        }
+
+        /** Immediately releases a slot without waiting for {@code PRESS_MIN_TAP_LEVEL} (e.g. pass-through return false). */
+        public void releaseImmediate(int slot) {
+            if (slot < 0 || slot >= capacity) {
+                return;
+            }
+            pendingRelease[slot] = false;
+            target[slot] = 0f;
+        }
+
+        /** Releases every pressed slot cleanly (animated release if lifted, or instant if below latch threshold). */
+        public void releaseAll(boolean immediate) {
+            for (int i = 0; i < capacity; i++) {
+                if (immediate) {
+                    pendingRelease[i] = false;
+                    target[i] = 0f;
+                } else if (target[i] > 0.5f) {
+                    setPressed(i, false);
+                }
+            }
+        }
+
+        /** Snaps every slot immediately to 0 with zero velocity (on pause/detach/visibility loss). */
+        public void reset() {
+            Arrays.fill(state, 0f);
+            Arrays.fill(target, 0f);
+            Arrays.fill(pendingRelease, false);
+        }
+
+        public void resetSlot(int slot) {
+            if (slot < 0 || slot >= capacity) {
+                return;
+            }
+            state[slot * 2] = 0f;
+            state[slot * 2 + 1] = 0f;
+            target[slot] = 0f;
+            pendingRelease[slot] = false;
+        }
+
+        public float level(int slot) {
+            if (slot < 0 || slot >= capacity) {
+                return 0f;
+            }
+            return Math.max(0f, state[slot * 2]);
+        }
+
+        public boolean isTargetPressed(int slot) {
+            return slot >= 0 && slot < capacity && target[slot] > 0.5f;
+        }
+
+        public boolean isAnimating() {
+            for (int i = 0; i < capacity; i++) {
+                final int o = i * 2;
+                if (target[i] > 0.5f || pendingRelease[i]
+                        || !GlassMorphMath.atRest(state[o], state[o + 1], 0f)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Steps every active press channel by unscaled {@code rawDt}. Returns true if another frame is needed. */
+        public boolean step(float rawDt) {
+            final float dt = clampRawDt(rawDt);
+            boolean alive = false;
+            for (int i = 0; i < capacity; i++) {
+                final int o = i * 2;
+                if (target[i] <= 0.5f && !pendingRelease[i]
+                        && GlassMorphMath.atRest(state[o], state[o + 1], 0f)) {
+                    state[o] = 0f;
+                    state[o + 1] = 0f;
+                    continue;
+                }
+                if (dt > 0f) {
+                    GlassMorphMath.pressStep(state, o, target[i], dt);
+                }
+                if (pendingRelease[i] && state[o] >= GlassMorphMath.PRESS_MIN_TAP_LEVEL) {
+                    pendingRelease[i] = false;
+                    target[i] = 0f;
+                }
+                if (target[i] <= 0.5f && !pendingRelease[i]
+                        && GlassMorphMath.atRest(state[o], state[o + 1], 0f)) {
+                    state[o] = 0f;
+                    state[o + 1] = 0f;
+                } else {
+                    alive = true;
+                }
+            }
+            return alive;
+        }
+    }
+
+    /**
+     * Radial surface-tension recoil spring bank for normal header pills ({@code back}, {@code title}, {@code menu}).
+     * Zeroes residual state inside {@code atRest} branches so {@code Choreographer} never spins.
+     */
+    public static final class RecoilBank {
+        private final int capacity;
+        private final float[] state;
+
+        public RecoilBank(int capacity) {
+            this.capacity = Math.max(1, capacity);
+            this.state = new float[this.capacity * 2];
+        }
+
+        public void kick(int slot, float velocityKick) {
+            if (slot < 0 || slot >= capacity || !Float.isFinite(velocityKick)) {
+                return;
+            }
+            final int vIdx = slot * 2 + 1;
+            state[vIdx] = Math.min(MAX_RECOIL_VELOCITY, Math.max(-MAX_RECOIL_VELOCITY, state[vIdx] + velocityKick));
+        }
+
+        public float offset(int slot) {
+            if (slot < 0 || slot >= capacity) {
+                return 0f;
+            }
+            return state[slot * 2];
+        }
+
+        public void resetSlot(int slot) {
+            if (slot < 0 || slot >= capacity) {
+                return;
+            }
+            state[slot * 2] = 0f;
+            state[slot * 2 + 1] = 0f;
+        }
+
+        public void reset() {
+            Arrays.fill(state, 0f);
+        }
+
+        public boolean isAnimating() {
+            for (int i = 0; i < capacity; i++) {
+                final int o = i * 2;
+                if (!GlassMorphMath.atRest(state[o], state[o + 1], 0f)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean step(float dt) {
+            if (dt <= 0f) {
+                return isAnimating();
+            }
+            final float rk = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+            final float rz = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
+            boolean alive = false;
+            for (int i = 0; i < capacity; i++) {
+                final int o = i * 2;
+                if (GlassMorphMath.atRest(state[o], state[o + 1], 0f)) {
+                    state[o] = 0f;
+                    state[o + 1] = 0f;
+                    continue;
+                }
+                GlassMorphMath.springStep(state, o, 0f, rk, rz, dt);
+                if (GlassMorphMath.atRest(state[o], state[o + 1], 0f)) {
+                    state[o] = 0f;
+                    state[o + 1] = 0f;
+                } else {
+                    alive = true;
+                }
+            }
+            return alive;
+        }
+    }
+
+    /**
+     * One tracked Action Mode pill slot (either a live visible {@code ActionBarMenuItem} or an absorbing ghost drop
+     * whose underlying Android View is already {@code GONE}).
+     */
+    public static final class AmSlot {
+        /** Opaque identity key (e.g. {@code System.identityHashCode} or Android {@code View} reference). */
+        public Object key;
+        public boolean active;
+        public boolean ghost;
+        /** Layout-resting center X/Y and pill half-size (px in ActionBar coordinates). */
+        public float restCx, restCy, restHalf;
+        /** Spring-animated center X/Y and half-size (position, velocity). */
+        public final float[] cx = new float[2];
+        public final float[] cy = new float[2];
+        public final float[] half = new float[2];
+        /** Per-slot presence for dynamic emerge/absorb swaps (position, velocity). */
+        public final float[] p = new float[2];
+        public float targetP;
+        /** Radial landing/absorption recoil (position, velocity). */
+        public final float[] recoil = new float[2];
+        /** Last drawn pill circle rect (left, top, right, bottom) in ActionBar coordinates. */
+        public final float[] rect = new float[4];
+        /** Cached previous-frame pre-collapse geometry so ghost slots seed at exact pre-GONE position. */
+        public float prevCx, prevCy, prevHalf;
+        public boolean hasPrev;
+        /** Right-to-left rank within the Action Mode fan (0 = anchor, 1 = nearest left sibling, ...). */
+        public int fanOrder;
+        public boolean landKicked;
+        /** Ghost anchor key (null = materialize-out fallback when 0 survivors remain). */
+        public Object ghostAnchorKey;
+        /** Per-slot morph visual alpha/scale (applied strictly on Canvas in ActionBarMenu.drawChild). */
+        public float drawAlpha = 1f;
+        public float drawScale = 1f;
+        /** Set during merge packing when this slot is included in mergeGlassRight. */
+        public boolean packedInMerge;
+
+        public void clear() {
+            key = null;
+            active = false;
+            ghost = false;
+            restCx = restCy = restHalf = 0f;
+            cx[0] = cx[1] = cy[0] = cy[1] = half[0] = half[1] = 0f;
+            p[0] = p[1] = targetP = 0f;
+            recoil[0] = recoil[1] = 0f;
+            rect[0] = rect[1] = rect[2] = rect[3] = 0f;
+            prevCx = prevCy = prevHalf = 0f;
+            hasPrev = false;
+            fanOrder = 0;
+            landKicked = false;
+            ghostAnchorKey = null;
+            drawAlpha = 1f;
+            drawScale = 1f;
+            packedInMerge = false;
+        }
+    }
+
+    /**
+     * Complete Action Mode fan + dynamic swap + split Left/Right Level B merge packer.
+     * Pre-allocates all arrays once at construction (zero per-frame allocations).
+     */
+    public static final class ActionModeEngine {
+        public final AmSlot[] slots = new AmSlot[MAX_AM_SLOTS];
+        public final float[] fanState = new float[2];
+        public float fanTarget;
+        public float fanPeakT;
+        public boolean fanActive;
+        public boolean pendingFanOpen;
+        public boolean fanCoalesceKicked;
+        public boolean actionModeOpen;
+        public boolean mergeRightLatched;
+        public boolean mergeLeftLatched;
+        public boolean hasNormalMenuAnchor;
+        public final float[] normalMenuAnchorRect = new float[4];
+
+        // Scratch arrays for zero-alloc packing & geometry checks
+        private final int[] orderBuf = new int[MAX_AM_SLOTS];
+        private final float[] seedOut = new float[2];
+        private final float[] anchorBox = new float[4];
+        private final float[] targetBox = new float[4];
+        private final float[] packedRects = new float[MERGE_MAX * 4];
+        public final float[] packRightShapes = new float[MERGE_MAX * MERGE_STRIDE_EXT];
+        public final float[] packRightK = new float[MERGE_MAX];
+        public final float[] packRightScale = new float[MERGE_MAX];
+        public final float[] packRightBevel = new float[MERGE_MAX];
+        public int packRightCount;
+        public float packRightMaxK;
+
+        public final float[] packLeftShapes = new float[MERGE_MAX * MERGE_STRIDE_EXT];
+        public final float[] packLeftK = new float[MERGE_MAX];
+        public final float[] packLeftScale = new float[MERGE_MAX];
+        public final float[] packLeftBevel = new float[MERGE_MAX];
+        public int packLeftCount;
+        public float packLeftMaxK;
+
+        public ActionModeEngine() {
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                slots[i] = new AmSlot();
+            }
+        }
+
+        public float factor() {
+            if (fanActive) {
+                return GlassMorphMath.clamp01(fanState[0]);
+            }
+            return actionModeOpen ? 1f : 0f;
+        }
+
+        public boolean isClosing() {
+            return fanActive && fanTarget < 0.5f;
+        }
+
+        public boolean isOpening() {
+            return fanActive && fanTarget >= 0.5f;
+        }
+
+        public boolean isAnimating() {
+            if (fanActive || pendingFanOpen) {
+                return true;
+            }
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                final AmSlot s = slots[i];
+                if (!s.active) {
+                    continue;
+                }
+                if (s.ghost
+                        || !GlassMorphMath.atRest(s.p[0], s.p[1], s.targetP)
+                        || !GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)
+                        || !GlassMorphMath.atRest(s.half[0], s.half[1], s.restHalf, 50f)
+                        || !GlassMorphMath.atRest(s.recoil[0], s.recoil[1], 0f)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Starts opening Action Mode. Arms {@link #pendingFanOpen} ONLY when opening from fully closed
+         * ({@code !fanActive && fanState[0] <= 0f && animated && hostReady}); mid-close reversals flip target to 1
+         * directly preserving velocity without blanking visible mid-flight pills.
+         */
+        public boolean requestOpen(boolean animated, boolean hostReady, boolean hasNormalMenu,
+                                   float menuL, float menuT, float menuR, float menuB) {
+            actionModeOpen = true;
+            hasNormalMenuAnchor = hasNormalMenu && menuR > menuL && menuB > menuT;
+            if (hasNormalMenuAnchor) {
+                normalMenuAnchorRect[0] = menuL;
+                normalMenuAnchorRect[1] = menuT;
+                normalMenuAnchorRect[2] = menuR;
+                normalMenuAnchorRect[3] = menuB;
+            } else {
+                Arrays.fill(normalMenuAnchorRect, 0f);
+            }
+            if (!animated || !hostReady) {
+                snapOpen();
+                return false;
+            }
+            if (fanActive && fanState[0] > 0f) {
+                // Reversing mid-close: keep live spring position & velocity, do NOT arm pendingFanOpen!
+                pendingFanOpen = false;
+                fanTarget = 1f;
+                return false;
+            }
+            fanActive = true;
+            pendingFanOpen = true;
+            fanState[0] = 0f;
+            fanState[1] = 0f;
+            fanTarget = 1f;
+            fanPeakT = 0f;
+            fanCoalesceKicked = false;
+            mergeRightLatched = false;
+            mergeLeftLatched = false;
+            return true;
+        }
+
+        /** Starts closing Action Mode outside-in. Returns true if animated close began, false if snapped immediately. */
+        public boolean requestClose(boolean animated) {
+            actionModeOpen = false;
+            pendingFanOpen = false;
+            if (!animated || (!fanActive && fanState[0] <= 0f && countActiveLiveSlots() == 0)) {
+                snapClosed();
+                return false;
+            }
+            if (!fanActive) {
+                fanActive = true;
+                fanState[0] = 1f;
+                fanState[1] = 0f;
+                fanPeakT = 1f;
+                fanCoalesceKicked = false;
+            }
+            fanTarget = 0f;
+            return true;
+        }
+
+        public void snapOpen() {
+            actionModeOpen = true;
+            pendingFanOpen = false;
+            fanActive = false;
+            fanState[0] = 1f;
+            fanState[1] = 0f;
+            fanTarget = 1f;
+            fanPeakT = 1f;
+            fanCoalesceKicked = false;
+            mergeRightLatched = false;
+            mergeLeftLatched = false;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                final AmSlot s = slots[i];
+                if (!s.active) {
+                    continue;
+                }
+                if (s.ghost) {
+                    s.clear();
+                } else {
+                    s.cx[0] = s.restCx;
+                    s.cx[1] = 0f;
+                    s.cy[0] = s.restCy;
+                    s.cy[1] = 0f;
+                    s.half[0] = s.restHalf;
+                    s.half[1] = 0f;
+                    s.p[0] = 1f;
+                    s.p[1] = 0f;
+                    s.targetP = 1f;
+                    s.recoil[0] = s.recoil[1] = 0f;
+                    s.landKicked = true;
+                    s.drawAlpha = 1f;
+                    s.drawScale = 1f;
+                    writeCircleRect(s.rect, s.restCx, s.restCy, s.restHalf);
+                }
+            }
+        }
+
+        public void snapClosed() {
+            actionModeOpen = false;
+            pendingFanOpen = false;
+            fanActive = false;
+            fanState[0] = 0f;
+            fanState[1] = 0f;
+            fanTarget = 0f;
+            fanPeakT = 0f;
+            fanCoalesceKicked = false;
+            mergeRightLatched = false;
+            mergeLeftLatched = false;
+            packRightCount = 0;
+            packLeftCount = 0;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                slots[i].clear();
+            }
+        }
+
+        public int findSlot(Object key) {
+            if (key == null) {
+                return -1;
+            }
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (slots[i].active && slots[i].key == key) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private int allocSlot() {
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (!slots[i].active) {
+                    return i;
+                }
+            }
+            // Evict the smallest-presence ghost if full
+            int bestGhost = -1;
+            float bestP = Float.MAX_VALUE;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (slots[i].active && slots[i].ghost && slots[i].p[0] < bestP) {
+                    bestP = slots[i].p[0];
+                    bestGhost = i;
+                }
+            }
+            if (bestGhost >= 0) {
+                slots[bestGhost].clear();
+                return bestGhost;
+            }
+            return -1;
+        }
+
+        public int countActiveLiveSlots() {
+            int n = 0;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (slots[i].active && !slots[i].ghost) {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        /**
+         * Synchronizes visible right-cluster Action Mode items against tracked slots.
+         * Call on the first post-layout pass (resolving {@link #pendingFanOpen}) and on every layout/draw while open.
+         * Items are sorted strictly by physical {@code restCx} descending (rightmost = anchor, never Locale RTL).
+         *
+         * @param allowDynamicSwaps true when Action Mode is open and settled enough to spawn ghost absorbs / emerges.
+         */
+        public void syncRightItems(Object[] keys, float[] restCx, float[] restCy, float[] restHalf,
+                                   int count, boolean allowDynamicSwaps, float matchScale) {
+            final boolean wasPending = pendingFanOpen;
+            if (wasPending && count > 0) {
+                pendingFanOpen = false;
+                for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                    slots[i].clear();
+                }
+            }
+
+            // Mark current live keys
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                slots[i].packedInMerge = false; // reused temporarily as "seen in this pass" flag
+            }
+
+            for (int k = 0; k < count; k++) {
+                final Object key = keys[k];
+                if (key == null) {
+                    continue;
+                }
+                int idx = findSlot(key);
+                if (idx >= 0) {
+                    final AmSlot s = slots[idx];
+                    s.packedInMerge = true;
+                    s.restCx = restCx[k];
+                    s.restCy = restCy[k];
+                    s.restHalf = restHalf[k];
+                    if (s.ghost) {
+                        // Seamless revival of absorbing ghost back to live!
+                        s.ghost = false;
+                        s.ghostAnchorKey = null;
+                        s.targetP = 1f;
+                        s.landKicked = s.p[0] >= GlassMorphMath.FAN_LAND_TRIGGER_P;
+                    } else if (!allowDynamicSwaps && !fanActive) {
+                        s.cx[0] = s.restCx;
+                        s.cx[1] = 0f;
+                        s.cy[0] = s.restCy;
+                        s.cy[1] = 0f;
+                        s.half[0] = s.restHalf;
+                        s.half[1] = 0f;
+                        s.p[0] = 1f;
+                        s.p[1] = 0f;
+                        s.targetP = 1f;
+                    }
+                } else {
+                    idx = allocSlot();
+                    if (idx < 0) {
+                        continue;
+                    }
+                    final AmSlot s = slots[idx];
+                    s.clear();
+                    s.active = true;
+                    s.key = key;
+                    s.packedInMerge = true;
+                    s.restCx = restCx[k];
+                    s.restCy = restCy[k];
+                    s.restHalf = restHalf[k];
+                    s.targetP = 1f;
+                    if (wasPending || (fanActive && fanTarget >= 0.5f && fanState[0] <= 0.02f)) {
+                        s.cx[0] = s.restCx;
+                        s.cy[0] = s.restCy;
+                        s.half[0] = s.restHalf;
+                        s.p[0] = 0f;
+                        s.landKicked = false;
+                    } else if (allowDynamicSwaps) {
+                        // Brand-new item appearing while Action Mode is already open: emerge from nearest live neighbor.
+                        final int neigh = findNearestVisibleSlot(keys, restCx, count, k);
+                        if (neigh >= 0) {
+                            final float nCx = restCx[neigh], nCy = restCy[neigh], nHalf = restHalf[neigh];
+                            writeCircleRect(anchorBox, nCx, nCy, nHalf);
+                            writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
+                            final float seedHalf = Math.min(nHalf, s.restHalf * matchScale);
+                            GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, seedHalf,
+                                    GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                            s.cx[0] = seedOut[0];
+                            s.cy[0] = seedOut[1];
+                            s.half[0] = seedHalf;
+                            s.p[0] = 0f;
+                            s.landKicked = false;
+                        } else {
+                            s.cx[0] = s.restCx;
+                            s.cy[0] = s.restCy;
+                            s.half[0] = s.restHalf * ABSENT_ANCHOR_START_SCALE;
+                            s.p[0] = 0f;
+                            s.landKicked = false;
+                        }
+                    } else {
+                        s.cx[0] = s.restCx;
+                        s.cy[0] = s.restCy;
+                        s.half[0] = s.restHalf;
+                        s.p[0] = 1f;
+                        s.landKicked = true;
+                    }
+                    s.prevCx = s.cx[0];
+                    s.prevCy = s.cy[0];
+                    s.prevHalf = s.half[0];
+                    s.hasPrev = true;
+                }
+            }
+
+            // Any previously live slot missing in this pass becomes a ghost slot (if dynamic swaps allowed) or clears.
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                final AmSlot s = slots[i];
+                if (!s.active || s.ghost || s.packedInMerge) {
+                    continue;
+                }
+                if (allowDynamicSwaps && s.hasPrev) {
+                    s.ghost = true;
+                    s.targetP = 0f;
+                    s.recoil[0] = s.recoil[1] = 0f;
+                    // Seed ghost at its pre-collapse resting position so LinearLayout shift doesn't teleport it
+                    if (GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)) {
+                        s.cx[0] = s.prevCx;
+                        s.cy[0] = s.prevCy;
+                        s.half[0] = s.prevHalf;
+                    }
+                    s.ghostAnchorKey = pickGhostAnchorKey(s.cx[0], keys, restCx, count);
+                } else {
+                    s.clear();
+                }
+            }
+
+            // Revalidate existing ghost anchor keys against surviving visible items
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                final AmSlot s = slots[i];
+                if (s.active && s.ghost) {
+                    if (s.ghostAnchorKey == null || findSlot(s.ghostAnchorKey) < 0 || slots[findSlot(s.ghostAnchorKey)].ghost) {
+                        s.ghostAnchorKey = pickGhostAnchorKey(s.cx[0], keys, restCx, count);
+                    }
+                }
+            }
+
+            // Assign physical right-to-left fanOrder among live slots (0 = rightmost anchor, 1 = next left, ...)
+            int liveCount = 0;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (slots[i].active && !slots[i].ghost) {
+                    orderBuf[liveCount++] = i;
+                }
+            }
+            for (int a = 0; a < liveCount; a++) {
+                for (int b = a + 1; b < liveCount; b++) {
+                    if (slots[orderBuf[b]].restCx > slots[orderBuf[a]].restCx) {
+                        final int tmp = orderBuf[a];
+                        orderBuf[a] = orderBuf[b];
+                        orderBuf[b] = tmp;
+                    }
+                }
+            }
+            for (int rank = 0; rank < liveCount; rank++) {
+                slots[orderBuf[rank]].fanOrder = rank;
+            }
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                slots[i].packedInMerge = false;
+            }
+        }
+
+        private static int findNearestVisibleSlot(Object[] keys, float[] restCx, int count, int excludeIdx) {
+            final float targetX = restCx[excludeIdx];
+            int bestRight = -1;
+            float bestRightDist = Float.MAX_VALUE;
+            int bestAny = -1;
+            float bestAnyDist = Float.MAX_VALUE;
+            for (int i = 0; i < count; i++) {
+                if (i == excludeIdx || keys[i] == null) {
+                    continue;
+                }
+                final float dx = restCx[i] - targetX;
+                final float absDx = Math.abs(dx);
+                if (dx > 0f && absDx < bestRightDist) {
+                    bestRightDist = absDx;
+                    bestRight = i;
+                }
+                if (absDx < bestAnyDist) {
+                    bestAnyDist = absDx;
+                    bestAny = i;
+                }
+            }
+            return bestRight >= 0 ? bestRight : bestAny;
+        }
+
+        /** Picks nearest surviving right-side neighbor, falling back to nearest left-side neighbor, else null. */
+        private static Object pickGhostAnchorKey(float ghostX, Object[] keys, float[] restCx, int count) {
+            Object bestRight = null;
+            float bestRightDist = Float.MAX_VALUE;
+            Object bestAny = null;
+            float bestAnyDist = Float.MAX_VALUE;
+            for (int i = 0; i < count; i++) {
+                if (keys[i] == null) {
+                    continue;
+                }
+                final float dx = restCx[i] - ghostX;
+                final float absDx = Math.abs(dx);
+                if (dx >= 0f && absDx < bestRightDist) {
+                    bestRightDist = absDx;
+                    bestRight = keys[i];
+                }
+                if (absDx < bestAnyDist) {
+                    bestAnyDist = absDx;
+                    bestAny = keys[i];
+                }
+            }
+            return bestRight != null ? bestRight : bestAny;
+        }
+
+        /** Result flags returned by {@link #step}. */
+        public static final class StepResult {
+            public boolean alive;
+            public boolean reachedOpen;
+            public boolean reachedClose;
+            public boolean kickNormalMenuCoalesce;
+            public boolean kickNormalBackCoalesce;
+        }
+
+        /**
+         * Advances Action Mode master fan + dynamic slots + radial recoils by normalized {@code dt}.
+         */
+        public void step(float dt, float smoothPx, LiquidGlassPreset preset, StepResult out) {
+            out.alive = false;
+            out.reachedOpen = false;
+            out.reachedClose = false;
+            out.kickNormalMenuCoalesce = false;
+            out.kickNormalBackCoalesce = false;
+
+            if (pendingFanOpen) {
+                out.alive = true;
+                return;
+            }
+
+            final float rk = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+            final float rz = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
+            final float openK = GlassMorphMath.fanStiffness(preset.stiffness);
+            final float openZ = GlassMorphMath.fanDamping(preset.damping);
+            final float closeK = GlassMorphMath.fanCloseStiffness(preset.stiffness);
+            final float closeZ = GlassMorphMath.fanCloseDamping(preset.damping);
+            final float matchScale = preset.matchScale;
+
+            // 1. Step master Action Mode fan spring
+            if (fanActive) {
+                final float prevT = fanState[0];
+                final boolean closing = fanTarget < 0.5f;
+                GlassMorphMath.springStep(fanState, 0, fanTarget,
+                        closing ? closeK : openK, closing ? closeZ : openZ, dt);
+                fanPeakT = Math.max(fanPeakT, fanState[0]);
+                if (closing && fanState[0] <= 0f) {
+                    fanState[0] = 0f;
+                    fanState[1] = 0f;
+                }
+                if (!closing && fanState[0] >= GlassMorphMath.FAN_COALESCE_MIN_PEAK_T) {
+                    fanCoalesceKicked = false;
+                }
+                if (GlassMorphMath.shouldKickFanCoalesce(closing, fanCoalesceKicked, fanPeakT, prevT, fanState[0])) {
+                    fanCoalesceKicked = true;
+                    if (hasNormalMenuAnchor) {
+                        out.kickNormalMenuCoalesce = true;
+                    }
+                    out.kickNormalBackCoalesce = true;
+                }
+
+                final boolean reachedOpen = !closing && (GlassMorphMath.atRest(fanState[0], fanState[1], 1f)
+                        || (GlassMorphMath.fanProgress(fanState[0], 1f) >= 0.9997f && Math.abs(fanState[1]) <= 0.05f));
+                final float t = reachedOpen ? 1f : GlassMorphMath.clamp01(fanState[0]);
+
+                // Apply master fan geometry to all live right-cluster slots
+                final int liveCount = collectLiveOrder();
+                final int fanMembers = Math.max(0, liveCount - 1);
+                if (liveCount > 0) {
+                    final AmSlot anchor = slots[orderBuf[0]];
+                    computeRightAnchorBox(anchor, t, anchorBox);
+                    anchor.cx[0] = (anchorBox[0] + anchorBox[2]) * 0.5f;
+                    anchor.cy[0] = (anchorBox[1] + anchorBox[3]) * 0.5f;
+                    anchor.half[0] = Math.min(anchorBox[2] - anchorBox[0], anchorBox[3] - anchorBox[1]) * 0.5f;
+                    anchor.p[0] = t;
+                    anchor.rect[0] = anchorBox[0];
+                    anchor.rect[1] = anchorBox[1];
+                    anchor.rect[2] = anchorBox[2];
+                    anchor.rect[3] = anchorBox[3];
+                    anchor.drawAlpha = actionModeAnchorAlpha(t, hasNormalMenuAnchor);
+                    anchor.drawScale = hasNormalMenuAnchor ? 1f : absentAnchorScale(t);
+
+                    final float anchorDiam = Math.max(1f, Math.min(anchorBox[2] - anchorBox[0], anchorBox[3] - anchorBox[1]));
+                    for (int m = 0; m < fanMembers; m++) {
+                        final AmSlot s = slots[orderBuf[m + 1]];
+                        final float th = GlassMorphMath.fanThreshold(m, fanMembers);
+                        final float prevPi = GlassMorphMath.fanProgress(prevT, th);
+                        final float pi = GlassMorphMath.fanProgress(t, th);
+                        if (!closing) {
+                            if (GlassMorphMath.shouldKickFanLand(true, s.landKicked, prevPi, pi)) {
+                                s.landKicked = true;
+                                s.recoil[1] = Math.min(MAX_RECOIL_VELOCITY, s.recoil[1] + GlassMorphMath.RECOIL_LAND_KICK);
+                            }
+                        } else if (pi < GlassMorphMath.FAN_LAND_TRIGGER_P) {
+                            s.landKicked = false;
+                        }
+
+                        final float seedHalf = Math.min(anchorDiam * 0.5f, s.restHalf * matchScale);
+                        writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
+                        GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, seedHalf,
+                                GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                        s.cx[0] = GlassMorphMath.lerp(seedOut[0], s.restCx, pi);
+                        s.cy[0] = GlassMorphMath.lerp(seedOut[1], s.restCy, pi);
+                        s.half[0] = GlassMorphMath.lerp(seedHalf, s.restHalf, pi);
+                        s.p[0] = pi;
+                        final float distToAnchor = (float) Math.hypot(s.cx[0] - anchor.cx[0], s.cy[0] - anchor.cy[0]);
+                        final float clearance = GlassMorphMath.fanAnchorClearance(distToAnchor, s.restHalf * 2f);
+                        s.drawAlpha = GlassMorphMath.contentAlpha(pi, !closing, false) * clearance;
+                        s.drawScale = s.restHalf > 0f ? (s.half[0] / s.restHalf) : 1f;
+                        writeCircleRect(s.rect, s.cx[0], s.cy[0], s.half[0]);
+                    }
+                }
+
+                // Step child recoils during fan
+                stepSlotRecoils(dt, rk, rz);
+
+                final boolean allSubmerged = closing && allFanMembersSubmerged(smoothPx);
+                final boolean reachedClose = closing && (fanState[0] <= 0f
+                        || GlassMorphMath.atRest(fanState[0], fanState[1], 0f)
+                        || (fanState[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                                && Math.abs(fanState[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V)
+                        || allSubmerged);
+
+                if (reachedOpen) {
+                    fanActive = false;
+                    fanState[0] = 1f;
+                    fanState[1] = 0f;
+                    out.reachedOpen = true;
+                    for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                        final AmSlot s = slots[i];
+                        if (s.active && !s.ghost) {
+                            s.cx[0] = s.restCx;
+                            s.cx[1] = 0f;
+                            s.cy[0] = s.restCy;
+                            s.cy[1] = 0f;
+                            s.half[0] = s.restHalf;
+                            s.half[1] = 0f;
+                            s.p[0] = 1f;
+                            s.p[1] = 0f;
+                            s.targetP = 1f;
+                            s.drawAlpha = 1f;
+                            s.drawScale = 1f;
+                            writeCircleRect(s.rect, s.restCx, s.restCy, s.restHalf);
+                        }
+                    }
+                } else if (reachedClose) {
+                    if (!fanCoalesceKicked && fanPeakT >= GlassMorphMath.FAN_COALESCE_MIN_PEAK_T) {
+                        fanCoalesceKicked = true;
+                        if (hasNormalMenuAnchor) {
+                            out.kickNormalMenuCoalesce = true;
+                        }
+                        out.kickNormalBackCoalesce = true;
+                    }
+                    snapClosed();
+                    out.reachedClose = true;
+                    return;
+                } else {
+                    out.alive = true;
+                }
+            } else if (actionModeOpen) {
+                // 2. Dynamic in-Action-Mode swaps & slides (live items + absorbing ghosts)
+                for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                    final AmSlot s = slots[i];
+                    if (!s.active) {
+                        continue;
+                    }
+                    if (!s.ghost) {
+                        final float prevP = s.p[0];
+                        GlassMorphMath.springStep(s.cx, 0, s.restCx, openK, openZ, dt);
+                        GlassMorphMath.springStep(s.cy, 0, s.restCy, openK, openZ, dt);
+                        GlassMorphMath.springStep(s.half, 0, s.restHalf, openK, openZ, dt);
+                        GlassMorphMath.springStep(s.p, 0, s.targetP, openK, openZ, dt);
+                        if (GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)) {
+                            s.cx[0] = s.restCx;
+                            s.cx[1] = 0f;
+                        }
+                        if (GlassMorphMath.atRest(s.cy[0], s.cy[1], s.restCy, 300f)) {
+                            s.cy[0] = s.restCy;
+                            s.cy[1] = 0f;
+                        }
+                        if (GlassMorphMath.atRest(s.half[0], s.half[1], s.restHalf, 50f)) {
+                            s.half[0] = s.restHalf;
+                            s.half[1] = 0f;
+                        }
+                        if (GlassMorphMath.atRest(s.p[0], s.p[1], s.targetP)) {
+                            s.p[0] = s.targetP;
+                            s.p[1] = 0f;
+                        }
+                        if (GlassMorphMath.shouldKickFanLand(true, s.landKicked, prevP, s.p[0])) {
+                            s.landKicked = true;
+                            s.recoil[1] = Math.min(MAX_RECOIL_VELOCITY, s.recoil[1] + GlassMorphMath.RECOIL_LAND_KICK);
+                        }
+                        final float curP = GlassMorphMath.clamp01(s.p[0]);
+                        s.drawAlpha = curP >= 0.996f ? 1f : GlassMorphMath.contentAlpha(curP, true, false);
+                        s.drawScale = s.restHalf > 0f ? (s.half[0] / s.restHalf) : 1f;
+                        final float recScale = 1f + s.recoil[0];
+                        writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0] * recScale));
+                        s.prevCx = s.restCx;
+                        s.prevCy = s.restCy;
+                        s.prevHalf = s.restHalf;
+                        s.hasPrev = true;
+                    }
+                }
+                // Step ghosts after live anchors so ghosts converge into live anchor positions
+                for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                    final AmSlot s = slots[i];
+                    if (!s.active || !s.ghost) {
+                        continue;
+                    }
+                    final int anchorIdx = s.ghostAnchorKey != null ? findSlot(s.ghostAnchorKey) : -1;
+                    final AmSlot anchor = (anchorIdx >= 0 && !slots[anchorIdx].ghost) ? slots[anchorIdx] : null;
+                    final float targetX, targetY, targetHalf;
+                    if (anchor != null) {
+                        writeCircleRect(anchorBox, anchor.cx[0], anchor.cy[0], anchor.half[0]);
+                        writeCircleRect(targetBox, s.cx[0], s.cy[0], s.half[0]);
+                        targetHalf = Math.min(anchor.half[0], s.restHalf * matchScale);
+                        GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, targetHalf,
+                                GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                        targetX = seedOut[0];
+                        targetY = seedOut[1];
+                    } else {
+                        targetX = s.cx[0];
+                        targetY = s.cy[0];
+                        targetHalf = s.restHalf * ABSENT_ANCHOR_START_SCALE;
+                    }
+                    GlassMorphMath.springStep(s.cx, 0, targetX, closeK, closeZ, dt);
+                    GlassMorphMath.springStep(s.cy, 0, targetY, closeK, closeZ, dt);
+                    GlassMorphMath.springStep(s.half, 0, targetHalf, closeK, closeZ, dt);
+                    GlassMorphMath.springStep(s.p, 0, 0f, closeK, closeZ, dt);
+                    if (s.p[0] <= 0f) {
+                        s.p[0] = 0f;
+                        s.p[1] = 0f;
+                    }
+                    writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
+                    final boolean finished;
+                    if (anchor != null) {
+                        writeCircleRect(anchorBox, anchor.cx[0], anchor.cy[0], anchor.half[0]);
+                        final float margin = GlassMorphMath.containmentMargin(s.rect, anchorBox);
+                        final float kPx = GlassMorphMath.mergeK(smoothPx, s.p[0]);
+                        finished = s.p[0] <= 0f
+                                || GlassMorphMath.canFinishAbsorb(s.p[0], 0f, margin, kPx, 0.01f);
+                        if (finished) {
+                            anchor.recoil[1] = Math.min(MAX_RECOIL_VELOCITY,
+                                    anchor.recoil[1] + GlassMorphMath.RECOIL_COALESCE_KICK * 0.7f);
+                        }
+                    } else {
+                        finished = s.p[0] <= 0.01f;
+                    }
+                    if (finished) {
+                        s.clear();
+                    }
+                }
+                stepSlotRecoils(dt, rk, rz);
+            }
+
+            if (isAnimating()) {
+                out.alive = true;
+            }
+        }
+
+        private void stepSlotRecoils(float dt, float rk, float rz) {
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                final AmSlot s = slots[i];
+                if (!s.active) {
+                    continue;
+                }
+                if (s.ghost) {
+                    s.recoil[0] = s.recoil[1] = 0f;
+                    continue;
+                }
+                if (GlassMorphMath.atRest(s.recoil[0], s.recoil[1], 0f)) {
+                    s.recoil[0] = 0f;
+                    s.recoil[1] = 0f;
+                    continue;
+                }
+                GlassMorphMath.springStep(s.recoil, 0, 0f, rk, rz, dt);
+                if (GlassMorphMath.atRest(s.recoil[0], s.recoil[1], 0f)) {
+                    s.recoil[0] = 0f;
+                    s.recoil[1] = 0f;
+                }
+            }
+        }
+
+        private void computeRightAnchorBox(AmSlot anchor, float t, float[] outBox) {
+            final float recScale = 1f + anchor.recoil[0];
+            final float endHalf = Math.max(1f, anchor.restHalf * recScale);
+            if (hasNormalMenuAnchor) {
+                final float u = GlassMorphMath.clamp01(t);
+                outBox[0] = GlassMorphMath.lerp(normalMenuAnchorRect[0], anchor.restCx - endHalf, u);
+                outBox[1] = GlassMorphMath.lerp(normalMenuAnchorRect[1], anchor.restCy - endHalf, u);
+                outBox[2] = GlassMorphMath.lerp(normalMenuAnchorRect[2], anchor.restCx + endHalf, u);
+                outBox[3] = GlassMorphMath.lerp(normalMenuAnchorRect[3], anchor.restCy + endHalf, u);
+            } else {
+                final float h = endHalf * absentAnchorScale(t);
+                writeCircleRect(outBox, anchor.restCx, anchor.restCy, h);
+            }
+        }
+
+        private boolean allFanMembersSubmerged(float smoothPx) {
+            final int liveCount = collectLiveOrder();
+            if (liveCount <= 1) {
+                return fanState[0] <= 0.01f;
+            }
+            final AmSlot anchor = slots[orderBuf[0]];
+            anchorBox[0] = anchor.rect[0];
+            anchorBox[1] = anchor.rect[1];
+            anchorBox[2] = anchor.rect[2];
+            anchorBox[3] = anchor.rect[3];
+            for (int m = 1; m < liveCount; m++) {
+                final AmSlot s = slots[orderBuf[m]];
+                final float margin = GlassMorphMath.containmentMargin(s.rect, anchorBox);
+                final float absorbK = GlassMorphMath.mergeK(smoothPx, s.p[0]);
+                if (!GlassMorphMath.canFinishAbsorb(s.p[0], 0f, margin, absorbK, 0.01f)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private int collectLiveOrder() {
+            int n = 0;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (slots[i].active && !slots[i].ghost) {
+                    orderBuf[n++] = i;
+                }
+            }
+            for (int a = 0; a < n; a++) {
+                for (int b = a + 1; b < n; b++) {
+                    if (slots[orderBuf[b]].fanOrder < slots[orderBuf[a]].fanOrder) {
+                        final int tmp = orderBuf[a];
+                        orderBuf[a] = orderBuf[b];
+                        orderBuf[b] = tmp;
+                    }
+                }
+            }
+            return n;
+        }
+
+        /**
+         * Packs up to {@link #MERGE_MAX} right-cluster shapes (prioritizing anchor + moving/ghost/nearest slots)
+         * into {@link #packRightShapes} with {@link GlassMorphMath#shouldKeepMergeSession} hysteresis.
+         * Returns true when {@code mergeGlassRight} should draw this frame.
+         */
+        public boolean packRightCluster(float smoothPx, float density, float thicknessDp, int role) {
+            packRightCount = 0;
+            packRightMaxK = 0f;
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                slots[i].packedInMerge = false;
+            }
+            if (pendingFanOpen) {
+                mergeRightLatched = false;
+                return false;
+            }
+
+            // Collect candidate indices: anchor (fanOrder 0), then absorbing ghosts, then moving/nearest live items in fanOrder.
+            int candCount = 0;
+            final int liveCount = collectLiveOrder();
+            if (liveCount > 0) {
+                orderBuf[candCount++] = orderBuf[0]; // anchor always first
+            }
+            for (int i = 0; i < MAX_AM_SLOTS && candCount < MERGE_MAX; i++) {
+                if (slots[i].active && slots[i].ghost) {
+                    orderBuf[candCount++] = i;
+                }
+            }
+            for (int r = 1; r < liveCount && candCount < MERGE_MAX; r++) {
+                final int slotIdx = findLiveByFanOrder(r);
+                if (slotIdx < 0 || containsInt(orderBuf, candCount, slotIdx)) {
+                    continue;
+                }
+                final AmSlot s = slots[slotIdx];
+                if (s.p[0] < 0.995f || !GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)) {
+                    orderBuf[candCount++] = slotIdx;
+                }
+            }
+            // Fill remaining budget up to MERGE_MAX with nearest resting live slots in fanOrder
+            for (int r = 1; r < liveCount && candCount < MERGE_MAX; r++) {
+                final int slotIdx = findLiveByFanOrder(r);
+                if (slotIdx < 0 || containsInt(orderBuf, candCount, slotIdx)) {
+                    continue;
+                }
+                orderBuf[candCount++] = slotIdx;
+            }
+
+            if (candCount <= 1) {
+                mergeRightLatched = false;
+                return false;
+            }
+
+            boolean anyUnseparated = false;
+            boolean anyActiveTransition = fanActive;
+            boolean anyAbsorbing = isClosing();
+            Arrays.fill(packRightK, 0f);
+
+            for (int i = 0; i < candCount; i++) {
+                final AmSlot si = slots[orderBuf[i]];
+                if (si.ghost) {
+                    anyAbsorbing = true;
+                    anyActiveTransition = true;
+                } else if (si.p[0] < 0.995f || !GlassMorphMath.atRest(si.cx[0], si.cx[1], si.restCx, 300f)) {
+                    anyActiveTransition = true;
+                }
+            }
+
+            // Pairwise bridgeRadius & overlap check
+            for (int i = 0; i < candCount; i++) {
+                final AmSlot si = slots[orderBuf[i]];
+                for (int j = i + 1; j < candCount; j++) {
+                    final AmSlot sj = slots[orderBuf[j]];
+                    final float gap = GlassMorphMath.edgeGap(si.rect, sj.rect);
+                    final boolean contained = GlassMorphMath.isContainedIn(si.rect, sj.rect)
+                            || GlassMorphMath.isContainedIn(sj.rect, si.rect);
+                    final boolean subPair = isSubmergedFanPair(fanActive, si.p[0], fanActive, sj.p[0], contained);
+                    final float minP = Math.min(si.p[0], sj.p[0]);
+                    float pairK = subPair ? 0f : GlassMorphMath.bridgeRadius(smoothPx, minP, gap);
+                    if (gap <= 0f && !subPair) {
+                        pairK = Math.max(pairK, GlassMorphMath.bridgeRadius(smoothPx, Math.max(minP, 0.5f), gap));
+                    }
+                    if (pairK > 0f) {
+                        packRightK[i] = Math.max(packRightK[i], pairK);
+                        packRightK[j] = Math.max(packRightK[j], pairK);
+                        packRightMaxK = Math.max(packRightMaxK, pairK);
+                    }
+                    if (GlassMorphMath.shouldMergePair(pairK, gap)) {
+                        anyUnseparated = true;
+                    }
+                }
+            }
+
+            final boolean keep = GlassMorphMath.shouldKeepMergeSession(
+                    mergeRightLatched, anyUnseparated, false, anyAbsorbing, anyActiveTransition, packRightMaxK);
+            mergeRightLatched = keep;
+            if (!keep) {
+                return false;
+            }
+
+            packRightCount = candCount;
+            for (int i = 0; i < candCount; i++) {
+                final AmSlot s = slots[orderBuf[i]];
+                s.packedInMerge = true;
+                final float l = s.rect[0], t = s.rect[1], r = s.rect[2], b = s.rect[3];
+                final float w = Math.max(1f, r - l), h = Math.max(1f, b - t);
+                final float rad = Math.min(w, h) * 0.5f;
+                final int o = i * MERGE_STRIDE_EXT;
+                packRightShapes[o] = l;
+                packRightShapes[o + 1] = t;
+                packRightShapes[o + 2] = r;
+                packRightShapes[o + 3] = b;
+                packRightShapes[o + 4] = rad;
+                packRightShapes[o + 5] = 0f;
+                packRightShapes[o + 6] = 0f;
+                packRightShapes[o + 7] = 0f;
+                packRightShapes[o + 8] = 0f;
+                packRightShapes[o + 9] = 1f;
+                packRightShapes[o + 10] = 0f;
+                packRightShapes[o + 11] = rad;
+                packRightShapes[o + 12] = rad;
+                packRightShapes[o + 13] = rad;
+                packRightShapes[o + 14] = rad;
+                packRightShapes[o + 15] = role;
+                final float refSide = Math.max(1f, s.restHalf * 2f);
+                packRightScale[i] = GlassMorphMath.clamp01(Math.min(w, h) / refSide);
+                packRightBevel[i] = Math.min(Math.min(w, h) * 0.45f, thicknessDp * density);
+                final int ro = i * 4;
+                packedRects[ro] = l;
+                packedRects[ro + 1] = t;
+                packedRects[ro + 2] = r;
+                packedRects[ro + 3] = b;
+            }
+            return true;
+        }
+
+        /**
+         * Returns true if an overflow ({@code > MERGE_MAX}) slot overlaps any packed {@code mergeGlassRight} shape
+         * and must suppress its standalone {@code actionModePills} draw to prevent Venn double-overdraw.
+         */
+        public boolean shouldSuppressOverflowSlot(AmSlot slot) {
+            if (slot == null || !slot.active) {
+                return true;
+            }
+            if (slot.packedInMerge) {
+                return true;
+            }
+            if (!mergeRightLatched || packRightCount <= 0) {
+                return false;
+            }
+            for (int i = 0; i < packRightCount; i++) {
+                final int ro = i * 4;
+                anchorBox[0] = packedRects[ro];
+                anchorBox[1] = packedRects[ro + 1];
+                anchorBox[2] = packedRects[ro + 2];
+                anchorBox[3] = packedRects[ro + 3];
+                if (GlassMorphMath.edgeGap(slot.rect, anchorBox) <= 0f) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Packs the Left Action Mode cluster (anchor {@code back} or {@code close} + optional emerging
+         * {@code counter} / separated {@code close}, {@code <= 3} shapes) into {@link #packLeftShapes}.
+         */
+        public boolean packLeftCluster(float[] anchorRect, boolean hasAnchor,
+                                       float[] counterRestRect, boolean hasCounter,
+                                       float[] extraCloseRestRect, boolean hasExtraClose,
+                                       float smoothPx, float density, float thicknessDp, int role,
+                                       float matchScale, float[] outCounterRect, float[] outExtraCloseRect) {
+            packLeftCount = 0;
+            packLeftMaxK = 0f;
+            if (!fanActive || pendingFanOpen || !hasAnchor) {
+                mergeLeftLatched = false;
+                if (hasCounter && outCounterRect != null) {
+                    System.arraycopy(counterRestRect, 0, outCounterRect, 0, 4);
+                }
+                if (hasExtraClose && outExtraCloseRect != null) {
+                    System.arraycopy(extraCloseRestRect, 0, outExtraCloseRect, 0, 4);
+                }
+                return false;
+            }
+            final float t = GlassMorphMath.clamp01(fanState[0]);
+            final float pi = GlassMorphMath.fanProgress(t, 1f);
+            final float aH = Math.max(1f, anchorRect[3] - anchorRect[1]);
+
+            int n = 0;
+            packLeftRect(n++, anchorRect, 1f, 0f, density, thicknessDp, role);
+
+            if (hasCounter) {
+                final float cRestW = Math.max(1f, counterRestRect[2] - counterRestRect[0]);
+                final float cRestH = Math.max(1f, counterRestRect[3] - counterRestRect[1]);
+                final float seedSide = Math.min(aH, cRestH * matchScale);
+                GlassMorphMath.emergeSeedAnchor(anchorRect, counterRestRect, seedSide * 0.5f,
+                        GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                final float cRestCx = (counterRestRect[0] + counterRestRect[2]) * 0.5f;
+                final float cRestCy = (counterRestRect[1] + counterRestRect[3]) * 0.5f;
+                final float curCx = GlassMorphMath.lerp(seedOut[0], cRestCx, pi);
+                final float curCy = GlassMorphMath.lerp(seedOut[1], cRestCy, pi);
+                final float curW = GlassMorphMath.lerp(seedSide, cRestW, pi);
+                final float curH = GlassMorphMath.lerp(seedSide, cRestH, pi);
+                targetBox[0] = curCx - curW * 0.5f;
+                targetBox[1] = curCy - curH * 0.5f;
+                targetBox[2] = curCx + curW * 0.5f;
+                targetBox[3] = curCy + curH * 0.5f;
+                if (outCounterRect != null) {
+                    System.arraycopy(targetBox, 0, outCounterRect, 0, 4);
+                }
+                final float gap = GlassMorphMath.edgeGap(anchorRect, targetBox);
+                final boolean contained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
+                final float k = contained ? 0f : GlassMorphMath.bridgeRadius(smoothPx, pi, gap);
+                packLeftK[0] = Math.max(packLeftK[0], k);
+                packLeftK[n] = k;
+                packLeftMaxK = Math.max(packLeftMaxK, k);
+                packLeftRect(n++, targetBox, GlassMorphMath.clamp01(curH / cRestH), k, density, thicknessDp, role);
+            }
+
+            if (hasExtraClose && n < MERGE_MAX) {
+                final float eRestW = Math.max(1f, extraCloseRestRect[2] - extraCloseRestRect[0]);
+                final float eRestH = Math.max(1f, extraCloseRestRect[3] - extraCloseRestRect[1]);
+                final float seedSide = Math.min(aH, eRestH * matchScale);
+                GlassMorphMath.emergeSeedAnchor(anchorRect, extraCloseRestRect, seedSide * 0.5f,
+                        GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                final float eRestCx = (extraCloseRestRect[0] + extraCloseRestRect[2]) * 0.5f;
+                final float eRestCy = (extraCloseRestRect[1] + extraCloseRestRect[3]) * 0.5f;
+                final float curCx = GlassMorphMath.lerp(seedOut[0], eRestCx, pi);
+                final float curCy = GlassMorphMath.lerp(seedOut[1], eRestCy, pi);
+                final float curW = GlassMorphMath.lerp(seedSide, eRestW, pi);
+                final float curH = GlassMorphMath.lerp(seedSide, eRestH, pi);
+                targetBox[0] = curCx - curW * 0.5f;
+                targetBox[1] = curCy - curH * 0.5f;
+                targetBox[2] = curCx + curW * 0.5f;
+                targetBox[3] = curCy + curH * 0.5f;
+                if (outExtraCloseRect != null) {
+                    System.arraycopy(targetBox, 0, outExtraCloseRect, 0, 4);
+                }
+                final float gap = GlassMorphMath.edgeGap(anchorRect, targetBox);
+                final boolean contained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
+                final float k = contained ? 0f : GlassMorphMath.bridgeRadius(smoothPx, pi, gap);
+                packLeftK[0] = Math.max(packLeftK[0], k);
+                packLeftK[n] = k;
+                packLeftMaxK = Math.max(packLeftMaxK, k);
+                packLeftRect(n++, targetBox, GlassMorphMath.clamp01(curH / eRestH), k, density, thicknessDp, role);
+            }
+
+            if (n <= 1) {
+                mergeLeftLatched = false;
+                return false;
+            }
+            final boolean anyUnsep = packLeftMaxK > GlassMorphMath.MERGE_EXIT_K_PX
+                    || (hasCounter && outCounterRect != null && GlassMorphMath.edgeGap(anchorRect, outCounterRect) <= 0f);
+            final boolean keep = GlassMorphMath.shouldKeepMergeSession(
+                    mergeLeftLatched, anyUnsep, false, isClosing(), fanActive, packLeftMaxK);
+            mergeLeftLatched = keep;
+            if (!keep) {
+                return false;
+            }
+            packLeftCount = n;
+            return true;
+        }
+
+        private void packLeftRect(int idx, float[] r, float scale, float k, float density, float thicknessDp, int role) {
+            final float w = Math.max(1f, r[2] - r[0]);
+            final float h = Math.max(1f, r[3] - r[1]);
+            final float rad = Math.min(w, h) * 0.5f;
+            final int o = idx * MERGE_STRIDE_EXT;
+            packLeftShapes[o] = r[0];
+            packLeftShapes[o + 1] = r[1];
+            packLeftShapes[o + 2] = r[2];
+            packLeftShapes[o + 3] = r[3];
+            packLeftShapes[o + 4] = rad;
+            packLeftShapes[o + 5] = 0f;
+            packLeftShapes[o + 6] = 0f;
+            packLeftShapes[o + 7] = 0f;
+            packLeftShapes[o + 8] = 0f;
+            packLeftShapes[o + 9] = 1f;
+            packLeftShapes[o + 10] = 0f;
+            packLeftShapes[o + 11] = rad;
+            packLeftShapes[o + 12] = rad;
+            packLeftShapes[o + 13] = rad;
+            packLeftShapes[o + 14] = rad;
+            packLeftShapes[o + 15] = role;
+            packLeftK[idx] = k;
+            packLeftScale[idx] = scale;
+            packLeftBevel[idx] = Math.min(Math.min(w, h) * 0.45f, thicknessDp * density);
+        }
+
+        private int findLiveByFanOrder(int rank) {
+            for (int i = 0; i < MAX_AM_SLOTS; i++) {
+                if (slots[i].active && !slots[i].ghost && slots[i].fanOrder == rank) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static boolean containsInt(int[] arr, int len, int val) {
+            for (int i = 0; i < len; i++) {
+                if (arr[i] == val) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static void writeCircleRect(float[] out, float cx, float cy, float half) {
+            final float h = Math.max(0.5f, half);
+            out[0] = cx - h;
+            out[1] = cy - h;
+            out[2] = cx + h;
+            out[3] = cy + h;
+        }
+    }
+}

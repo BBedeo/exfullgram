@@ -1,0 +1,336 @@
+package app.exteraless.appearance.morph;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Unit invariants for {@link HeaderGlassMorphLogic}: tactile press ramp/latch/unscaled dt, circular vs wide pill scale,
+ * Action Mode single master-spring fan open/close pacing, mid-close reversal, absent-anchor materialize, dynamic
+ * ghost-slot absorb & revival, >6 tablet overflow suppression, pre-clamp durationScale, and zero-spin rest cleanup.
+ */
+public class HeaderGlassMorphLogicTest {
+
+    @Test
+    public void pressStateLiftsQuickTapSettlesCleanlyAndRespectsWidePillCap() {
+        assertEquals(1f, HeaderGlassMorphLogic.scaleForPill(Float.NaN, 100f, 100f, 0.032f), 1e-6f);
+        assertEquals(1f, HeaderGlassMorphLogic.scaleForPill(1f, 0f, 100f, 0.032f), 1e-6f);
+        assertEquals(1f, HeaderGlassMorphLogic.scaleForPill(1f, 100f, -5f, 0.032f), 1e-6f);
+
+        // Circular 46dp button gets full +8% PRESS_SCALE_DELTA; 346dp search bar stays <= +1.5%.
+        assertEquals(1f + GlassMorphMath.PRESS_SCALE_DELTA,
+                HeaderGlassMorphLogic.scaleForPill(1f, 138f, 138f, HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA), 1e-5f);
+        final float searchScale = HeaderGlassMorphLogic.scaleForPill(
+                1f, 1038f, 120f, HeaderGlassMorphLogic.SEARCH_FIELD_MAX_DELTA);
+        assertTrue("wide search scale overflowed cap: " + searchScale, searchScale > 1.005f && searchScale <= 1.0151f);
+        assertEquals(0.85f, HeaderGlassMorphLogic.elasticPressProgress(1f), 1e-6f);
+        assertEquals(0f, HeaderGlassMorphLogic.elasticPressProgress(Float.NaN), 1e-6f);
+
+        // Quick same-vsync tap latches until PRESS_MIN_TAP_LEVEL, then releases and settles to exact 0.
+        final HeaderGlassMorphLogic.PressState ps = new HeaderGlassMorphLogic.PressState(HeaderGlassMorphLogic.TOTAL_PRESS_SLOTS);
+        ps.setPressed(HeaderGlassMorphLogic.SLOT_MENU, true);
+        ps.setPressed(HeaderGlassMorphLogic.SLOT_MENU, false);
+        float peak = 0f;
+        boolean settled = false;
+        final float dt = 1f / 120f;
+        for (int f = 1; f <= 300; f++) {
+            final boolean alive = ps.step(dt);
+            peak = Math.max(peak, ps.level(HeaderGlassMorphLogic.SLOT_MENU));
+            if (!alive) {
+                settled = true;
+                break;
+            }
+        }
+        assertTrue("quick tap must reach PRESS_MIN_TAP_LEVEL: " + peak, peak >= GlassMorphMath.PRESS_MIN_TAP_LEVEL);
+        assertTrue("quick tap must settle cleanly without vsync spin", settled);
+        assertEquals(0f, ps.level(HeaderGlassMorphLogic.SLOT_MENU), 1e-6f);
+
+        // releaseImmediate (pass-through dispatchTouchEvent == false) does not hold latch.
+        ps.setPressed(HeaderGlassMorphLogic.SLOT_BACK, true);
+        ps.step(dt);
+        ps.releaseImmediate(HeaderGlassMorphLogic.SLOT_BACK);
+        float immediatePeak = ps.level(HeaderGlassMorphLogic.SLOT_BACK);
+        for (int f = 1; f <= 200; f++) {
+            ps.step(dt);
+            immediatePeak = Math.max(immediatePeak, ps.level(HeaderGlassMorphLogic.SLOT_BACK));
+        }
+        assertTrue("immediate release should stay tiny: " + immediatePeak, immediatePeak < GlassMorphMath.PRESS_MIN_TAP_LEVEL);
+        assertFalse("press state must be completely idle after release", ps.isAnimating());
+    }
+
+    @Test
+    public void normalizeMorphDtDividesBeforeClamping() {
+        // 1/60s at 0.25x duration scale -> 1/15s -> clamped to 1/30s (NOT 1/30s / 0.25 = 4/30s!)
+        final float dtSlow = HeaderGlassMorphLogic.normalizeMorphDt(1f / 60f, 0.25f);
+        assertEquals(HeaderGlassMorphLogic.MAX_STEP_DT, dtSlow, 1e-6f);
+        final float dtFast = HeaderGlassMorphLogic.normalizeMorphDt(1f / 120f, 1f);
+        assertEquals(1f / 120f, dtFast, 1e-6f);
+        assertEquals(0f, HeaderGlassMorphLogic.normalizeMorphDt(Float.NaN, 1f), 1e-6f);
+        assertEquals(HeaderGlassMorphLogic.MAX_STEP_DT, HeaderGlassMorphLogic.normalizeMorphDt(0.1f, 0f), 1e-6f);
+    }
+
+    @Test
+    public void actionModeFanOpenCloseSymmetryZeroReboundAndCoalesceTiming() {
+        final float density = 3f;
+        final float half = 22f * density;
+        final float cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final Object[] keys = {"pin", "mute", "archive", "delete", "other"};
+        // Physical X coordinates left -> right (rightmost "other" becomes fanOrder 0 anchor)
+        final float[] restCx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] restCy = {cy, cy, cy, cy, cy};
+        final float[] restHalf = {half, half, half, half, half};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // Request open from closed -> arms pendingFanOpen until first post-layout sync
+        assertTrue(eng.requestOpen(true, true, true, 336f * density - half, cy - half, 336f * density + half, cy + half));
+        assertTrue(eng.pendingFanOpen);
+
+        // First post-layout sync resolves pendingFanOpen & assigns physical right-to-left fanOrder
+        eng.syncRightItems(keys, restCx, restCy, restHalf, keys.length, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertFalse(eng.pendingFanOpen);
+        assertEquals(0, eng.slots[eng.findSlot("other")].fanOrder);
+        assertEquals(4, eng.slots[eng.findSlot("pin")].fanOrder);
+
+        final float dt = 1f / 120f;
+        float open08 = -1f, open96 = -1f, openEnd = -1f;
+        boolean sawMergeOpen = false;
+        for (int f = 1; f <= 300; f++) {
+            final float sec = f * dt;
+            eng.step(dt, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER)) {
+                sawMergeOpen = true;
+            }
+            if (open08 < 0f && eng.factor() >= 0.08f) {
+                open08 = sec;
+            }
+            if (open96 < 0f && eng.factor() >= 0.96f) {
+                open96 = sec;
+            }
+            if (res.reachedOpen) {
+                openEnd = sec;
+                break;
+            }
+        }
+        assertTrue("Action Mode open must engage Level B merge", sawMergeOpen);
+        assertTrue("Action Mode open did not settle: " + openEnd, openEnd > 0f && openEnd < 1.0f);
+
+        // Close outside-in: verify zero rebound, comparable visible flight, crisp tail, and single coalesce kick
+        assertTrue(eng.requestClose(true));
+        float prevT = 1f;
+        float close08 = -1f, closeEnd = -1f, kickSec = -1f;
+        int coalesceKicks = 0;
+        for (int f = 1; f <= 300; f++) {
+            final float sec = f * dt;
+            eng.step(dt, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertTrue("Action Mode close rebounded upward", eng.factor() <= prevT + 1e-6f);
+            prevT = eng.factor();
+            if (res.kickNormalMenuCoalesce) {
+                coalesceKicks++;
+                kickSec = sec;
+            }
+            if (close08 < 0f && eng.factor() <= 0.08f) {
+                close08 = sec;
+            }
+            if (res.reachedClose) {
+                closeEnd = sec;
+                break;
+            }
+        }
+        final float openVisible = open96 - open08;
+        final float ratio = close08 / openVisible;
+        assertEquals("must fire coalesce recoil onto normal menu exactly once", 1, coalesceKicks);
+        assertTrue("open/close ratio out of [0.75, 1.25]: " + ratio, ratio >= 0.75f && ratio <= 1.25f);
+        assertTrue("close invisible tail too long: " + (closeEnd - close08), (closeEnd - close08) <= 0.10f);
+        assertTrue("coalesce kick must align just before close exit", kickSec > 0f && kickSec <= closeEnd);
+        assertFalse("engine must be completely idle after close", eng.isAnimating());
+    }
+
+    @Test
+    public void midCloseReversalPreservesVelocityWithoutArmingPendingOpen() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final Object[] keys = {"copy", "forward", "delete", "other"};
+        final float[] restCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] restCy = {cy, cy, cy, cy};
+        final float[] restHalf = {half, half, half, half};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.requestOpen(false, true, true, 314f * density, cy - half, 358f * density, cy + half);
+        eng.syncRightItems(keys, restCx, restCy, restHalf, keys.length, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertEquals(1f, eng.factor(), 1e-6f);
+
+        // Close halfway (~200ms), then reverse back to open
+        eng.requestClose(true);
+        final float dt = 1f / 120f;
+        for (int f = 0; f < 24; f++) {
+            eng.step(dt, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        final float midT = eng.fanState[0];
+        final float midV = eng.fanState[1];
+        assertTrue("expected mid-close t in (0.15, 0.85): " + midT, midT > 0.15f && midT < 0.85f);
+        assertTrue("expected negative velocity mid-close: " + midV, midV < -0.5f);
+
+        assertFalse("mid-close reversal must NOT arm pendingFanOpen",
+                eng.requestOpen(true, true, true, 314f * density, cy - half, 358f * density, cy + half));
+        assertFalse(eng.pendingFanOpen);
+        assertEquals(midT, eng.fanState[0], 1e-6f);
+        assertEquals(midV, eng.fanState[1], 1e-6f);
+
+        boolean reachedOpen = false;
+        for (int f = 0; f < 300; f++) {
+            eng.step(dt, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (res.reachedOpen) {
+                reachedOpen = true;
+                break;
+            }
+        }
+        assertTrue("mid-close reversal must smoothly reach open", reachedOpen);
+        assertEquals(1f, eng.factor(), 1e-6f);
+    }
+
+    @Test
+    public void absentRightAnchorMaterializesInPlaceAndSkipsMenuCoalesce() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final Object[] keys = {"pin", "delete"};
+        final float[] restCx = {282f * density, 336f * density};
+        final float[] restCy = {cy, cy};
+        final float[] restHalf = {half, half};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        // Empty normal menu rect (e.g. navigationDrawer on + no downloads/passcode)
+        eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(keys, restCx, restCy, restHalf, 2, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot anchor = eng.slots[eng.findSlot("delete")];
+        assertEquals("absent-anchor must materialize in place, never at (0,0)", 336f * density, anchor.cx[0], 1f);
+
+        // Finish open then close: coalesce onto non-existent normal menu pill must stay false
+        for (int f = 0; f < 250 && !res.reachedOpen; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        eng.requestClose(true);
+        boolean menuKicked = false;
+        for (int f = 0; f < 250 && !res.reachedClose; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            menuKicked |= res.kickNormalMenuCoalesce;
+        }
+        assertFalse("must not kick coalesce recoil onto absent normal menu pill", menuKicked);
+    }
+
+    @Test
+    public void dynamicGhostSlotAbsorbRevivalAndRightmostFallback() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final Object[] initKeys = {"reply", "edit", "copy", "delete", "other"};
+        final float[] initCx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] initCy = {cy, cy, cy, cy, cy};
+        final float[] initHalf = {half, half, half, half, half};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.requestOpen(false, true, true, 314f * density, cy - half, 358f * density, cy + half);
+        eng.syncRightItems(initKeys, initCx, initCy, initHalf, initKeys.length, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Hide "reply" and rightmost "other" (simulating 1->2 selection + onlyTranslate)
+        final Object[] shrunkKeys = {"edit", "copy", "delete"};
+        final float[] shrunkCx = {228f * density, 282f * density, 336f * density};
+        final float[] shrunkCy = {cy, cy, cy};
+        final float[] shrunkHalf = {half, half, half};
+        eng.syncRightItems(shrunkKeys, shrunkCx, shrunkCy, shrunkHalf, shrunkKeys.length, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        final int replyIdx = eng.findSlot("reply");
+        final int otherIdx = eng.findSlot("other");
+        assertTrue("hidden reply must become absorbing ghost", replyIdx >= 0 && eng.slots[replyIdx].ghost);
+        assertTrue("hidden rightmost other must become absorbing ghost with left fallback anchor",
+                otherIdx >= 0 && eng.slots[otherIdx].ghost && eng.slots[otherIdx].ghostAnchorKey != null);
+
+        // Step 12 frames (~100ms), then revive "reply" mid-absorb!
+        for (int f = 0; f < 12; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        assertTrue("reply ghost should still be mid-absorb", eng.findSlot("reply") >= 0);
+        final float midP = eng.slots[eng.findSlot("reply")].p[0];
+        final Object[] revivedKeys = {"reply", "edit", "copy", "delete"};
+        final float[] revivedCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] revivedCy = {cy, cy, cy, cy};
+        final float[] revivedHalf = {half, half, half, half};
+        eng.syncRightItems(revivedKeys, revivedCx, revivedCy, revivedHalf, revivedKeys.length, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        final HeaderGlassMorphLogic.AmSlot revived = eng.slots[eng.findSlot("reply")];
+        assertFalse("revived slot must no longer be ghost", revived.ghost);
+        assertEquals("revival must continue smoothly from mid-absorb presence", midP, revived.p[0], 1e-4f);
+
+        // Step until all dynamic swaps & recoils settle cleanly
+        for (int f = 0; f < 400; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertFalse("all ghosts and recoils must settle to zero-spin idle", eng.isAnimating());
+        assertEquals(-1, eng.findSlot("other"));
+        assertEquals(1f, eng.slots[eng.findSlot("reply")].p[0], 1e-3f);
+    }
+
+    @Test
+    public void overSixTabletItemsCapMergeAtSixAndSuppressOverlappingOverflow() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final int n = 8;
+        final Object[] keys = new Object[n];
+        final float[] restCx = new float[n];
+        final float[] restCy = new float[n];
+        final float[] restHalf = new float[n];
+        for (int i = 0; i < n; i++) {
+            keys[i] = "btn" + i;
+            restCx[i] = (100f + i * 54f) * density;
+            restCy[i] = cy;
+            restHalf[i] = half;
+        }
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.requestOpen(true, true, true, restCx[n - 1] - half, cy - half, restCx[n - 1] + half, cy + half);
+        eng.syncRightItems(keys, restCx, restCy, restHalf, n, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Early in fan open (t ~ 0.15): overflow items overlap anchor -> must be suppressed from standalone draw
+        for (int f = 0; f < 8; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        }
+        assertTrue(eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+        assertTrue("packed merge count must never exceed MERGE_MAX=6",
+                eng.packRightCount <= HeaderGlassMorphLogic.MERGE_MAX);
+        final HeaderGlassMorphLogic.AmSlot farOverflow = eng.slots[eng.findSlot(keys[0])];
+        assertFalse("far overflow slot is outside 6-shape pack", farOverflow.packedInMerge);
+        assertTrue("overlapping overflow slot must suppress standalone pill to prevent Venn overdraw",
+                eng.shouldSuppressOverflowSlot(farOverflow));
+    }
+
+    @Test
+    public void recoilBankZeroesAtRestWithNoVsyncSpin() {
+        final HeaderGlassMorphLogic.RecoilBank bank = new HeaderGlassMorphLogic.RecoilBank(HeaderGlassMorphLogic.NORMAL_SLOTS);
+        bank.kick(HeaderGlassMorphLogic.SLOT_MENU, HeaderGlassMorphLogic.MENU_WIDTH_RECOIL_KICK);
+        assertTrue(bank.isAnimating());
+        float peak = 0f;
+        boolean settled = false;
+        for (int f = 0; f < 300; f++) {
+            final boolean alive = bank.step(1f / 120f);
+            peak = Math.max(peak, bank.offset(HeaderGlassMorphLogic.SLOT_MENU));
+            if (!alive) {
+                settled = true;
+                break;
+            }
+        }
+        assertTrue("menu width recoil peak should be gentle (+2..3.5%): " + peak, peak >= 0.018f && peak <= 0.036f);
+        assertTrue("recoil bank must settle to exact 0", settled);
+        assertEquals(0f, bank.offset(HeaderGlassMorphLogic.SLOT_MENU), 1e-6f);
+    }
+}
