@@ -448,7 +448,7 @@ public class GlassMorphMathTest {
                 {-62f, 0f, -18f, 44f},
         };
         final float[] emergeDelays = {0f, 0.025f, 0.050f};
-        final float[] absorbDelays = {0.070f, 0.035f, 0f};
+        final float[] absorbDelays = {0f, 0.015f, 0.030f};
 
         final boolean[] visible = {true, true, true};
         final boolean[] transition = {false, false, false};
@@ -466,6 +466,13 @@ public class GlassMorphMathTest {
         // 6 rapid emerge <-> absorb reversals at 0.40x time scale, stopping on absorb to fold into the anchor.
         for (int tap = 0; tap < 6; tap++) {
             final boolean show = (tap % 2) == 1;
+            boolean clusterAtRest = true;
+            for (int idx = 0; idx < 3; idx++) {
+                if (transition[idx] || (visible[idx] && (p[idx][0] < 0.999f || Math.abs(p[idx][1]) >= 0.01f))) {
+                    clusterAtRest = false;
+                    break;
+                }
+            }
             for (int idx = 0; idx < 3; idx++) {
                 if (show) {
                     final boolean wasHidden = !visible[idx];
@@ -478,9 +485,10 @@ public class GlassMorphMathTest {
                     transition[idx] = true;
                     targetP[idx] = 1f;
                     if (wasHidden) {
+                        final float reqDelay = clusterAtRest ? emergeDelays[idx] : 0f;
                         p[idx][0] = 0f;
                         p[idx][1] = 0f;
-                        delay[idx] = emergeDelays[idx];
+                        delay[idx] = GlassMorphMath.effectiveWaveDelay(reqDelay, true);
                         needsSeedSnap[idx] = true;
                         if (delay[idx] <= 0f) {
                             needsSeedSnap[idx] = false;
@@ -513,13 +521,14 @@ public class GlassMorphMathTest {
                         p[idx][0] = 0f;
                         p[idx][1] = 0f;
                     } else {
-                        final boolean fromRest = p[idx][0] >= 0.999f && Math.abs(p[idx][1]) < 0.01f;
+                        final boolean fromRest = clusterAtRest && !transition[idx]
+                                && p[idx][0] >= 0.999f && Math.abs(p[idx][1]) < 0.01f;
                         needsSeedSnap[idx] = false;
                         hideAtRest[idx] = true;
                         transition[idx] = true;
                         targetP[idx] = 0f;
-                        delay[idx] = fromRest ? absorbDelays[idx] : 0f;
-                        waitingToAbsorb[idx] = fromRest && delay[idx] > 0f;
+                        delay[idx] = GlassMorphMath.effectiveWaveDelay(absorbDelays[idx], fromRest);
+                        waitingToAbsorb[idx] = delay[idx] > 0f;
                     }
                 }
             }
@@ -651,5 +660,179 @@ public class GlassMorphMathTest {
             assertEquals("blob must reach full presence idx=" + idx, 1f, p[idx][0], 1e-3f);
             assertEquals(1f, GlassMorphMath.contentAlpha(p[idx][0], true, false), 1e-6f);
         }
+    }
+
+    @Test
+    public void noOvertakingOnAbsorb() {
+        final float density = 3f;
+        final float btn = 44f * density;
+        final float halfBtn = btn * 0.5f;
+        final float xMenu = 0f;
+        final float[] restX = {-54f * density, -108f * density, -162f * density};
+        final float[] emergeDelays = {0f, 0.025f, 0.050f};
+        final float[] absorbDelays = {0f, 0.015f, 0.030f};
+        final float[] rates = {60f, 120f};
+        final float[] scales = {0.25f, 1f};
+        for (LiquidGlassPreset preset : LiquidGlassPreset.ALL) {
+            final float smoothPx = preset.smoothness * density;
+            for (float fps : rates) {
+                for (float ts : scales) {
+                    final float dt = (1f / fps) * ts;
+                    final float[][] cx = {{restX[0], 0f}, {restX[1], 0f}, {restX[2], 0f}};
+                    final float[][] sz = {{btn, 0f}, {btn, 0f}, {btn, 0f}};
+                    final float[][] pr = {{1f, 0f}, {1f, 0f}, {1f, 0f}};
+                    final float[] rem = {absorbDelays[0], absorbDelays[1], absorbDelays[2]};
+                    final boolean[] vis = {true, true, true};
+                    final float[] hideT = {-1f, -1f, -1f};
+                    float maxGapAfterSearch = -Float.MAX_VALUE;
+                    float maxGapAfterDownload = -Float.MAX_VALUE;
+                    float t = 0f;
+                    for (int f = 0; f < 1600; f++) {
+                        t += dt;
+                        for (int i = 0; i < 3; i++) {
+                            if (!vis[i]) {
+                                continue;
+                            }
+                            float sdt = dt;
+                            if (rem[i] > 0f) {
+                                final float remDt = Math.max(0f, dt - rem[i]);
+                                rem[i] = Math.max(0f, rem[i] - dt);
+                                if (rem[i] > 0f || remDt <= 1e-5f) {
+                                    continue;
+                                }
+                                sdt = remDt;
+                            }
+                            GlassMorphMath.springStep(cx[i], 0, xMenu, preset.stiffness, preset.damping, sdt);
+                            GlassMorphMath.springStep(sz[i], 0, btn * preset.matchScale, preset.stiffness, preset.damping, sdt);
+                            GlassMorphMath.springStep(pr[i], 0, 0f, preset.stiffness, preset.damping, sdt);
+                            final float margin = halfBtn - sz[i][0] * 0.5f - Math.abs(cx[i][0] - xMenu);
+                            final float ak = GlassMorphMath.mergeK(smoothPx, pr[i][0]);
+                            if (pr[i][0] <= GlassMorphMath.ABSORB_SEAMLESS_PRESENCE
+                                    && GlassMorphMath.canFinishAbsorb(pr[i][0], 0f, margin, ak, 0.01f)) {
+                                vis[i] = false;
+                                hideT[i] = t;
+                            }
+                        }
+                        for (int i = 0; i < 3; i++) {
+                            if (vis[i]) {
+                                assertTrue(preset.name + " overshot menu at t=" + t, cx[i][0] <= xMenu);
+                            }
+                        }
+                        if (vis[0] && vis[1]) {
+                            assertTrue(preset.name + " down overtook search", cx[1][0] < cx[0][0]);
+                        }
+                        if (vis[1] && vis[2]) {
+                            assertTrue(preset.name + " lock overtook down", cx[2][0] < cx[1][0]);
+                        }
+                        if (vis[0] && vis[2]) {
+                            assertTrue(preset.name + " lock overtook search", cx[2][0] < cx[0][0]);
+                        }
+                        if (!vis[0] && vis[1]) {
+                            maxGapAfterSearch = Math.max(maxGapAfterSearch, (xMenu - halfBtn) - (cx[1][0] + sz[1][0] * 0.5f));
+                        }
+                        if (!vis[1] && vis[2]) {
+                            maxGapAfterDownload = Math.max(maxGapAfterDownload, (xMenu - halfBtn) - (cx[2][0] + sz[2][0] * 0.5f));
+                        }
+                    }
+                    assertTrue(preset.name + " sequential hide order violated",
+                            hideT[0] > 0f && hideT[0] <= hideT[1] && hideT[1] <= hideT[2]);
+                    assertTrue(preset.name + " gap after search hide=" + maxGapAfterSearch, maxGapAfterSearch < 0f);
+                    assertTrue(preset.name + " gap after download hide=" + maxGapAfterDownload, maxGapAfterDownload < 0f);
+                }
+            }
+
+            // Interrupt emerge inside the tail [settle_t(download), settle_t(lock)): uniform 0/0/0 delays avoid overtaking.
+            final float dt = (1f / 120f) * 0.25f;
+            final float[] anchorRect = {-halfBtn, -halfBtn, halfBtn, halfBtn};
+            final float seedW = btn * preset.matchScale;
+            final float[][] cx = new float[3][2];
+            final float[][] sz = {{seedW, 0f}, {seedW, 0f}, {seedW, 0f}};
+            final float[][] pr = new float[3][2];
+            final float[] rem = {emergeDelays[0], emergeDelays[1], emergeDelays[2]};
+            final boolean[] trans = {true, true, true};
+            final float[] pt = new float[2];
+            for (int i = 0; i < 3; i++) {
+                GlassMorphMath.emergeSeedAnchor(anchorRect,
+                        new float[] {restX[i] - halfBtn, -halfBtn, restX[i] + halfBtn, halfBtn},
+                        seedW * 0.5f, GlassMorphMath.SEED_INSET_FACTOR, pt);
+                cx[i][0] = pt[0];
+            }
+            boolean triggeredTail = false;
+            for (int f = 0; f < 1600; f++) {
+                for (int i = 0; i < 3; i++) {
+                    if (!trans[i]) {
+                        continue;
+                    }
+                    float sdt = dt;
+                    if (rem[i] > 0f) {
+                        final float remDt = Math.max(0f, dt - rem[i]);
+                        rem[i] = Math.max(0f, rem[i] - dt);
+                        if (rem[i] > 0f || remDt <= 1e-5f) {
+                            continue;
+                        }
+                        sdt = remDt;
+                    }
+                    GlassMorphMath.springStep(cx[i], 0, restX[i], preset.stiffness, preset.damping, sdt);
+                    GlassMorphMath.springStep(sz[i], 0, btn, preset.stiffness, preset.damping, sdt);
+                    GlassMorphMath.springStep(pr[i], 0, 1f, preset.stiffness, preset.damping, sdt);
+                    if (Math.abs(cx[i][0] - restX[i]) <= 0.15f && Math.abs(cx[i][1]) <= 1f
+                            && Math.abs(sz[i][0] - btn) <= 0.15f && Math.abs(sz[i][1]) <= 1f
+                            && GlassMorphMath.atRest(pr[i][0], pr[i][1], 1f)) {
+                        cx[i][0] = restX[i];
+                        cx[i][1] = 0f;
+                        sz[i][0] = btn;
+                        sz[i][1] = 0f;
+                        pr[i][0] = 1f;
+                        pr[i][1] = 0f;
+                        trans[i] = false;
+                    }
+                }
+                if (!trans[0] && !trans[1] && trans[2]) {
+                    triggeredTail = true;
+                    break;
+                }
+            }
+            assertTrue(preset.name + " expected emerge settle-tail window", triggeredTail);
+            final boolean clusterAtRest = !trans[0] && !trans[1] && !trans[2];
+            assertTrue(!clusterAtRest);
+            final boolean[] vis = {true, true, true};
+            final float[] tailRem = {
+                    GlassMorphMath.effectiveWaveDelay(absorbDelays[0], clusterAtRest),
+                    GlassMorphMath.effectiveWaveDelay(absorbDelays[1], clusterAtRest),
+                    GlassMorphMath.effectiveWaveDelay(absorbDelays[2], clusterAtRest)
+            };
+            assertEquals(0f, tailRem[1], 1e-6f);
+            for (int f = 0; f < 1600; f++) {
+                for (int i = 0; i < 3; i++) {
+                    if (!vis[i]) {
+                        continue;
+                    }
+                    GlassMorphMath.springStep(cx[i], 0, xMenu, preset.stiffness, preset.damping, dt);
+                    GlassMorphMath.springStep(sz[i], 0, seedW, preset.stiffness, preset.damping, dt);
+                    GlassMorphMath.springStep(pr[i], 0, 0f, preset.stiffness, preset.damping, dt);
+                    final float margin = halfBtn - sz[i][0] * 0.5f - Math.abs(cx[i][0] - xMenu);
+                    final float ak = GlassMorphMath.mergeK(smoothPx, pr[i][0]);
+                    if (pr[i][0] <= GlassMorphMath.ABSORB_SEAMLESS_PRESENCE
+                            && GlassMorphMath.canFinishAbsorb(pr[i][0], 0f, margin, ak, 0.01f)) {
+                        vis[i] = false;
+                    }
+                }
+                if (vis[0] && vis[1]) {
+                    assertTrue(preset.name + " tail down overtook search", cx[1][0] < cx[0][0]);
+                }
+                if (vis[1] && vis[2]) {
+                    assertTrue(preset.name + " tail lock overtook down", cx[2][0] < cx[1][0]);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void effectiveWaveDelayIsZeroForInFlightReversals() {
+        assertEquals(0.030f, GlassMorphMath.effectiveWaveDelay(0.030f, true), 1e-6f);
+        assertEquals(0f, GlassMorphMath.effectiveWaveDelay(0.030f, false), 1e-6f);
+        assertEquals(0f, GlassMorphMath.effectiveWaveDelay(0.015f, false), 1e-6f);
+        assertEquals(0f, GlassMorphMath.effectiveWaveDelay(-0.02f, true), 1e-6f);
+        assertEquals(0f, GlassMorphMath.effectiveWaveDelay(0f, true), 1e-6f);
     }
 }

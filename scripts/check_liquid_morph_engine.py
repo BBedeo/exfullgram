@@ -90,7 +90,7 @@ def main() -> int:
                   "absorbVisualPresence(", "chainAnchor(", "crossfadeAlpha(", "shouldIncludeInMerge(",
                   "shouldMergePair(", "MERGE_EXIT_K_PX", "RECOIL_PINCH_KICK", "contentAlpha(", "glassAlpha(",
                   "smoothstep(0.22f, 0.78f, u)", "SEED_INSET_FACTOR", "emergeSeedAnchor(",
-                  "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession("):
+                  "canHideImmediatelyOnAbsorb(", "shouldKeepMergeSession(", "effectiveWaveDelay("):
         need(math, token, f"GlassMorphMath missing {token}")
     if "velocityStretch" in math:
         errors.append("GlassMorphMath must not retain velocityStretch")
@@ -132,10 +132,16 @@ def main() -> int:
         "shouldKeepMergeSession(",
         "setForceMergeZeroK(",
         "blob.delay = 0f;",
+        "public boolean isClusterAtRest(",
     ):
         need(scene, token, f"GlassMorphScene missing {token}")
+    emerge_block = scene.split("public void emerge(@NonNull View view, @Nullable View from, float delaySec, boolean waitForPartner)", 1)[1].split("public void absorb(", 1)[0]
+    need(emerge_block, "!blob.drawnSinceShow", "GlassMorphScene.emerge must gate fromRest on !blob.drawnSinceShow")
+    need(emerge_block, "effectiveWaveDelay(", "GlassMorphScene.emerge must call effectiveWaveDelay()")
     absorb_block = scene.split("public void absorb(@NonNull View view", 1)[1].split("public void materialize(", 1)[0]
     need(absorb_block, "if (view.getVisibility() != View.VISIBLE)", "GlassMorphScene.absorb must early-noop on GONE views")
+    need(absorb_block, "!blob.transition", "GlassMorphScene.absorb must require !blob.transition for fromRest")
+    need(absorb_block, "effectiveWaveDelay(", "GlassMorphScene.absorb must call effectiveWaveDelay()")
     snap_block = scene.split("private void snapSeedToPartner(", 1)[1].split("private Blob resolveLivePartner(", 1)[0]
     need(snap_block, "drawnRect(p, a);", "snapSeedToPartner must read drawnRect(p, a)")
     if "layoutRect(p, a)" in snap_block:
@@ -162,6 +168,8 @@ def main() -> int:
     need(math_test, "emergeReversedMidwayNeverHidesImmediatelyAndSeedPeeksCloseToEdge", "GlassMorphMathTest missing reverse teleport test")
     need(math_test, "mergeSessionLatchHoldsBetweenWaveLinksAndReleasesOnce", "GlassMorphMathTest missing merge session latch test")
     need(math_test, "spamTapReversalsAndRepeatedHiddenAbsorbNeverLockCluster", "GlassMorphMathTest missing spam-tap cluster regression test")
+    need(math_test, "noOvertakingOnAbsorb", "GlassMorphMathTest missing absorb order invariant test")
+    need(math_test, "effectiveWaveDelayIsZeroForInFlightReversals", "GlassMorphMathTest missing in-flight zero delay test")
 
     sandbox = read(MAIN / "java/app/exteraless/settings/GlassSandboxActivity.java")
     for token in (
@@ -179,12 +187,13 @@ def main() -> int:
         need(sandbox, token, f"GlassSandboxActivity missing {token}")
     toggle_block = sandbox.split("private void toggleClusterEmerge()", 1)[1].split("private void togglePairEmerge()", 1)[0]
     for token in (
-        "headerScene.emerge(searchBtn, menuBtn,",
-        "headerScene.emerge(downloadBtn, menuBtn,",
-        "headerScene.emerge(lockBtn, menuBtn,",
-        "headerScene.absorb(lockBtn, menuBtn,",
-        "headerScene.absorb(downloadBtn, menuBtn,",
-        "headerScene.absorb(searchBtn, menuBtn,",
+        "headerScene.isClusterAtRest(searchBtn, downloadBtn, lockBtn)",
+        "headerScene.emerge(searchBtn, menuBtn, 0f);",
+        "headerScene.emerge(downloadBtn, menuBtn, fromRest ? 0.025f : 0f);",
+        "headerScene.emerge(lockBtn, menuBtn, fromRest ? 0.050f : 0f);",
+        "headerScene.absorb(searchBtn, menuBtn, 0f);",
+        "headerScene.absorb(downloadBtn, menuBtn, fromRest ? 0.015f : 0f);",
+        "headerScene.absorb(lockBtn, menuBtn, fromRest ? 0.030f : 0f);",
     ):
         need(toggle_block, token, f"toggleClusterEmerge missing stationary anchor call {token}")
     if "beginRecording(" in sandbox:
