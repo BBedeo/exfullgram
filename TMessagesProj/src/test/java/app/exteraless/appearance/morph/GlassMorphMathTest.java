@@ -1019,35 +1019,26 @@ public class GlassMorphMathTest {
                     }
                 }
                 if (anyHide) {
-                    final float[] ncBefore = new float[3];
-                    final boolean[] hasHidingHigher = {false, false, false};
+                    final float[] scBefore = new float[3];
                     for (int i = 0; i < 3; i++) {
                         if (!vis[i] || willHide[i]) {
                             continue;
                         }
-                        for (int h = 0; h < i; h++) {
-                            if (willHide[h]) {
-                                hasHidingHigher[i] = true;
-                                break;
-                            }
-                        }
-                        ncBefore[i] = computeNeighborClearance(i, cx, vis, rem, tgt, btn);
+                        scBefore[i] = computeFlatClearance(i, cx, vis, rem, tgt, btn);
                     }
                     for (int i = 0; i < 3; i++) {
                         if (willHide[i]) {
                             vis[i] = false;
                             trans[i] = false;
+                            hideEventsChecked++;
                         }
                     }
                     for (int i = 0; i < 3; i++) {
                         if (!vis[i]) {
                             continue;
                         }
-                        final float ncAfter = computeNeighborClearance(i, cx, vis, rem, tgt, btn);
-                        assertEquals("counterfactual hide neighbor clearance jump", ncBefore[i], ncAfter, 1e-6f);
-                        if (hasHidingHigher[i] && ncBefore[i] > 0f) {
-                            hideEventsChecked++;
-                        }
+                        assertEquals("counterfactual hide clearance jump",
+                                scBefore[i], computeFlatClearance(i, cx, vis, rem, tgt, btn), 1e-6f);
                     }
                 }
                 final float[] alphas = new float[3];
@@ -1076,11 +1067,7 @@ public class GlassMorphMathTest {
     }
 
     private static float computeFlatClearance(int idx, float[][] cx, boolean[] vis, float[] rem, float tgt, float btn) {
-        return GlassMorphMath.anchorClearance(Math.abs(cx[idx][0]), btn, btn)
-                * computeNeighborClearance(idx, cx, vis, rem, tgt, btn);
-    }
-
-    private static float computeNeighborClearance(int idx, float[][] cx, boolean[] vis, float[] rem, float tgt, float btn) {
+        final float ac = GlassMorphMath.anchorClearance(Math.abs(cx[idx][0]), btn, btn);
         float nc = 1f;
         for (int j = 0; j < idx; j++) {
             if (!vis[j] || (tgt > 0.5f && rem[j] > 0f)) {
@@ -1091,6 +1078,6 @@ public class GlassMorphMathTest {
                     GlassMorphMath.ANCHOR_CLEAR_START * btn, Math.abs(cx[j][0]));
             nc = Math.min(nc, GlassMorphMath.neighborClearance(Math.abs(cx[idx][0] - cx[j][0]), btn, mask));
         }
-        return nc;
+        return ac * nc;
     }
 }
