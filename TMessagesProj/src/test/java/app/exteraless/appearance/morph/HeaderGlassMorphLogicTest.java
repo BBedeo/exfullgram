@@ -656,7 +656,8 @@ public class HeaderGlassMorphLogicTest {
             assertTrue("selectBetween must glide monotonically leftward", sel.cx[0] <= prevSelCx + 1e-3f);
             assertEquals("selectBetween must never bloat > 1.0x during emerge", 1f, sel.drawScale, 1e-5f);
             if (copy.p[0] < 0.995f) {
-                final float expectedCx = GlassMorphMath.lerp(174f * density, 120f * density, GlassMorphMath.clamp01(copy.p[0]));
+                final float expectedCx = GlassMorphMath.lerp(174f * density, 120f * density,
+                        HeaderGlassMorphLogic.dropTravelU(copy.p[0]));
                 assertEquals("selectBetween must glide strictly in lockstep with copy emergence", expectedCx, sel.cx[0], 1e-2f);
             }
             prevSelCx = sel.cx[0];
@@ -801,14 +802,13 @@ public class HeaderGlassMorphLogicTest {
         final float density = 3f;
         final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density; // 60px (20dp)
 
-        // 1. At Phase 1 sandbox restGap (10dp = 30px), pairBridgeRadius matches GlassMorphMath.bridgeRadius 1:1.
-        for (float p : new float[]{0.05f, 0.20f, 0.50f, 0.80f, 0.92f, 0.99f}) {
-            for (float gapDp : new float[]{-8f, -2f, 0f, 4f, 8f, 10f}) {
-                final float gapPx = gapDp * density;
-                final float expected = GlassMorphMath.bridgeRadius(smoothPx, p, gapPx);
-                final float actual = HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, p, gapPx, 10f * density);
-                assertEquals("sandbox 10dp parity at p=" + p + " gapDp=" + gapDp, expected, actual, 1e-3f);
-            }
+        // 1. pairBridgeRadius produces strong concave bridge mid-flight across 4..10dp gaps and releases cleanly by p=0.84.
+        for (float restGapDp : new float[]{4f, 5f, 6f, 10f}) {
+            final float restGapPx = restGapDp * density;
+            assertTrue("mid-flight bridge must be active at p=0.55 on restGap=" + restGapDp + "dp",
+                    HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, 0.55f, 1f * density, restGapPx) > 10f * density);
+            assertEquals("bridge must be strictly 0 at p=0.85 on restGap=" + restGapDp + "dp",
+                    0f, HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, 0.85f, restGapPx, restGapPx), 1e-5f);
         }
 
         // 2. Real 5-button ChatActivity row on tight phone (W=360dp -> 46dp pitch, half=22dp -> restGap=2dp=6px):
@@ -955,5 +955,173 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("absent-anchor close should complete cleanly within 90 frames at 120fps, took " + closeFrames,
                 closeFrames <= 90);
         assertTrue("left cluster should release merge immediately upon counter immersion", releasedEarlyOnSubmerge);
+    }
+
+    @Test
+    public void dynamicDropStartsSmallerFormsConcaveWaistPinchesOffEarlyAndGatesIconUntilDaylight() {
+        final float density = 3f;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float half = 23f * density;
+        final float cy = 28f * density;
+
+        for (float restGapDp : new float[]{4f, 5f, 6f}) {
+            final float pitch = (46f + restGapDp) * density;
+            final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+            final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                    new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+            final Object[] beforeKeys = {"selectBetween", "forward", "delete", "other"};
+            final float[] beforeCx = {100f * density + pitch, 100f * density + pitch * 2f,
+                    100f * density + pitch * 3f, 100f * density + pitch * 4f};
+            final float[] fourCy = {cy, cy, cy, cy};
+            final float[] fourHalf = {half, half, half, half};
+            eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+            eng.syncRightItems(beforeKeys, beforeCx, fourCy, fourHalf, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+            final Object[] afterKeys = {"selectBetween", "copy", "forward", "delete", "other"};
+            final float[] afterCx = {100f * density, 100f * density + pitch, 100f * density + pitch * 2f,
+                    100f * density + pitch * 3f, 100f * density + pitch * 4f};
+            final float[] fiveCy = {cy, cy, cy, cy, cy};
+            final float[] fiveHalf = {half, half, half, half, half};
+            eng.syncRightItems(afterKeys, afterCx, fiveCy, fiveHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+            final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+            final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+            assertTrue("emerging copy must start visibly smaller (~0.58-0.60x) on gap=" + restGapDp + "dp, got " + (copy.half[0] / half),
+                    copy.half[0] / half <= 0.62f);
+
+            boolean sawConcaveDaylightNeck = false;
+            float exitP = -1f;
+            boolean everMerged = false;
+            int deadZeroKMergeFrames = 0;
+            for (int f = 1; f <= 300; f++) {
+                eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+                final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+                final float gap = GlassMorphMath.edgeGap(copy.rect, fwd.rect);
+                if (gap <= 0f) {
+                    assertEquals("copy icon must stay hidden (alpha=0) before daylight opens on gap=" + restGapDp + "dp",
+                            0f, copy.drawAlpha, 1e-5f);
+                }
+                if (merged) {
+                    everMerged = true;
+                    if (gap > 0f && eng.packRightMaxK > 2f * gap) {
+                        sawConcaveDaylightNeck = true;
+                    }
+                    if (gap > 0f && eng.packRightMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
+                        deadZeroKMergeFrames++;
+                    }
+                } else if (everMerged && exitP < 0f) {
+                    exitP = copy.p[0];
+                }
+                if (!res.alive) {
+                    break;
+                }
+            }
+            assertTrue("must form concave hourglass neck over open daylight on gap=" + restGapDp + "dp",
+                    sawConcaveDaylightNeck);
+            assertTrue("must exit merge early right after pinch-off (p<=0.84) on gap=" + restGapDp + "dp, got exitP=" + exitP,
+                    exitP > 0.60f && exitP <= 0.84f);
+            assertEquals("zero dead k=0 merge hold frames allowed after separation on gap=" + restGapDp + "dp",
+                    0, deadZeroKMergeFrames);
+            assertEquals(1f, copy.drawAlpha, 1e-5f);
+        }
+    }
+
+    @Test
+    public void leftCloseReleasesMergeLeftImmediatelyWhenCounterVanishesWithZeroLinger() {
+        final float density = 3f;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        final float[] anchorRect = {6f * density, 5f * density, 52f * density, 51f * density};
+        final float[] counterRest = {58f * density, 5f * density, 104f * density, 51f * density};
+        final float[] counterCur = new float[4];
+
+        // Snap open (Action Mode active in ChatActivity) then trigger animated close (tap ×)
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        final Object[] keys = {"reply", "forward", "delete", "other"};
+        final float[] cx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] cy = {28f * density, 28f * density, 28f * density, 28f * density};
+        final float[] half = {23f * density, 23f * density, 23f * density, 23f * density};
+        eng.syncRightItems(keys, cx, cy, half, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertTrue(eng.requestClose(true));
+
+        int vanishFrame = -1;
+        int mergeReleaseFrame = -1;
+        boolean everMerged = false;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (res.reachedClose) {
+                break;
+            }
+            final boolean merged = eng.packLeftCluster(anchorRect, true, counterRest, true, null, false,
+                    smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER,
+                    LiquidGlassPreset.IOS_EXACT.matchScale, counterCur, null);
+            final float leftPi = HeaderGlassMorphLogic.leftCompanionProgress(eng.factor(), true);
+            final float cAlpha = eng.leftCompanionsSubmerged
+                    ? 0f
+                    : GlassMorphMath.contentAlpha(leftPi, false, false);
+            if (merged) {
+                everMerged = true;
+            } else if (everMerged && mergeReleaseFrame < 0) {
+                mergeReleaseFrame = f;
+            }
+            if (vanishFrame < 0 && cAlpha <= 0.01f) {
+                vanishFrame = f;
+            }
+            if (mergeReleaseFrame >= 0) {
+                assertFalse("mergeLeft must never re-enter after counter submerged on close", merged);
+            }
+        }
+        assertTrue("left close must engage merge while counter retracts", everMerged);
+        assertTrue("counter label must fade out during close", vanishFrame > 0);
+        assertTrue("mergeLeft must release before close ends", mergeReleaseFrame > 0);
+        // At 120fps, 150ms = 18 frames; mergeLeft must release within <= 5 frames (~42ms) of label vanish (was ~18-24 frames!).
+        final int lingerFrames = mergeReleaseFrame - vanishFrame;
+        assertTrue("mergeLeft must release in sync with counter vanish (<=5 frames @120fps), lingered " + lingerFrames + " frames",
+                lingerFrames <= 5);
+    }
+
+    @Test
+    public void leftOpenPinchesOffEarlyAndReleasesMergeWithoutDeadZeroKTail() {
+        final float density = 3f;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        final float[] anchorRect = {6f * density, 5f * density, 52f * density, 51f * density};
+        final float[] counterRest = {58f * density, 5f * density, 104f * density, 51f * density};
+        final float[] counterCur = new float[4];
+
+        eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
+        final Object[] keys = {"reply", "forward", "delete", "other"};
+        final float[] cx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] cy = {28f * density, 28f * density, 28f * density, 28f * density};
+        final float[] half = {23f * density, 23f * density, 23f * density, 23f * density};
+        eng.syncRightItems(keys, cx, cy, half, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        boolean everMerged = false;
+        float exitFactor = -1f;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final boolean merged = eng.packLeftCluster(anchorRect, true, counterRest, true, null, false,
+                    smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER,
+                    LiquidGlassPreset.IOS_EXACT.matchScale, counterCur, null);
+            if (merged) {
+                everMerged = true;
+            } else if (everMerged && exitFactor < 0f && !res.reachedOpen) {
+                exitFactor = eng.factor();
+            }
+            if (res.reachedOpen) {
+                break;
+            }
+        }
+        assertTrue("left open must engage merge", everMerged);
+        assertTrue("left open must exit merge right after pinch-off (factor <= 0.85), got " + exitFactor,
+                exitFactor > 0.55f && exitFactor <= 0.85f);
     }
 }
