@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -122,11 +123,16 @@ public final class HeaderGlassMorphController {
     private float leftCloseAlpha = 1f;
     private float leftCloseScale = 1f;
 
+    // Dark-theme header merge specular parity (compensates skipped outer shadow in MERGE_STRIDE_EXT so rim matches [idle])
+    private final float[] darkMergeOptics = new float[LiquidGlassEffect.MERGE_ROLES * 4];
+
     public HeaderGlassMorphController(@NonNull Host host) {
         this.host = host;
         for (int i = 0; i < amPressRects.length; i++) {
             amPressRects[i] = new Rect();
         }
+        java.util.Arrays.fill(darkMergeOptics, 1f);
+        darkMergeOptics[HeaderGlassMorphLogic.ROLE_HEADER * 4 + 2] = 1.18f;
     }
 
     /** Enables Phase 2A C3 Action Mode liquid fan & dynamic ghost-slot swaps (off in C2 press-only commit). */
@@ -494,9 +500,53 @@ public final class HeaderGlassMorphController {
         if (oldVis == newVis) {
             return;
         }
-        ensureFrame();
+        // Visibility diffs are committed strictly post-layout (onActionModeLayout / prepareActionModeDraw),
+        // so same-frame GONE -> VISIBLE toggles never trigger spurious spawns, bloats, or recoils.
         invalidateActionModeContainer();
         host.getHostView().invalidate();
+    }
+
+    /**
+     * Called synchronously from {@code ActionBarMenu.onLayout} when Action Mode lays out updated children.
+     * Commits the final post-layout visible set and applies compensating {@code translationX} BEFORE draw starts,
+     * eliminating 1-frame teleports on displaced surviving neighbors (e.g. {@code selectBetween} when {@code copy} appears).
+     */
+    public void onActionModeLayout(float offsetX, int pillSize, float rowCy) {
+        if (!isActionModeMorphActive() || !am.actionModeOpen || am.fanActive || am.pendingFanOpen
+                || host.isMenuOverlayActive()) {
+            return;
+        }
+        final ViewGroup amView = host.getActionModeContainer();
+        if (amView == null || amView.getWidth() <= 0) {
+            return;
+        }
+        final int nRight = collectRightItems(amView, offsetX, pillSize / 2, rowCy);
+        final boolean topologyChanged = am.syncRightItems(
+                syncKeys, syncRestCx, syncRestCy, syncRestHalf, nRight, true, preset.matchScale);
+        for (int i = 0; i < nRight; i++) {
+            syncKeys[i] = null;
+        }
+        if (topologyChanged) {
+            releaseActionModePressSlots();
+            if (am.isAnimating()) {
+                am.step(0f, preset.smoothness * AndroidUtilities.density, preset, stepResult);
+                applyActionModeSlotTranslations();
+                ensureFrame();
+                invalidateActionModeContainer();
+                host.getHostView().invalidate();
+            }
+        }
+    }
+
+    private void releaseActionModePressSlots() {
+        for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_PRESS; i++) {
+            press.releaseImmediate(HeaderGlassMorphLogic.NORMAL_SLOTS + i);
+        }
+        if (pressedSlot >= HeaderGlassMorphLogic.NORMAL_SLOTS) {
+            pressedSlot = -1;
+            activePointerId = MotionEvent.INVALID_POINTER_ID;
+            pendingDownConfirm = false;
+        }
     }
 
     public void onActionModeRecreated() {
@@ -566,28 +616,7 @@ public final class HeaderGlassMorphController {
         // 1. Collect all currently VISIBLE ActionBarMenuItem children strictly (skips trailing spacer views).
         final int shapeHalfMax = s / 2;
         final float rowCy = (t + b) * 0.5f;
-        int nRight = 0;
-        for (int i = 0, n = amView.getChildCount(); i < n && nRight < syncKeys.length; i++) {
-            final View child = amView.getChildAt(i);
-            if (child == null || child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) {
-                continue;
-            }
-            if (!"ActionBarMenuItem".equals(child.getClass().getSimpleName())) {
-                continue;
-            }
-            final float restCx = offsetX + (child.getLeft() + child.getRight()) * 0.5f;
-            int half = Math.min(shapeHalfMax, Math.max(AndroidUtilities.dp(10), child.getWidth() / 2 - AndroidUtilities.dp(1)));
-            if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
-                half = Math.min(half, Math.max(AndroidUtilities.dp(10),
-                        (child.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - AndroidUtilities.dp(1)));
-            }
-            syncKeys[nRight] = child;
-            syncRestCx[nRight] = restCx;
-            syncRestCy[nRight] = rowCy;
-            syncRestHalf[nRight] = half;
-            nRight++;
-        }
+        final int nRight = collectRightItems(amView, offsetX, shapeHalfMax, rowCy);
 
         final boolean wasPending = am.pendingFanOpen;
         final boolean allowDynamicSwaps = am.actionModeOpen && !am.fanActive && !am.pendingFanOpen && !host.isMenuOverlayActive();
@@ -595,6 +624,9 @@ public final class HeaderGlassMorphController {
         if (amView.getWidth() > 0 || !am.pendingFanOpen) {
             topologyChanged = am.syncRightItems(
                     syncKeys, syncRestCx, syncRestCy, syncRestHalf, nRight, allowDynamicSwaps, preset.matchScale);
+            if (topologyChanged && !wasPending && allowDynamicSwaps) {
+                releaseActionModePressSlots();
+            }
             if ((wasPending && !am.pendingFanOpen) || (topologyChanged && (am.fanActive || am.isAnimating()))) {
                 // Re-project slot geometry synchronously onto this very frame (zero 1-frame flash at rest).
                 am.step(0f, preset.smoothness * AndroidUtilities.density, preset, stepResult);
@@ -609,18 +641,7 @@ public final class HeaderGlassMorphController {
         }
 
         // Write pure horizontal delta translation onto live ActionBarMenuItems (ActionBarMenuItem adds transitionOffset)
-        for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
-            final HeaderGlassMorphLogic.AmSlot slot = am.slots[i];
-            if (!slot.active || slot.ghost || !(slot.key instanceof View)) {
-                continue;
-            }
-            final View v = (View) slot.key;
-            final float dx = (am.fanActive || !GlassMorphMath.atRest(slot.cx[0], slot.cx[1], slot.restCx, 300f))
-                    ? (slot.cx[0] - slot.restCx) : 0f;
-            if ((dx == 0f && v.getTranslationX() != 0f) || Math.abs(v.getTranslationX() - dx) > 0.05f) {
-                v.setTranslationX(dx);
-            }
-        }
+        applyActionModeSlotTranslations();
 
         // 2. Pack Right cluster for Level B merge (<= 6 shapes)
         final float density = AndroidUtilities.density;
@@ -768,8 +789,9 @@ public final class HeaderGlassMorphController {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }
         d.setShadowAlpha(host.getPillShadowAlpha());
+        d.setElasticPressProgress(0f);
         d.setAlpha(alpha);
-        d.setMergeOptics(null, 0f);
+        d.setMergeOptics(Theme.isCurrentThemeDark() ? darkMergeOptics : null, 0f);
         d.setMergeShapeSmoothness(am.packLeftK, am.packLeftCount);
         d.setMergeShapeMetrics(am.packLeftScale, am.packLeftBevel, am.packLeftCount);
         d.setMergeShapes(am.packLeftShapes, am.packLeftCount, am.packLeftMaxK, 0, HeaderGlassMorphLogic.MERGE_STRIDE_EXT);
@@ -795,8 +817,9 @@ public final class HeaderGlassMorphController {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }
         d.setShadowAlpha(host.getPillShadowAlpha());
+        d.setElasticPressProgress(0f);
         d.setAlpha(alpha);
-        d.setMergeOptics(null, 0f);
+        d.setMergeOptics(Theme.isCurrentThemeDark() ? darkMergeOptics : null, 0f);
         d.setMergeShapeSmoothness(am.packRightK, am.packRightCount);
         d.setMergeShapeMetrics(am.packRightScale, am.packRightBevel, am.packRightCount);
         d.setMergeShapes(am.packRightShapes, am.packRightCount, am.packRightMaxK, 0, HeaderGlassMorphLogic.MERGE_STRIDE_EXT);
@@ -1034,6 +1057,47 @@ public final class HeaderGlassMorphController {
         host.onActionModeMorphFinishedClose();
     }
 
+    private int collectRightItems(@NonNull ViewGroup amView, float offsetX, int shapeHalfMax, float rowCy) {
+        int nRight = 0;
+        for (int i = 0, n = amView.getChildCount(); i < n && nRight < syncKeys.length; i++) {
+            final View child = amView.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) {
+                continue;
+            }
+            if (!"ActionBarMenuItem".equals(child.getClass().getSimpleName())) {
+                continue;
+            }
+            final float restCx = offsetX + (child.getLeft() + child.getRight()) * 0.5f;
+            int half = Math.min(shapeHalfMax, Math.max(AndroidUtilities.dp(10), child.getWidth() / 2 - AndroidUtilities.dp(1)));
+            if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                half = Math.min(half, Math.max(AndroidUtilities.dp(10),
+                        (child.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - AndroidUtilities.dp(1)));
+            }
+            syncKeys[nRight] = child;
+            syncRestCx[nRight] = restCx;
+            syncRestCy[nRight] = rowCy;
+            syncRestHalf[nRight] = half;
+            nRight++;
+        }
+        return nRight;
+    }
+
+    private void applyActionModeSlotTranslations() {
+        for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
+            final HeaderGlassMorphLogic.AmSlot slot = am.slots[i];
+            if (!slot.active || slot.ghost || !(slot.key instanceof View)) {
+                continue;
+            }
+            final View v = (View) slot.key;
+            final float dx = (am.fanActive || !GlassMorphMath.atRest(slot.cx[0], slot.cx[1], slot.restCx, 300f))
+                    ? (slot.cx[0] - slot.restCx) : 0f;
+            if ((dx == 0f && v.getTranslationX() != 0f) || Math.abs(v.getTranslationX() - dx) > 0.05f) {
+                v.setTranslationX(dx);
+            }
+        }
+    }
+
     private void clearActionModeSlotTranslations() {
         for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
             final HeaderGlassMorphLogic.AmSlot s = am.slots[i];
@@ -1196,10 +1260,11 @@ public final class HeaderGlassMorphController {
         }
         d = factory.create(host.getHostView())
                 .setColorProvider(host.getGlassColorProvider())
-                .setPadding(AndroidUtilities.dp(12))
+                .setPadding(AndroidUtilities.dp(6))
                 .setHeaderGlassLens(true);
         d.setLiquidGlassEffectAllowed();
         d.setClipToOutline(false);
+        d.setElasticPressProgress(0f);
         d.setShadowAlpha(host.getPillShadowAlpha());
         d.updateColors();
         // Copy live sourceOffset from sibling resting drawable so Frame 0 on translated hosts never shifts!

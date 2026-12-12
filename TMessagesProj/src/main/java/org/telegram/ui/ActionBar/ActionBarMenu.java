@@ -878,6 +878,9 @@ public class ActionBarMenu extends LinearLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        if (isActionMode && parentActionBar != null) {
+            parentActionBar.onActionModeLayout();
+        }
         if (onLayoutListener != null) {
             onLayoutListener.run();
         }

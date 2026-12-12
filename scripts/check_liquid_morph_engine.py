@@ -252,6 +252,8 @@ def main() -> int:
         "SEARCH_FIELD_MAX_DELTA",
         "normalHeaderFadeOut(",
         "opticalBevelPx(",
+        "slideLeaderKey",
+        "findNearestSettledVisibleSlot(",
     ):
         need(hdr_logic, token, f"HeaderGlassMorphLogic missing {token}")
     for forbidden in ("import android.", "LocaleController.isRTL"):
@@ -272,6 +274,8 @@ def main() -> int:
         "hasActionModeRightAnchor(",
         "invalidateActionModeContainer(",
         "getRightActionModePillAlpha(",
+        "onActionModeLayout(",
+        "darkMergeOptics",
         "onTouchDispatchResult(",
         "getActionModeChildDrawAlpha(",
         "getActionModeChildDrawScale(",
@@ -301,6 +305,9 @@ def main() -> int:
         "opticalBevelMatchesLiquidGlassOpticsFormulaForHeaderPills",
         "overlaySnapOpenWithNeedsSnapSyncPreventsSwapsAndMergeOnClose",
         "oneToTwoSelectionSwapReplacesInPlaceAndDynamicEmergeNeverOverlapsNeighborIcon",
+        "displacedNeighborHasZeroFrameZeroTeleportAndGlidesSynchronouslyWithInsertedAndRemovedSlot",
+        "sameFrameVisibilityChurnAndSimultaneousInsertNeverBloatOrClumpSelectBetween",
+        "localDynamicSwapIsolatesStationaryButtonsFromMerge",
     ):
         need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
 
@@ -313,6 +320,7 @@ def main() -> int:
         "hasActionModeRightAnchor()",
         "headerMorph.onActionModeShow(",
         "headerMorph.onActionModeHide(",
+        "onActionModeLayout(",
         "prepareActionModeMorph(",
         "syncPillOutlineClip(",
         "clearUnusedActionModePills(",
