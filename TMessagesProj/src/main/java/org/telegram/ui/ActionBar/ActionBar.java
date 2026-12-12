@@ -4303,6 +4303,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    void onActionModeLayout() {
+        if (glassMode && !isMaterial3OpaqueBar() && actionMode != null && headerMorph != null && headerMorph.isActionModeMorphActive()) {
+            final int p = dp(6);
+            final int s = dp(46);
+            final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
+            final int b = t + s + p * 2;
+            headerMorph.onActionModeLayout(actionMode.getX(), s, (t + b) * 0.5f);
+        }
+    }
+
     void onMenuCleared(@NonNull ActionBarMenu sourceMenu) {
         if (headerMorph != null) {
             headerMorph.onMenuCleared(sourceMenu == actionMode);

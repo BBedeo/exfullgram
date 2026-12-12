@@ -616,4 +616,183 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("test must exercise overlapping region during dynamic emerge", sawZeroWhileOverlapping);
         assertEquals("emerging dynamic item must settle strictly to alpha=1", 1f, edit.drawAlpha, 1e-5f);
     }
+
+    @Test
+    public void displacedNeighborHasZeroFrameZeroTeleportAndGlidesSynchronouslyWithInsertedAndRemovedSlot() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // Settled 4-button bar: [selectBetween (174), forward (228), delete (282), other (336)]
+        final Object[] beforeKeys = {"selectBetween", "forward", "delete", "other"};
+        final float[] beforeCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fourCy = {cy, cy, cy, cy};
+        final float[] fourHalf = {half, half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(beforeKeys, beforeCx, fourCy, fourHalf, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Insert "copy" at 174 (pushes "selectBetween" left to 120)
+        final Object[] afterKeys = {"selectBetween", "copy", "forward", "delete", "other"};
+        final float[] afterCx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fiveCy = {cy, cy, cy, cy, cy};
+        final float[] fiveHalf = {half, half, half, half, half};
+        assertTrue(eng.syncRightItems(afterKeys, afterCx, fiveCy, fiveHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot sel = eng.slots[eng.findSlot("selectBetween")];
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+        // Frame 0: zero teleport! Visual X stays at exact pre-layout 174dp (compensating dx = +54dp)
+        assertEquals("Frame 0 must hold displaced selectBetween at exact previous cx", 174f * density, sel.cx[0], 1e-3f);
+        assertEquals("copy", sel.slideLeaderKey);
+        assertEquals("displaced surviving slot must never bloat > 1.0x", 1f, sel.drawScale, 1e-5f);
+
+        float prevSelCx = sel.cx[0];
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertTrue("selectBetween must glide monotonically leftward", sel.cx[0] <= prevSelCx + 1e-3f);
+            assertEquals("selectBetween must never bloat > 1.0x during emerge", 1f, sel.drawScale, 1e-5f);
+            if (copy.p[0] < 0.995f) {
+                final float expectedCx = GlassMorphMath.lerp(174f * density, 120f * density, GlassMorphMath.clamp01(copy.p[0]));
+                assertEquals("selectBetween must glide strictly in lockstep with copy emergence", expectedCx, sel.cx[0], 1e-2f);
+            }
+            prevSelCx = sel.cx[0];
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(120f * density, sel.cx[0], 1e-2f);
+        assertFalse(eng.isAnimating());
+
+        // Remove "copy" (4 -> 3): selectBetween glides smoothly back 120 -> 174 without colliding with copy ghost or kicking forward
+        assertTrue(eng.syncRightItems(beforeKeys, beforeCx, fourCy, fourHalf, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        assertEquals("Frame 0 on remove must hold selectBetween at 120dp", 120f * density, sel.cx[0], 1e-3f);
+        assertEquals("copy", sel.slideLeaderKey);
+
+        prevSelCx = sel.cx[0];
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertTrue("selectBetween must glide monotonically rightward", sel.cx[0] >= prevSelCx - 1e-3f);
+            assertEquals("forward must not jump with recoil on dynamic ghost absorb", 0f, fwd.recoil[0], 1e-5f);
+            final int ghostIdx = eng.findSlot("copy");
+            if (ghostIdx >= 0 && eng.slots[ghostIdx].ghost) {
+                final float gap = GlassMorphMath.edgeGap(sel.rect, eng.slots[ghostIdx].rect);
+                assertTrue("selectBetween must never collide/clump with absorbing copy ghost: gap=" + gap, gap > -1f);
+            }
+            prevSelCx = sel.cx[0];
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(174f * density, sel.cx[0], 1e-2f);
+        assertFalse(eng.isAnimating());
+    }
+
+    @Test
+    public void sameFrameVisibilityChurnAndSimultaneousInsertNeverBloatOrClumpSelectBetween() {
+        final float density = 3f, half23 = 23f * density, half22 = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // Part A: Same-frame GONE -> VISIBLE leaves committed post-layout visible set unchanged -> strict zero-diff no-op
+        final Object[] fiveKeys = {"selectBetween", "copy", "forward", "delete", "other"};
+        final float[] fiveCx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fiveCy = {cy, cy, cy, cy, cy};
+        final float[] fiveHalf = {half23, half23, half23, half23, half23};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(fiveKeys, fiveCx, fiveCy, fiveHalf, 5, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        assertFalse("identical post-layout visible set must report topologyChanged=false",
+                eng.syncRightItems(fiveKeys, fiveCx, fiveCy, fiveHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        assertFalse("same-frame churn no-op must not start animations", eng.isAnimating());
+        assertFalse("same-frame churn no-op must not engage merge",
+                eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+        assertEquals(1f, eng.slots[eng.findSlot("selectBetween")].drawScale, 1e-5f);
+
+        // Margin tightening (23dp -> 22dp) on settled surviving bar must never spike drawScale > 1.0x
+        final float[] tightHalf = {half22, half22, half22, half22, half22};
+        eng.syncRightItems(fiveKeys, fiveCx, fiveCy, tightHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        assertEquals("tightened restHalf must never bloat settled selectBetween > 1.0x",
+                1f, eng.slots[eng.findSlot("selectBetween")].drawScale, 1e-5f);
+
+        // Part B: Simultaneous 1 -> 2 swap where "reply" (174) is replaced by "copy" (174) AND "selectBetween" (120) appears
+        eng.snapClosed();
+        final Object[] oneKeys = {"reply", "forward", "delete", "other"};
+        final float[] fourCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fourCy = {cy, cy, cy, cy};
+        final float[] fourHalf = {half23, half23, half23, half23};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(oneKeys, fourCx, fourCy, fourHalf, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        eng.syncRightItems(fiveKeys, fiveCx, fiveCy, fiveHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot sel = eng.slots[eng.findSlot("selectBetween")];
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        assertTrue("copy replaces reply in place", copy.inPlace);
+        assertEquals("selectBetween must NOT spawn inside p==0 copy", 120f * density, sel.cx[0], 1e-2f);
+        assertTrue("selectBetween materializes cleanly in place", sel.inPlace);
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertFalse("in-place simultaneous materialize must stay on Level A (zero [✔ ❐] smin bloat)",
+                    eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+            assertTrue("selectBetween drawScale must stay <= 1.0f", sel.drawScale <= 1.0001f);
+            assertTrue("copy drawScale must stay <= 1.0f", copy.drawScale <= 1.0001f);
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(1f, sel.drawAlpha, 1e-5f);
+        assertEquals(1f, copy.drawAlpha, 1e-5f);
+    }
+
+    @Test
+    public void localDynamicSwapIsolatesStationaryButtonsFromMerge() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        final Object[] beforeKeys = {"selectBetween", "forward", "delete", "other"};
+        final float[] beforeCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fourCy = {cy, cy, cy, cy};
+        final float[] fourHalf = {half, half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(beforeKeys, beforeCx, fourCy, fourHalf, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Insert "copy" at 174 (emerging from settled "forward" at 228)
+        final Object[] afterKeys = {"selectBetween", "copy", "forward", "delete", "other"};
+        final float[] afterCx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fiveCy = {cy, cy, cy, cy, cy};
+        final float[] fiveHalf = {half, half, half, half, half};
+        eng.syncRightItems(afterKeys, afterCx, fiveCy, fiveHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        final HeaderGlassMorphLogic.AmSlot del = eng.slots[eng.findSlot("delete")];
+        final HeaderGlassMorphLogic.AmSlot other = eng.slots[eng.findSlot("other")];
+        boolean sawLocalMerge = false;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER)) {
+                sawLocalMerge = true;
+                assertFalse("stationary delete must NEVER be pulled into local merge", del.packedInMerge);
+                assertFalse("stationary other must NEVER be pulled into local merge", other.packedInMerge);
+                assertFalse("stationary delete must keep native [idle] pill", eng.shouldSuppressOverflowSlot(del));
+                assertFalse("stationary other must keep native [idle] pill", eng.shouldSuppressOverflowSlot(other));
+            }
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertTrue("local dynamic emerge must still engage Level B merge for its active pair", sawLocalMerge);
+    }
 }
