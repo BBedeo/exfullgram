@@ -258,6 +258,8 @@ def main() -> int:
         "leftCompanionsSubmerged",
         "slideLeaderKey",
         "findNearestSettledVisibleSlot(",
+        "actionModeItemMarginPx(",
+        "replacedSwap",
     ):
         need(hdr_logic, token, f"HeaderGlassMorphLogic missing {token}")
     for forbidden in ("import android.", "LocaleController.isRTL"):
@@ -279,6 +281,7 @@ def main() -> int:
         "invalidateActionModeContainer(",
         "getRightActionModePillAlpha(",
         "onActionModeLayout(",
+        "hasUnmeasuredVisibleMenuItem(",
         "setMergeOptics(null, 0f)",
         "onTouchDispatchResult(",
         "getActionModeChildDrawAlpha(",
@@ -314,6 +317,9 @@ def main() -> int:
         "localDynamicSwapIsolatesStationaryButtonsFromMerge",
         "pairBridgeRadiusPreservesSandboxParityAndFormsCleanConcaveNeckOnTightRows",
         "leftClusterMatchesSwelledAnchorDiameterZeroesExtSlotsAndReleasesImmediatelyOnSubmerge",
+        "actionModeMarginStaysConstantForOneToFiveButtonsAndZeroJumpOnNarrowSqueeze",
+        "chatOneToTwoAndTwoToOneCyclesHaveZeroJumpLiquidMotionAndImmediateStart",
+        "threeToFiveDualEmergeAndFiveToThreeAbsorbAvoidSubmergedStubAndReachExplosion",
     ):
         need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
 

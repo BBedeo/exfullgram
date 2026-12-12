@@ -764,15 +764,13 @@ public class ActionBarMenu extends LinearLayout {
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View view = getChildAt(a);
             if (view instanceof ActionBarMenuItem && view.getVisibility() != GONE) {
+                final ViewGroup.LayoutParams lp = view.getLayoutParams();
                 items++;
-                itemsWidth += view.getLayoutParams().width;
+                itemsWidth += (lp != null && lp.width > 0) ? lp.width : dp(48);
             }
         }
-        if (items == 0) {
-            return -dp(5);
-        }
-        final int spare = width - dp(130) - (itemsWidth - items * dp(10));
-        return -dp(5) + Math.max(0, Math.min(dp(5), spare / (items * 2)));
+        return app.exteraless.appearance.morph.HeaderGlassMorphLogic.actionModeItemMarginPx(
+                width, items, itemsWidth, AndroidUtilities.density);
     }
 
     // Width the search field still occupies while it fades out after closing.
