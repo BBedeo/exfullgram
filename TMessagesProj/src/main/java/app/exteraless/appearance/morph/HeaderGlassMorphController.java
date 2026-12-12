@@ -655,7 +655,8 @@ public final class HeaderGlassMorphController {
         leftCounterView = counterFits ? counterView : null;
         leftCloseView = extraCloseView;
         final float fanT = am.factor();
-        final float leftPi = GlassMorphMath.fanProgress(fanT, 1f);
+        final boolean closing = am.isClosing();
+        final float leftPi = HeaderGlassMorphLogic.leftCompanionProgress(fanT, closing);
         leftCloseIsAnchor = !hasBack && extraCloseView != null;
 
         boolean hasLeftAnchor = false;
@@ -665,8 +666,8 @@ public final class HeaderGlassMorphController {
             final float backRecoil = normalRecoil.offset(HeaderGlassMorphLogic.SLOT_BACK);
             final float anchorHalf = shapeHalfMax + AndroidUtilities.dp(2.4f) * backPress + shapeHalfMax * backRecoil;
             HeaderGlassMorphLogic.ActionModeEngine.writeCircleRect(leftAnchorRect, backCx, rowCy, Math.max(1f, anchorHalf));
-            leftCloseAlpha = extraCloseView != null ? GlassMorphMath.contentAlpha(leftPi, !am.isClosing(), false) : 1f;
-            leftCloseScale = extraCloseView != null ? GlassMorphMath.lerp(preset.matchScale, 1f, leftPi) : 1f;
+            leftCloseAlpha = extraCloseView != null ? GlassMorphMath.contentAlpha(leftPi, !closing, false) : 1f;
+            leftCloseScale = extraCloseView != null ? HeaderGlassMorphLogic.dropRadiusScale(leftPi, preset.matchScale) : 1f;
         } else if (leftCloseIsAnchor) {
             hasLeftAnchor = true;
             final float sc = am.fanActive ? HeaderGlassMorphLogic.absentAnchorScale(fanT) : 1f;
@@ -685,8 +686,8 @@ public final class HeaderGlassMorphController {
             counterRestRect[2] = counterR;
             counterRestRect[3] = b - p;
             leftCounterAlpha = am.pendingFanOpen ? 0f
-                    : (am.fanActive ? GlassMorphMath.contentAlpha(leftPi, !am.isClosing(), false) : 1f);
-            leftCounterScale = am.fanActive ? GlassMorphMath.lerp(preset.matchScale, 1f, leftPi) : 1f;
+                    : (am.fanActive ? GlassMorphMath.contentAlpha(leftPi, !closing, false) : 1f);
+            leftCounterScale = am.fanActive ? HeaderGlassMorphLogic.dropRadiusScale(leftPi, preset.matchScale) : 1f;
         } else {
             leftCounterAlpha = 1f;
             leftCounterScale = 1f;
@@ -715,6 +716,17 @@ public final class HeaderGlassMorphController {
                 System.arraycopy(extraCloseRestRect, 0, extraCloseCurRect, 0, 4);
             }
         }
+        // Keep GlassEngine capture bounds steady across the ActionBar pill strip while merging
+        // so DownscaleScrollableNoiseSuppressor never thrashes or leaves Frame-0 uncaptured strips.
+        final int hostW = host.getHostView().getWidth();
+        if (hostW > 0 && b > t) {
+            if (mergeLeftActive && mergeGlassLeft != null) {
+                mergeGlassLeft.setReservedBounds(0, t, hostW, b);
+            }
+            if (mergeRightActive && mergeGlassRight != null) {
+                mergeGlassRight.setReservedBounds(0, t, hostW, b);
+            }
+        }
         if (!mergeLeftActive) {
             clearMergeDrawable(mergeGlassLeft);
         }
@@ -733,6 +745,12 @@ public final class HeaderGlassMorphController {
             final float dist = (float) Math.hypot(cCx - aCx, cCy - aCy);
             final float cRestH = Math.max(1f, counterRestRect[3] - counterRestRect[1]);
             leftCounterAlpha *= GlassMorphMath.fanAnchorClearance(dist, cRestH);
+            if (!closing) {
+                final float cGap = GlassMorphMath.edgeGap(leftAnchorRect, counterCurRect);
+                final float daylight = cGap <= 0f ? 0f
+                        : GlassMorphMath.smoothstep(0f, Math.max(2f, cRestH * 0.10f), cGap);
+                leftCounterAlpha *= daylight;
+            }
         }
     }
 
@@ -827,7 +845,9 @@ public final class HeaderGlassMorphController {
             clearMergeDrawable(d);
             return;
         }
-        final BlurredBackgroundDrawable sibling = host.getRestingMenuDrawable();
+        final BlurredBackgroundDrawable menuSibling = host.getRestingMenuDrawable();
+        final BlurredBackgroundDrawable sibling = (menuSibling != null && !menuSibling.getBounds().isEmpty())
+                ? menuSibling : host.getRestingBackDrawable();
         if (sibling != null) {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }
@@ -1279,6 +1299,7 @@ public final class HeaderGlassMorphController {
         }
         d = factory.create(host.getHostView())
                 .setColorProvider(host.getGlassColorProvider())
+                .setRadius(AndroidUtilities.dp(23))
                 .setPadding(AndroidUtilities.dp(6))
                 .setHeaderGlassLens(true);
         d.setLiquidGlassEffectAllowed();
@@ -1286,8 +1307,16 @@ public final class HeaderGlassMorphController {
         d.setElasticPressProgress(0f);
         d.setShadowAlpha(host.getPillShadowAlpha());
         d.updateColors();
-        // Copy live sourceOffset from sibling resting drawable so Frame 0 on translated hosts never shifts!
-        final BlurredBackgroundDrawable sibling = left ? host.getRestingBackDrawable() : host.getRestingMenuDrawable();
+        final int hostW = host.getHostView().getWidth();
+        final int hostH = host.getHostView().getHeight();
+        if (hostW > 0 && hostH > 0) {
+            d.setReservedBounds(0, 0, hostW, hostH);
+        }
+        // Copy live sourceOffset from an actively-drawn sibling so Frame 0 on translated hosts never shifts!
+        final BlurredBackgroundDrawable restingMenu = host.getRestingMenuDrawable();
+        final BlurredBackgroundDrawable sibling = left
+                ? host.getRestingBackDrawable()
+                : ((restingMenu != null && !restingMenu.getBounds().isEmpty()) ? restingMenu : host.getRestingBackDrawable());
         if (sibling != null) {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }

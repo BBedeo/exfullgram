@@ -405,7 +405,16 @@ half4 main(in float2 fragCoord) {
     float tide = gaussian((pillDp - (1.45 + 0.85 * lift)) / (1.05 + 0.45 * lift));
     glint += arcs * (rim * (0.32 + 0.30 * lift) * (0.22 + 0.28 * lift) + tide * (0.12 + 0.20 * lift));
   }
-  surface.rgb = min(half3(surface.a), surface.rgb + half3(glint * glass_highlight * role.z * surfA));
+  // In extMode (floating header drops cut by aaSd below), keep the specular rim luminous even if the
+  // sampled backdrop has partial/zero alpha (e.g. uncaptured strip or HWUI nested-RenderNode edge).
+  // Exact no-op when backdrop.a == 1.0 (zero change on opaque backdrops or legacy MERGE_STRIDE = 11).
+  float rimA = extMode ? 1.0 : surfA;
+  half3 glintAdd = half3(glint * glass_highlight * role.z * rimA);
+  if (extMode && backdrop.a < half(0.995)) {
+    float specA = clamp(max(glintAdd.r, max(glintAdd.g, glintAdd.b)) * 1.35, 0.0, 1.0);
+    surface.a = clamp(surface.a + half(specA * (1.0 - float(surface.a))), half(0.0), half(1.0));
+  }
+  surface.rgb = min(half3(surface.a), surface.rgb + glintAdd);
 
   // the colour lies over the glass as a coloured button's paint does, inset from the rim
   float poured = fillMask(fragCoord, dpUnit);

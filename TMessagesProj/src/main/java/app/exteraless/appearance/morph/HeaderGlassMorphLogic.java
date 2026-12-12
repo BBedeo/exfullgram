@@ -132,25 +132,59 @@ public final class HeaderGlassMorphLogic {
     }
 
     /**
-     * Gap-adaptive smooth-union bridge radius (px) for real-world header pairs whose resting gap ({@code 2..8dp} in
+     * Lead travel curve for an emerging liquid drop ({@code C1} monotonic on {@code [0..1]}): center separation
+     * leads radius inflation so daylight opens around {@code p ~ 0.48..0.52} even on tight {@code 4..6dp} ActionBar gaps.
+     */
+    public static float dropTravelU(float p) {
+        final float u = GlassMorphMath.clamp01(p);
+        return 1f - (float) Math.pow(1f - u, 1.65);
+    }
+
+    /**
+     * Delayed radius growth curve ({@code seedScale -> 1.0}) lagging behind {@link #dropTravelU(float)} so an emerging
+     * drop starts visibly smaller ({@code ~0.58-0.60x}), forms a true concave hourglass waist across {@code p ~ 0.45..0.68},
+     * and blooms smoothly to {@code 1.00x} after pinch-off.
+     */
+    public static float dropRadiusScale(float p, float seedScale) {
+        final float u = GlassMorphMath.clamp01(p);
+        final float s = Math.max(0.25f, Math.min(1f, seedScale));
+        final float grow = u * u * (0.45f + 0.55f * u);
+        return GlassMorphMath.lerp(s, 1f, grow);
+    }
+
+    /**
+     * Left Action Mode companion ({@code counter} / {@code close}) progress from {@code fanT}:
+     * on open uses {@link GlassMorphMath#fanProgress(float, float)}; on close accelerates retraction so the companion
+     * finishes submerging into {@code ←} right as its label fades out ({@code fanT ~ 0.34}), eliminating the 150 ms
+     * {@code mergeGlassLeft} linger on {@code ←}.
+     */
+    public static float leftCompanionProgress(float fanT, boolean closing) {
+        final float t = GlassMorphMath.clamp01(fanT);
+        if (!closing) {
+            return GlassMorphMath.fanProgress(t, 1f);
+        }
+        return GlassMorphMath.clamp01((t - 0.34f) / 0.66f);
+    }
+
+    /**
+     * Gap-adaptive smooth-union bridge radius (px) for real-world header pairs whose resting gap ({@code 4..6dp} in
      * 4-5 button {@code ChatActivity} Action Mode rows or left {@code [← 1]}) is tighter than the Phase 1 sandbox
-     * {@code 10dp} gap. Identical to {@link GlassMorphMath#bridgeRadius} when {@code restGapPx >= 0.50 * smoothPx}
-     * ({@code 10dp} at {@code IOS_EXACT}), and scales bridge reach + release so tighter rows still form a true concave
-     * hourglass neck with clean pinch-off before rest instead of fusing into a straight-sided capsule.
+     * {@code 10dp} gap. Paired with {@link #dropTravelU} and {@link #dropRadiusScale}, forms an expressive concave
+     * hourglass waist across {@code p ~ 0.48..0.68} and cleanly pinches off at {@code p ~ 0.72..0.78}.
      */
     public static float pairBridgeRadius(float smoothPx, float p, float gapPx, float restGapPx) {
         final float u = GlassMorphMath.clamp01(p);
-        if (smoothPx <= 0f || u <= 0f || u >= 0.98f) {
+        if (smoothPx <= 0f || u <= 0f || u >= 0.84f) {
             return 0f;
         }
         final float refGap = Math.max(1f, smoothPx * 0.50f);
         final float tightRatio = Math.max(0.20f, Math.min(1f, Math.max(0f, restGapPx) / refGap));
-        final float effSmooth = smoothPx * GlassMorphMath.lerp(0.58f, 1f, tightRatio);
-        final float reachHi = Math.min(effSmooth * 0.45f, Math.max(restGapPx * 0.90f, smoothPx * 0.025f));
-        final float reachLo = reachHi - effSmooth * 0.33f;
+        final float effSmooth = smoothPx * GlassMorphMath.lerp(0.70f, 0.98f, tightRatio);
+        final float reachHi = Math.max(effSmooth * 0.62f, Math.max(0f, restGapPx) * 1.45f);
+        final float reachLo = reachHi - effSmooth * 0.36f;
         final float rise = GlassMorphMath.smoothstep(0f, 0.08f, u);
-        final float relStart = GlassMorphMath.lerp(0.76f, 0.88f, tightRatio);
-        final float relEnd = GlassMorphMath.lerp(0.92f, 0.98f, tightRatio);
+        final float relStart = GlassMorphMath.lerp(0.62f, 0.68f, tightRatio);
+        final float relEnd = GlassMorphMath.lerp(0.76f, 0.82f, tightRatio);
         final float release = 1f - GlassMorphMath.smoothstep(relStart, relEnd, u);
         final float reach = GlassMorphMath.smoothstep(reachHi, reachLo, gapPx);
         return Math.max(0f, effSmooth * rise * release * reach);
@@ -406,6 +440,9 @@ public final class HeaderGlassMorphLogic {
         /** Optional emerging/absorbing neighbor key whose progress drives this displaced slot's slide synchronously. */
         public Object slideLeaderKey;
         public float slideStartCx;
+        /** Seed origin & scale for dynamic drop emerge ({@link #dropTravelU} + {@link #dropRadiusScale}). */
+        public boolean emergeFromSeed;
+        public float emergeStartCx, emergeStartCy, emergeSeedScale;
 
         public void clear() {
             key = null;
@@ -429,6 +466,9 @@ public final class HeaderGlassMorphLogic {
             inPlace = false;
             slideLeaderKey = null;
             slideStartCx = 0f;
+            emergeFromSeed = false;
+            emergeStartCx = emergeStartCy = 0f;
+            emergeSeedScale = 1f;
         }
     }
 
@@ -750,6 +790,7 @@ public final class HeaderGlassMorphLogic {
                         s.ghostAnchorKey = null;
                         s.wasBridged = false;
                         s.inPlace = false;
+                        s.emergeFromSeed = false;
                         s.slideLeaderKey = null;
                         s.targetP = 1f;
                         s.landKicked = s.p[0] >= GlassMorphMath.FAN_LAND_TRIGGER_P;
@@ -765,6 +806,7 @@ public final class HeaderGlassMorphLogic {
                         s.p[1] = 0f;
                         s.targetP = 1f;
                         s.inPlace = false;
+                        s.emergeFromSeed = false;
                         s.emergeAnchorKey = null;
                         s.wasBridged = false;
                         s.slideLeaderKey = null;
@@ -839,6 +881,10 @@ public final class HeaderGlassMorphLogic {
                             s.half[0] = seedHalf;
                             s.p[0] = 0f;
                             s.inPlace = false;
+                            s.emergeFromSeed = true;
+                            s.emergeStartCx = seedOut[0];
+                            s.emergeStartCy = seedOut[1];
+                            s.emergeSeedScale = s.restHalf > 0f ? Math.min(1f, seedHalf / s.restHalf) : matchScale;
                             s.emergeAnchorKey = keys[neigh];
                             s.wasBridged = false;
                             s.landKicked = false;
@@ -877,6 +923,7 @@ public final class HeaderGlassMorphLogic {
                 if (effectiveDynamicSwaps && s.hasPrev) {
                     s.ghost = true;
                     s.inPlace = false;
+                    s.emergeFromSeed = false;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
                     s.slideLeaderKey = null;
@@ -1231,29 +1278,55 @@ public final class HeaderGlassMorphLogic {
                         continue;
                     }
                     if (dt > 0f) {
-                        GlassMorphMath.springStep(s.cx, 0, s.restCx, openK, openZ, dt);
-                        GlassMorphMath.springStep(s.cy, 0, s.restCy, openK, openZ, dt);
-                        GlassMorphMath.springStep(s.half, 0, s.restHalf, openK, openZ, dt);
-                        GlassMorphMath.springStep(s.p, 0, s.targetP, openK, openZ, dt);
-                        if (GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)) {
-                            s.cx[0] = s.restCx;
-                            s.cx[1] = 0f;
-                        }
-                        if (GlassMorphMath.atRest(s.cy[0], s.cy[1], s.restCy, 300f)) {
-                            s.cy[0] = s.restCy;
-                            s.cy[1] = 0f;
-                        }
-                        if (GlassMorphMath.atRest(s.half[0], s.half[1], s.restHalf, 50f)) {
-                            s.half[0] = s.restHalf;
-                            s.half[1] = 0f;
-                        }
-                        if (GlassMorphMath.atRest(s.p[0], s.p[1], s.targetP)) {
-                            s.p[0] = s.targetP;
-                            s.p[1] = 0f;
+                        if (s.emergeFromSeed && !s.inPlace) {
+                            final float prevCx = s.cx[0];
+                            final float prevCy = s.cy[0];
+                            final float prevHalf = s.half[0];
+                            GlassMorphMath.springStep(s.p, 0, s.targetP, openK, openZ, dt);
+                            if (GlassMorphMath.atRest(s.p[0], s.p[1], s.targetP)) {
+                                s.p[0] = s.targetP;
+                                s.p[1] = 0f;
+                            }
+                            final float uPos = dropTravelU(s.p[0]);
+                            final float sc = dropRadiusScale(s.p[0], s.emergeSeedScale);
+                            s.cx[0] = GlassMorphMath.lerp(s.emergeStartCx, s.restCx, uPos);
+                            s.cy[0] = GlassMorphMath.lerp(s.emergeStartCy, s.restCy, uPos);
+                            s.half[0] = s.restHalf * sc;
+                            s.cx[1] = (s.cx[0] - prevCx) / dt;
+                            s.cy[1] = (s.cy[0] - prevCy) / dt;
+                            s.half[1] = (s.half[0] - prevHalf) / dt;
+                        } else {
+                            GlassMorphMath.springStep(s.cx, 0, s.restCx, openK, openZ, dt);
+                            GlassMorphMath.springStep(s.cy, 0, s.restCy, openK, openZ, dt);
+                            GlassMorphMath.springStep(s.half, 0, s.restHalf, openK, openZ, dt);
+                            GlassMorphMath.springStep(s.p, 0, s.targetP, openK, openZ, dt);
+                            if (GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)) {
+                                s.cx[0] = s.restCx;
+                                s.cx[1] = 0f;
+                            }
+                            if (GlassMorphMath.atRest(s.cy[0], s.cy[1], s.restCy, 300f)) {
+                                s.cy[0] = s.restCy;
+                                s.cy[1] = 0f;
+                            }
+                            if (GlassMorphMath.atRest(s.half[0], s.half[1], s.restHalf, 50f)) {
+                                s.half[0] = s.restHalf;
+                                s.half[1] = 0f;
+                            }
+                            if (GlassMorphMath.atRest(s.p[0], s.p[1], s.targetP)) {
+                                s.p[0] = s.targetP;
+                                s.p[1] = 0f;
+                            }
                         }
                     }
                     if (s.p[0] >= 0.996f) {
+                        s.cx[0] = s.restCx;
+                        s.cx[1] = 0f;
+                        s.cy[0] = s.restCy;
+                        s.cy[1] = 0f;
+                        s.half[0] = s.restHalf;
+                        s.half[1] = 0f;
                         s.inPlace = false;
+                        s.emergeFromSeed = false;
                         s.emergeAnchorKey = null;
                         s.wasBridged = false;
                     }
@@ -1272,7 +1345,7 @@ public final class HeaderGlassMorphLogic {
                     final AmSlot leader = leaderIdx >= 0 ? slots[leaderIdx] : null;
                     if (leader != null && leader.active && !leader.ghost && leader.p[0] < 0.995f) {
                         final float prevCx = s.cx[0];
-                        final float u = GlassMorphMath.clamp01(leader.p[0]);
+                        final float u = leader.emergeFromSeed ? dropTravelU(leader.p[0]) : GlassMorphMath.clamp01(leader.p[0]);
                         final float nextCx = GlassMorphMath.lerp(s.slideStartCx, s.restCx, u);
                         s.cx[0] = nextCx;
                         s.cx[1] = dt > 0f ? (nextCx - prevCx) / dt : 0f;
@@ -1324,7 +1397,9 @@ public final class HeaderGlassMorphLogic {
                         s.drawScale = 1f;
                     } else {
                         float clearance = 1f;
+                        float anchorGap = Float.MAX_VALUE;
                         if (!s.inPlace) {
+                            writeCircleRect(targetBox, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                             for (int j = 0; j < MAX_AM_SLOTS; j++) {
                                 if (j == i) {
                                     continue;
@@ -1336,11 +1411,23 @@ public final class HeaderGlassMorphLogic {
                                 final float dist = (float) Math.hypot(s.cx[0] - other.cx[0], s.cy[0] - other.cy[0]);
                                 clearance = Math.min(clearance,
                                         GlassMorphMath.fanAnchorClearance(dist, Math.max(s.restHalf, other.restHalf) * 2f));
+                                if (s.emergeAnchorKey != null && s.emergeAnchorKey == other.key) {
+                                    writeCircleRect(anchorBox, other.cx[0], other.cy[0], Math.max(1f, other.half[0]));
+                                    anchorGap = GlassMorphMath.edgeGap(anchorBox, targetBox);
+                                }
                             }
                         }
-                        final float iconRamp = s.inPlace
-                                ? GlassMorphMath.contentAlpha(curP, true, true)
-                                : GlassMorphMath.smoothstep(0.32f, 0.82f, curP);
+                        final float iconRamp;
+                        if (s.inPlace) {
+                            iconRamp = GlassMorphMath.contentAlpha(curP, true, true);
+                        } else if (s.emergeAnchorKey != null) {
+                            // Gate emerging drop icon strictly until daylight opens past the fused waist.
+                            final float daylight = anchorGap <= 0f ? 0f
+                                    : GlassMorphMath.smoothstep(0f, Math.max(2f, s.restHalf * 0.20f), anchorGap);
+                            iconRamp = daylight * GlassMorphMath.smoothstep(0.54f, 0.86f, curP);
+                        } else {
+                            iconRamp = GlassMorphMath.smoothstep(0.32f, 0.82f, curP);
+                        }
                         s.drawAlpha = (posRest && curP >= 0.996f) ? 1f : (iconRamp * clearance);
                         s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
                     }
@@ -1385,11 +1472,15 @@ public final class HeaderGlassMorphLogic {
                 final float ghostZ = Math.max(1f, closeZ);
                 GlassMorphMath.springStep(s.cx, 0, targetX, closeK, ghostZ, dt);
                 GlassMorphMath.springStep(s.cy, 0, targetY, closeK, ghostZ, dt);
-                GlassMorphMath.springStep(s.half, 0, targetHalf, closeK, ghostZ, dt);
                 GlassMorphMath.springStep(s.p, 0, 0f, closeK, closeZ, dt);
                 if (s.p[0] <= 0f) {
                     s.p[0] = 0f;
                     s.p[1] = 0f;
+                }
+                final float desiredHalf = Math.max(targetHalf, s.restHalf * dropRadiusScale(s.p[0], matchScale));
+                GlassMorphMath.springStep(s.half, 0, Math.min(s.restHalf, desiredHalf), closeK, ghostZ, dt);
+                if (s.half[0] > s.restHalf) {
+                    s.half[0] = s.restHalf;
                 }
                 writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                 final boolean finished;
@@ -1656,6 +1747,13 @@ public final class HeaderGlassMorphLogic {
                 }
             }
 
+            // For dynamic in-Action-Mode pair swaps (no fan, no absorbing ghost), release mergeGlassRight
+            // immediately once the neck cleanly pinches off (k <= MERGE_EXIT_K_PX && gap > 0) so separated
+            // circles never linger in [merge k=0] for ~150 ms while their springs settle.
+            if (!fanActive && !hasGhost && !anyUnseparated && packRightMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
+                mergeRightLatched = false;
+                return false;
+            }
             final boolean keep = GlassMorphMath.shouldKeepMergeSession(
                     mergeRightLatched, (anyActiveTransition && anyUnseparated) || hasGhost, false, anyAbsorbing, anyActiveTransition, packRightMaxK);
             mergeRightLatched = keep;
@@ -1761,7 +1859,10 @@ public final class HeaderGlassMorphLogic {
                 return false;
             }
             final float t = GlassMorphMath.clamp01(fanState[0]);
-            final float pi = GlassMorphMath.fanProgress(t, 1f);
+            final boolean closing = isClosing();
+            final float pi = leftCompanionProgress(t, closing);
+            final float posU = closing ? pi : dropTravelU(pi);
+            final float sizeSc = dropRadiusScale(pi, matchScale);
             final float aH = Math.max(1f, anchorRect[3] - anchorRect[1]);
 
             int n = 0;
@@ -1777,10 +1878,10 @@ public final class HeaderGlassMorphLogic {
                         GlassMorphMath.SEED_INSET_FACTOR, seedOut);
                 final float cRestCx = (counterRestRect[0] + counterRestRect[2]) * 0.5f;
                 final float cRestCy = (counterRestRect[1] + counterRestRect[3]) * 0.5f;
-                final float curCx = GlassMorphMath.lerp(seedOut[0], cRestCx, pi);
-                final float curCy = GlassMorphMath.lerp(seedOut[1], cRestCy, pi);
-                final float curW = GlassMorphMath.lerp(seedSide, cRestW, pi);
-                final float curH = GlassMorphMath.lerp(seedSide, cRestH, pi);
+                final float curCx = GlassMorphMath.lerp(seedOut[0], cRestCx, posU);
+                final float curCy = GlassMorphMath.lerp(seedOut[1], cRestCy, posU);
+                final float curH = Math.max(seedSide, cRestH * sizeSc);
+                final float curW = Math.max(curH, GlassMorphMath.lerp(seedSide, cRestW, dropRadiusScale(pi, seedSide / cRestW)));
                 targetBox[0] = curCx - curW * 0.5f;
                 targetBox[1] = curCy - curH * 0.5f;
                 targetBox[2] = curCx + curW * 0.5f;
@@ -1790,7 +1891,7 @@ public final class HeaderGlassMorphLogic {
                 }
                 final float gap = GlassMorphMath.edgeGap(anchorRect, targetBox);
                 final float restGap = Math.max(0f, GlassMorphMath.edgeGap(anchorRect, counterRestRect));
-                counterContained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
+                counterContained = pi <= 0.02f || GlassMorphMath.isContainedIn(targetBox, anchorRect);
                 final float k = counterContained ? 0f : pairBridgeRadius(smoothPx, pi, gap, restGap);
                 packLeftK[0] = Math.max(packLeftK[0], k);
                 packLeftK[n] = k;
@@ -1806,10 +1907,10 @@ public final class HeaderGlassMorphLogic {
                         GlassMorphMath.SEED_INSET_FACTOR, seedOut);
                 final float eRestCx = (extraCloseRestRect[0] + extraCloseRestRect[2]) * 0.5f;
                 final float eRestCy = (extraCloseRestRect[1] + extraCloseRestRect[3]) * 0.5f;
-                final float curCx = GlassMorphMath.lerp(seedOut[0], eRestCx, pi);
-                final float curCy = GlassMorphMath.lerp(seedOut[1], eRestCy, pi);
-                final float curW = GlassMorphMath.lerp(seedSide, eRestW, pi);
-                final float curH = GlassMorphMath.lerp(seedSide, eRestH, pi);
+                final float curCx = GlassMorphMath.lerp(seedOut[0], eRestCx, posU);
+                final float curCy = GlassMorphMath.lerp(seedOut[1], eRestCy, posU);
+                final float curH = Math.max(seedSide, eRestH * sizeSc);
+                final float curW = Math.max(curH, eRestW * sizeSc);
                 targetBox[0] = curCx - curW * 0.5f;
                 targetBox[1] = curCy - curH * 0.5f;
                 targetBox[2] = curCx + curW * 0.5f;
@@ -1819,7 +1920,7 @@ public final class HeaderGlassMorphLogic {
                 }
                 final float gap = GlassMorphMath.edgeGap(anchorRect, targetBox);
                 final float restGap = Math.max(0f, GlassMorphMath.edgeGap(anchorRect, extraCloseRestRect));
-                extraCloseContained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
+                extraCloseContained = pi <= 0.02f || GlassMorphMath.isContainedIn(targetBox, anchorRect);
                 final float k = extraCloseContained ? 0f : pairBridgeRadius(smoothPx, pi, gap, restGap);
                 packLeftK[0] = Math.max(packLeftK[0], k);
                 packLeftK[n] = k;
@@ -1831,7 +1932,7 @@ public final class HeaderGlassMorphLogic {
                 mergeLeftLatched = false;
                 return false;
             }
-            if (isClosing() && counterContained && extraCloseContained
+            if (closing && counterContained && extraCloseContained
                     && packLeftMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
                 // Release mergeGlassLeft on the exact closing frame all companions finish submerging into ←
                 // so the anchor returns cleanly to [idle] while submerged companions stay suppressed.
@@ -1840,9 +1941,15 @@ public final class HeaderGlassMorphLogic {
                 return false;
             }
             final boolean anyUnsep = packLeftMaxK > GlassMorphMath.MERGE_EXIT_K_PX
-                    || (hasCounter && outCounterRect != null && GlassMorphMath.edgeGap(anchorRect, outCounterRect) <= 0f);
+                    || (hasCounter && outCounterRect != null && GlassMorphMath.edgeGap(anchorRect, outCounterRect) <= 0f)
+                    || (hasExtraClose && outExtraCloseRect != null && GlassMorphMath.edgeGap(anchorRect, outExtraCloseRect) <= 0f);
+            if (!closing && !anyUnsep && packLeftMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
+                // Clean post-pinch-off hand-over on open: no dead k=0 merge hold on ← while fan settles.
+                mergeLeftLatched = false;
+                return false;
+            }
             final boolean keep = GlassMorphMath.shouldKeepMergeSession(
-                    mergeLeftLatched, anyUnsep, false, isClosing(), fanActive, packLeftMaxK);
+                    mergeLeftLatched, anyUnsep, false, closing, fanActive, packLeftMaxK);
             mergeLeftLatched = keep;
             if (!keep) {
                 return false;
