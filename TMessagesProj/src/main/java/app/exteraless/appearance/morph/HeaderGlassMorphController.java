@@ -14,7 +14,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -123,16 +122,11 @@ public final class HeaderGlassMorphController {
     private float leftCloseAlpha = 1f;
     private float leftCloseScale = 1f;
 
-    // Dark-theme header merge specular parity (compensates skipped outer shadow in MERGE_STRIDE_EXT so rim matches [idle])
-    private final float[] darkMergeOptics = new float[LiquidGlassEffect.MERGE_ROLES * 4];
-
     public HeaderGlassMorphController(@NonNull Host host) {
         this.host = host;
         for (int i = 0; i < amPressRects.length; i++) {
             amPressRects[i] = new Rect();
         }
-        java.util.Arrays.fill(darkMergeOptics, 1f);
-        darkMergeOptics[HeaderGlassMorphLogic.ROLE_HEADER * 4 + 2] = 1.18f;
     }
 
     /** Enables Phase 2A C3 Action Mode liquid fan & dynamic ghost-slot swaps (off in C2 press-only commit). */
@@ -667,7 +661,10 @@ public final class HeaderGlassMorphController {
         boolean hasLeftAnchor = false;
         if (hasBack) {
             hasLeftAnchor = true;
-            HeaderGlassMorphLogic.ActionModeEngine.writeCircleRect(leftAnchorRect, backCx, rowCy, shapeHalfMax);
+            final float backPress = press.level(HeaderGlassMorphLogic.SLOT_BACK);
+            final float backRecoil = normalRecoil.offset(HeaderGlassMorphLogic.SLOT_BACK);
+            final float anchorHalf = shapeHalfMax + AndroidUtilities.dp(2.4f) * backPress + shapeHalfMax * backRecoil;
+            HeaderGlassMorphLogic.ActionModeEngine.writeCircleRect(leftAnchorRect, backCx, rowCy, Math.max(1f, anchorHalf));
             leftCloseAlpha = extraCloseView != null ? GlassMorphMath.contentAlpha(leftPi, !am.isClosing(), false) : 1f;
             leftCloseScale = extraCloseView != null ? GlassMorphMath.lerp(preset.matchScale, 1f, leftPi) : 1f;
         } else if (leftCloseIsAnchor) {
@@ -709,6 +706,7 @@ public final class HeaderGlassMorphController {
                     preset.matchScale, counterCurRect, extraCloseCurRect);
         } else {
             am.mergeLeftLatched = false;
+            am.leftCompanionsSubmerged = false;
             mergeLeftActive = false;
             if (hasCounter) {
                 System.arraycopy(counterRestRect, 0, counterCurRect, 0, 4);
@@ -719,6 +717,22 @@ public final class HeaderGlassMorphController {
         }
         if (!mergeLeftActive) {
             clearMergeDrawable(mergeGlassLeft);
+        }
+        if (am.leftCompanionsSubmerged) {
+            leftCounterAlpha = 0f;
+            if (!leftCloseIsAnchor) {
+                leftCloseAlpha = 0f;
+            }
+        } else if (am.fanActive && hasCounter && hasLeftAnchor
+                && counterCurRect[2] > counterCurRect[0]
+                && leftAnchorRect[2] > leftAnchorRect[0]) {
+            final float cCx = (counterCurRect[0] + counterCurRect[2]) * 0.5f;
+            final float cCy = (counterCurRect[1] + counterCurRect[3]) * 0.5f;
+            final float aCx = (leftAnchorRect[0] + leftAnchorRect[2]) * 0.5f;
+            final float aCy = (leftAnchorRect[1] + leftAnchorRect[3]) * 0.5f;
+            final float dist = (float) Math.hypot(cCx - aCx, cCy - aCy);
+            final float cRestH = Math.max(1f, counterRestRect[3] - counterRestRect[1]);
+            leftCounterAlpha *= GlassMorphMath.fanAnchorClearance(dist, cRestH);
         }
     }
 
@@ -789,9 +803,10 @@ public final class HeaderGlassMorphController {
             d.setSourceOffset(sibling.getSourceOffsetX(), sibling.getSourceOffsetY());
         }
         d.setShadowAlpha(host.getPillShadowAlpha());
-        d.setElasticPressProgress(0f);
+        d.setElasticPressProgress(leftCloseIsAnchor
+                ? 0f : HeaderGlassMorphLogic.elasticPressProgress(press.level(HeaderGlassMorphLogic.SLOT_BACK)));
         d.setAlpha(alpha);
-        d.setMergeOptics(Theme.isCurrentThemeDark() ? darkMergeOptics : null, 0f);
+        d.setMergeOptics(null, 0f);
         d.setMergeShapeSmoothness(am.packLeftK, am.packLeftCount);
         d.setMergeShapeMetrics(am.packLeftScale, am.packLeftBevel, am.packLeftCount);
         d.setMergeShapes(am.packLeftShapes, am.packLeftCount, am.packLeftMaxK, 0, HeaderGlassMorphLogic.MERGE_STRIDE_EXT);
@@ -819,7 +834,7 @@ public final class HeaderGlassMorphController {
         d.setShadowAlpha(host.getPillShadowAlpha());
         d.setElasticPressProgress(0f);
         d.setAlpha(alpha);
-        d.setMergeOptics(Theme.isCurrentThemeDark() ? darkMergeOptics : null, 0f);
+        d.setMergeOptics(null, 0f);
         d.setMergeShapeSmoothness(am.packRightK, am.packRightCount);
         d.setMergeShapeMetrics(am.packRightScale, am.packRightBevel, am.packRightCount);
         d.setMergeShapes(am.packRightShapes, am.packRightCount, am.packRightMaxK, 0, HeaderGlassMorphLogic.MERGE_STRIDE_EXT);
@@ -831,9 +846,13 @@ public final class HeaderGlassMorphController {
         return mergeRightActive && am.hasNormalMenuAnchor && am.fanActive;
     }
 
-    /** True while normal {@code glassDrawableBack} should skip its own {@code .draw(canvas)} (drawn inside mergeLeft). */
+    /**
+     * True while normal {@code glassDrawableBack} should skip its own {@code .draw(canvas)}.
+     * Mutually exclusive with {@code ActionBar.drawActionModeGlassPills} ({@code alphaInt > 0}), so {@code ←}/{@code ×}
+     * draws strictly once at full {@code 255} alpha on every frame {@code t in [0..1]}.
+     */
     public boolean suppressesNormalBackDraw() {
-        return mergeLeftActive && !leftCloseIsAnchor && am.fanActive;
+        return !leftCloseIsAnchor && am.fanActive && (mergeLeftActive || Math.round(255f * am.factor()) > 0);
     }
 
     /** True while standalone Action Mode back pill should be skipped (drawn inside {@code mergeGlassLeft}). */
@@ -841,14 +860,14 @@ public final class HeaderGlassMorphController {
         return mergeLeftActive && !leftCloseIsAnchor;
     }
 
-    /** True while standalone Action Mode close pill for {@code view} is drawn inside {@code mergeGlassLeft}. */
+    /** True while standalone Action Mode close pill for {@code view} is drawn inside {@code mergeGlassLeft} or submerged. */
     public boolean isLeftCloseSuppressed(@Nullable View view) {
-        return mergeLeftActive && view != null && view == leftCloseView;
+        return (mergeLeftActive || am.leftCompanionsSubmerged || am.pendingFanOpen) && view != null && view == leftCloseView;
     }
 
-    /** True while standalone Action Mode counter pill for {@code view} is drawn inside {@code mergeGlassLeft}. */
+    /** True while standalone Action Mode counter pill for {@code view} is drawn inside {@code mergeGlassLeft} or submerged. */
     public boolean isLeftCounterSuppressed(@Nullable View view) {
-        return mergeLeftActive && view != null && view == leftCounterView;
+        return (mergeLeftActive || am.leftCompanionsSubmerged || am.pendingFanOpen) && view != null && view == leftCounterView;
     }
 
     /** Live uniform scale of an absent-back left close anchor during Level-A materialize fallback. */
