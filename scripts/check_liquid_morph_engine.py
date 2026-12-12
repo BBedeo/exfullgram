@@ -87,6 +87,7 @@ def main() -> int:
         "extPad",
         "effectiveMaxK",
         "floatingAaPad(",
+        "if (left >= 0f && bLeft < 0)",
     ):
         need(drawable, token, f"BlurredBackgroundDrawable missing {token}")
 
@@ -252,6 +253,9 @@ def main() -> int:
         "SEARCH_FIELD_MAX_DELTA",
         "normalHeaderFadeOut(",
         "opticalBevelPx(",
+        "pairBridgeRadius(",
+        "emergeAnchorKey",
+        "leftCompanionsSubmerged",
         "slideLeaderKey",
         "findNearestSettledVisibleSlot(",
     ):
@@ -275,7 +279,7 @@ def main() -> int:
         "invalidateActionModeContainer(",
         "getRightActionModePillAlpha(",
         "onActionModeLayout(",
-        "darkMergeOptics",
+        "setMergeOptics(null, 0f)",
         "onTouchDispatchResult(",
         "getActionModeChildDrawAlpha(",
         "getActionModeChildDrawScale(",
@@ -308,6 +312,8 @@ def main() -> int:
         "displacedNeighborHasZeroFrameZeroTeleportAndGlidesSynchronouslyWithInsertedAndRemovedSlot",
         "sameFrameVisibilityChurnAndSimultaneousInsertNeverBloatOrClumpSelectBetween",
         "localDynamicSwapIsolatesStationaryButtonsFromMerge",
+        "pairBridgeRadiusPreservesSandboxParityAndFormsCleanConcaveNeckOnTightRows",
+        "leftClusterMatchesSwelledAnchorDiameterZeroesExtSlotsAndReleasesImmediatelyOnSubmerge",
     ):
         need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
 

@@ -4587,13 +4587,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final float backPress = isHeaderGlassMorphActive()
                         ? headerMorph.getNormalPressLevel(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
                         : 0f;
-                final int bSwell = Math.round(dp(2.4f) * backPress);
+                final float backRecoil = isHeaderGlassMorphActive()
+                        ? headerMorph.getNormalRecoil(app.exteraless.appearance.morph.HeaderGlassMorphLogic.SLOT_BACK)
+                        : 0f;
+                final int bSwell = Math.round(dp(2.4f) * backPress + (s * 0.5f) * backRecoil);
                 final BlurredBackgroundDrawable backPill = actionModePill(index++);
                 if (backPill != null) {
                     syncPillOutlineClip(backPill);
                     backPill.setBounds(bl - bSwell, t - bSwell, br + bSwell, b + bSwell);
                     backPill.setElasticPressProgress(backPress * 0.85f);
-                    backPill.setAlpha(alphaInt);
+                    // Persistent back/close pill never dims mid-morph when morphActive owns the single-pass hand-over.
+                    final int backPillAlpha = morphActive
+                            ? (compactGlassTitlePill ? Math.round(255 * Math.max(0f, Math.min(1f, backButtonImageView.getAlpha()))) : 255)
+                            : alphaInt;
+                    backPill.setAlpha(backPillAlpha);
                     backPill.draw(canvas);
                 }
             }

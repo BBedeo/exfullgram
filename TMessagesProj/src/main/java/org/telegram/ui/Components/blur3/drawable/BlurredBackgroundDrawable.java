@@ -507,7 +507,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             bulge += h * h * 0.25f;
         }
         final int extPad = (ext && hasShapes) ? (int) Math.ceil(effectiveMaxK * bulge) + Math.max(4, dp(3)) : 0;
-        setBounds((int) Math.floor(left) - extPad - padding, (int) Math.floor(top) - extPad - padding,
+        int bLeft = (int) Math.floor(left) - extPad;
+        int bTop = (int) Math.floor(top) - extPad;
+        if (ext && hasShapes) {
+            // Keep screen-interior shapes from expanding renderNodeFill into negative off-screen coordinates
+            // where the glass source has alpha = 0 (which dims left-edge refraction on header back pills).
+            if (left >= 0f && bLeft < 0) {
+                bLeft = 0;
+            }
+            if (top >= 0f && bTop < 0) {
+                bTop = 0;
+            }
+        }
+        setBounds(bLeft - padding, bTop - padding,
             (int) Math.ceil(right) + extPad + padding, (int) Math.ceil(bottom) + extPad + padding);
         invalidateDisplayList();
         return this;
