@@ -250,6 +250,8 @@ def main() -> int:
         "scaleForPill(",
         "WIDE_PILL_MAX_DELTA",
         "SEARCH_FIELD_MAX_DELTA",
+        "normalHeaderFadeOut(",
+        "opticalBevelPx(",
     ):
         need(hdr_logic, token, f"HeaderGlassMorphLogic missing {token}")
     for forbidden in ("import android.", "LocaleController.isRTL"):
@@ -266,6 +268,10 @@ def main() -> int:
         "drawMergedLeft(",
         "drawMergedRight(",
         "onOverlayOpened(",
+        "onOverlayClosed(",
+        "hasActionModeRightAnchor(",
+        "invalidateActionModeContainer(",
+        "getRightActionModePillAlpha(",
         "onTouchDispatchResult(",
         "getActionModeChildDrawAlpha(",
         "getActionModeChildDrawScale(",
@@ -291,6 +297,10 @@ def main() -> int:
         "dynamicGhostSlotAbsorbRevivalAndRightmostFallback",
         "overSixTabletItemsCapMergeAtSixAndSuppressOverlappingOverflow",
         "midCloseReversalPreservesSavedNormalMenuAnchorEvenIfMenuRectIsEmpty",
+        "absentAnchorNeverEngagesMergeAndSettlesEverySlotToFullAlpha",
+        "opticalBevelMatchesLiquidGlassOpticsFormulaForHeaderPills",
+        "overlaySnapOpenWithNeedsSnapSyncPreventsSwapsAndMergeOnClose",
+        "oneToTwoSelectionSwapReplacesInPlaceAndDynamicEmergeNeverOverlapsNeighborIcon",
     ):
         need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
 
@@ -299,6 +309,8 @@ def main() -> int:
         "HeaderGlassMorphController",
         "headerMorph.setActionModeMorphEnabled(true);",
         "headerMorph.onOverlayOpened();",
+        "headerMorph.onOverlayClosed();",
+        "hasActionModeRightAnchor()",
         "headerMorph.onActionModeShow(",
         "headerMorph.onActionModeHide(",
         "prepareActionModeMorph(",

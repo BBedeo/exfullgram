@@ -98,13 +98,27 @@ public final class HeaderGlassMorphLogic {
 
     /** Smooth crossfade alpha for normal {@code menu} content while Action Mode opens/closes. */
     public static float normalMenuContentAlpha(float amFactor) {
-        return 1f - GlassMorphMath.smoothstep(0f, 0.45f, GlassMorphMath.clamp01(amFactor));
+        return 1f - GlassMorphMath.smoothstep(0f, 0.38f, GlassMorphMath.clamp01(amFactor));
+    }
+
+    /** Swift crossfade for normal chat title/subtitle/avatar so they clear out before Action Mode pills arrive. */
+    public static float normalHeaderFadeOut(float amFactor) {
+        return 1f - GlassMorphMath.smoothstep(0f, 0.35f, GlassMorphMath.clamp01(amFactor));
+    }
+
+    /** Optical bevel width (px) matching {@code LiquidGlassOptics.bevel} 1:1 with standalone {@code actionModePills}. */
+    public static float opticalBevelPx(float minSidePx, float density, float thicknessSettingDp) {
+        final float d = (Float.isFinite(density) && density > 1f) ? density : 1f;
+        final float side = (Float.isFinite(minSidePx) && minSidePx > 1f) ? minSidePx : 1f;
+        final float thick = (Float.isFinite(thicknessSettingDp) && thicknessSettingDp > 0f) ? thicknessSettingDp : 11f;
+        final float width = Math.max(6f, Math.min(15f, (side / d) * 0.18f * thick / 11f)) * d;
+        return Math.max(Math.min(width, 0.45f * side), 1f);
     }
 
     /** Smooth crossfade alpha for the Action Mode right anchor icon when morphing from normal {@code menu}. */
     public static float actionModeAnchorAlpha(float amFactor, boolean hasNormalMenuAnchor) {
         final float u = GlassMorphMath.clamp01(amFactor);
-        return hasNormalMenuAnchor ? GlassMorphMath.smoothstep(0.35f, 0.85f, u) : u;
+        return hasNormalMenuAnchor ? GlassMorphMath.smoothstep(0.35f, 0.85f, u) : GlassMorphMath.smoothstep(0.15f, 0.75f, u);
     }
 
     /** Uniform circular scale for an anchor pill materializing in place when no normal-mode pill backs it. */
@@ -650,6 +664,14 @@ public final class HeaderGlassMorphLogic {
             for (int i = 0; i < MAX_AM_SLOTS; i++) {
                 slots[i].packedInMerge = false; // reused temporarily as "seen in this pass" flag
             }
+            // Pre-mark existing live keys that remain visible so new items can detect in-place slot replacements
+            // (e.g. 1->2 selection swap reply -> copy) instead of spawning on top of a neighboring icon.
+            for (int k = 0; k < count; k++) {
+                final int existing = findSlot(keys[k]);
+                if (existing >= 0) {
+                    slots[existing].packedInMerge = true;
+                }
+            }
 
             for (int k = 0; k < count; k++) {
                 final Object key = keys[k];
@@ -688,6 +710,24 @@ public final class HeaderGlassMorphLogic {
                         writeCircleRect(s.rect, s.restCx, s.restCy, s.restHalf);
                     }
                 } else {
+                    // Check if this brand-new item directly replaces a disappearing slot at the same position.
+                    int replacedGoneIdx = -1;
+                    if (effectiveDynamicSwaps) {
+                        float bestGoneDist = restHalf[k] * 1.45f;
+                        for (int g = 0; g < MAX_AM_SLOTS; g++) {
+                            final AmSlot gs = slots[g];
+                            if (gs.active && !gs.ghost && !gs.packedInMerge && gs.hasPrev) {
+                                final float dist = Math.abs(gs.prevCx - restCx[k]);
+                                if (dist <= bestGoneDist) {
+                                    bestGoneDist = dist;
+                                    replacedGoneIdx = g;
+                                }
+                            }
+                        }
+                    }
+                    if (replacedGoneIdx >= 0) {
+                        slots[replacedGoneIdx].clear();
+                    }
                     idx = allocSlot();
                     if (idx < 0) {
                         continue;
@@ -706,6 +746,13 @@ public final class HeaderGlassMorphLogic {
                         s.cx[0] = s.restCx;
                         s.cy[0] = s.restCy;
                         s.half[0] = s.restHalf;
+                        s.p[0] = 0f;
+                        s.landKicked = false;
+                    } else if (effectiveDynamicSwaps && replacedGoneIdx >= 0) {
+                        // In-place slot replacement (e.g. reply -> copy): materialize cleanly at restCx without crossing neighbors.
+                        s.cx[0] = s.restCx;
+                        s.cy[0] = s.restCy;
+                        s.half[0] = s.restHalf * ABSENT_ANCHOR_START_SCALE;
                         s.p[0] = 0f;
                         s.landKicked = false;
                     } else if (effectiveDynamicSwaps) {
@@ -951,19 +998,32 @@ public final class HeaderGlassMorphLogic {
                             }
                         }
 
-                        final float seedHalf = Math.min(anchorDiam * 0.5f, s.restHalf * matchScale);
-                        writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
-                        GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, seedHalf,
-                                GlassMorphMath.SEED_INSET_FACTOR, seedOut);
-                        s.cx[0] = GlassMorphMath.lerp(seedOut[0], s.restCx, pi);
-                        s.cy[0] = GlassMorphMath.lerp(seedOut[1], s.restCy, pi);
-                        s.half[0] = GlassMorphMath.lerp(seedHalf, s.restHalf, pi);
-                        s.p[0] = pi;
-                        final float distToAnchor = (float) Math.hypot(s.cx[0] - anchor.cx[0], s.cy[0] - anchor.cy[0]);
-                        final float clearance = GlassMorphMath.fanAnchorClearance(distToAnchor, s.restHalf * 2f);
-                        s.drawAlpha = GlassMorphMath.contentAlpha(pi, !closing, false) * clearance;
-                        s.drawScale = s.restHalf > 0f ? (s.half[0] / s.restHalf) : 1f;
-                        writeCircleRect(s.rect, s.cx[0], s.cy[0], s.half[0]);
+                        if (hasNormalMenuAnchor) {
+                            final float seedHalf = Math.min(anchorDiam * 0.5f, s.restHalf * matchScale);
+                            writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
+                            GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, seedHalf,
+                                    GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                            s.cx[0] = GlassMorphMath.lerp(seedOut[0], s.restCx, pi);
+                            s.cy[0] = GlassMorphMath.lerp(seedOut[1], s.restCy, pi);
+                            s.half[0] = GlassMorphMath.lerp(seedHalf, s.restHalf, pi);
+                            s.p[0] = pi;
+                            final float distToAnchor = (float) Math.hypot(s.cx[0] - anchor.cx[0], s.cy[0] - anchor.cy[0]);
+                            final float clearance = GlassMorphMath.fanAnchorClearance(distToAnchor, s.restHalf * 2f);
+                            s.drawAlpha = GlassMorphMath.contentAlpha(pi, !closing, false) * clearance;
+                            s.drawScale = s.restHalf > 0f ? (s.half[0] / s.restHalf) : 1f;
+                            writeCircleRect(s.rect, s.cx[0], s.cy[0], s.half[0]);
+                        } else {
+                            // Absent right menu anchor (e.g. ChatActivity with avatar on right): materialize cleanly in place
+                            // on native standalone actionModePills with subtle right-to-left stagger (zero dark merge blob).
+                            final float sc = absentAnchorScale(pi);
+                            s.cx[0] = s.restCx;
+                            s.cy[0] = s.restCy;
+                            s.half[0] = s.restHalf * sc;
+                            s.p[0] = pi;
+                            s.drawAlpha = GlassMorphMath.smoothstep(0.18f, 0.80f, pi);
+                            s.drawScale = sc;
+                            writeCircleRect(s.rect, s.cx[0], s.cy[0], s.half[0]);
+                        }
                     }
                 }
 
@@ -1052,7 +1112,26 @@ public final class HeaderGlassMorphLogic {
                             }
                         }
                         final float curP = GlassMorphMath.clamp01(s.p[0]);
-                        s.drawAlpha = curP >= 0.996f ? 1f : GlassMorphMath.contentAlpha(curP, true, false);
+                        final boolean posRest = GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)
+                                && GlassMorphMath.atRest(s.cy[0], s.cy[1], s.restCy, 300f);
+                        if (curP >= 0.996f && posRest) {
+                            s.drawAlpha = 1f;
+                        } else {
+                            float clearance = 1f;
+                            for (int j = 0; j < MAX_AM_SLOTS; j++) {
+                                if (j == i) {
+                                    continue;
+                                }
+                                final AmSlot other = slots[j];
+                                if (!other.active || other.ghost) {
+                                    continue;
+                                }
+                                final float dist = (float) Math.hypot(s.cx[0] - other.cx[0], s.cy[0] - other.cy[0]);
+                                clearance = Math.min(clearance,
+                                        GlassMorphMath.fanAnchorClearance(dist, Math.max(s.restHalf, other.restHalf) * 2f));
+                            }
+                            s.drawAlpha = GlassMorphMath.contentAlpha(curP, true, false) * clearance;
+                        }
                         s.drawScale = s.restHalf > 0f ? (s.half[0] / s.restHalf) : 1f;
                         final float recScale = 1f + s.recoil[0];
                         writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0] * recScale));
@@ -1165,6 +1244,9 @@ public final class HeaderGlassMorphLogic {
         }
 
         private boolean allFanMembersSubmerged(float smoothPx) {
+            if (!hasNormalMenuAnchor) {
+                return fanState[0] <= 0.01f;
+            }
             final int liveCount = collectLiveOrder();
             if (liveCount <= 1) {
                 return fanState[0] <= 0.01f;
@@ -1215,7 +1297,7 @@ public final class HeaderGlassMorphLogic {
             for (int i = 0; i < MAX_AM_SLOTS; i++) {
                 slots[i].packedInMerge = false;
             }
-            if (pendingFanOpen) {
+            if (pendingFanOpen || (fanActive && !hasNormalMenuAnchor)) {
                 mergeRightLatched = false;
                 return false;
             }
@@ -1336,7 +1418,7 @@ public final class HeaderGlassMorphLogic {
                 packRightShapes[o + 15] = role;
                 final float refSide = Math.max(1f, s.restHalf * 2f);
                 packRightScale[i] = GlassMorphMath.clamp01(Math.min(w, h) / refSide);
-                packRightBevel[i] = Math.min(Math.min(w, h) * 0.45f, thicknessDp * density);
+                packRightBevel[i] = opticalBevelPx(Math.min(w, h), density, thicknessDp);
                 final int ro = i * 4;
                 packedRects[ro] = l;
                 packedRects[ro + 1] = t;
@@ -1496,7 +1578,7 @@ public final class HeaderGlassMorphLogic {
             packLeftShapes[o + 15] = role;
             packLeftK[idx] = k;
             packLeftScale[idx] = scale;
-            packLeftBevel[idx] = Math.min(Math.min(w, h) * 0.45f, thicknessDp * density);
+            packLeftBevel[idx] = opticalBevelPx(Math.min(w, h), density, thicknessDp);
         }
 
         private int findLiveByFanOrder(int rank) {

@@ -11905,7 +11905,7 @@ public class ChatActivity extends BaseFragment implements
         selectedMessagesCountTextView.setEllipsizeByGradient(true);
         selectedMessagesCountTextView.setRightPadding(dp(8));
         selectedMessagesCountTextView.getDrawable().setOverrideFullWidth(dp(300));
-        actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 85, 0, 5, 0));
+        actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, actionBar.isGlassMode() ? 66 : 85, 0, 5, 0));
         actionMode.setOnLayoutListener(actionBar::invalidate);
 
         DisplayMetrics displayMetrics = new DisplayMetrics();
@@ -22218,7 +22218,10 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             if (selectedMessagesCountTextView != null && (selectedMessagesIds[0].size() != 0 || selectedMessagesIds[1].size() != 0)) {
-                selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
+                final int count = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
+                selectedMessagesCountTextView.setText(actionBar.isGlassMode()
+                        ? String.valueOf(count)
+                        : LocaleController.formatPluralString("MessagesSelected", count), true);
             }
         } else {
             int size = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
@@ -36339,7 +36342,10 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (selectedMessagesCountTextView != null) {
-            selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), false);
+            final int count = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
+            selectedMessagesCountTextView.setText(actionBar.isGlassMode()
+                    ? String.valueOf(count)
+                    : LocaleController.formatPluralString("MessagesSelected", count), false);
         }
         updateVisibleRows();
         if (chatActivityEnterView != null) {
@@ -52898,7 +52904,10 @@ public class ChatActivity extends BaseFragment implements
 
     private void checkUi_avatarContainerVisibility() {
         if (avatarContainer != null) {
-            final float factor1 = 1f - actionBar.getActionModeFactor();
+            final float amFactor = actionBar.getActionModeFactor();
+            final float factor1 = actionBar.isHeaderGlassMorphActive()
+                    ? app.exteraless.appearance.morph.HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor)
+                    : (1f - amFactor);
             final float factor2 = 1f - animatorSearchFieldVisibility.getFloatValue();
             final float factor = factor1 * factor2;
             final float scale = lerp(0.95f, 1f, factor);

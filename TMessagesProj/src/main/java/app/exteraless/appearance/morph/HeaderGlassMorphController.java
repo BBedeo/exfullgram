@@ -54,6 +54,7 @@ public final class HeaderGlassMorphController {
         boolean isBackPillHittable();
         boolean isTitlePillHittable();
         boolean isMenuPillHittable();
+        boolean hasActionModeRightAnchor();
         float getPillShadowAlpha();
         boolean isDrawableLiquidGlassEnabled(@Nullable BlurredBackgroundDrawable drawable);
         void onActionModeMorphFactorChanged(float factor);
@@ -431,7 +432,7 @@ public final class HeaderGlassMorphController {
 
         final Rect menuRect = host.getMenuRestRect();
         final int pad = AndroidUtilities.dp(6);
-        final boolean hasMenu = !menuRect.isEmpty() && host.isMenuPillHittable();
+        final boolean hasMenu = !menuRect.isEmpty() && host.hasActionModeRightAnchor();
         final float ml = hasMenu ? menuRect.left + pad : 0f;
         final float mt = hasMenu ? menuRect.top + pad : 0f;
         final float mr = hasMenu ? menuRect.right - pad : 0f;
@@ -449,6 +450,7 @@ public final class HeaderGlassMorphController {
         } else {
             ensureFrame();
         }
+        invalidateActionModeContainer();
         host.getHostView().invalidate();
     }
 
@@ -479,6 +481,7 @@ public final class HeaderGlassMorphController {
             finishCloseNow();
         } else {
             ensureFrame();
+            invalidateActionModeContainer();
             host.getHostView().invalidate();
         }
     }
@@ -492,6 +495,7 @@ public final class HeaderGlassMorphController {
             return;
         }
         ensureFrame();
+        invalidateActionModeContainer();
         host.getHostView().invalidate();
     }
 
@@ -508,6 +512,29 @@ public final class HeaderGlassMorphController {
     /** Called synchronously inside {@code ActionBar.setMenuOverlay(overlay, item)} before overlay reads start rect. */
     public void onOverlayOpened() {
         settle();
+    }
+
+    /** Called synchronously inside {@code ActionBar.setMenuOverlay(null, null)} when submenu overlay finishes closing. */
+    public void onOverlayClosed() {
+        cancelFrame();
+        press.reset();
+        normalRecoil.reset();
+        clearActionModeSlotTranslations();
+        clearMergeDrawables();
+        if (host.isActionModeShowing()) {
+            restoreRevokedChildren();
+            am.snapOpen();
+            am.needsSnapSync = true;
+            applyNormalHeaderHiddenForOpen();
+            final ViewGroup amView = host.getActionModeContainer();
+            if (amView != null) {
+                amView.setVisibility(View.VISIBLE);
+                amView.setAlpha(1f);
+                amView.setClickable(true);
+            }
+        }
+        invalidateActionModeContainer();
+        host.getHostView().invalidate();
     }
 
     // -------------------------------------------------------------------------
@@ -563,7 +590,7 @@ public final class HeaderGlassMorphController {
         }
 
         final boolean wasPending = am.pendingFanOpen;
-        final boolean allowDynamicSwaps = am.actionModeOpen && !am.fanActive && !am.pendingFanOpen;
+        final boolean allowDynamicSwaps = am.actionModeOpen && !am.fanActive && !am.pendingFanOpen && !host.isMenuOverlayActive();
         boolean topologyChanged = false;
         if (amView.getWidth() > 0 || !am.pendingFanOpen) {
             topologyChanged = am.syncRightItems(
@@ -598,7 +625,7 @@ public final class HeaderGlassMorphController {
         // 2. Pack Right cluster for Level B merge (<= 6 shapes)
         final float density = AndroidUtilities.density;
         final float smoothPx = preset.smoothness * density;
-        final float thicknessDp = LiquidGlassTuning.thicknessDp(true);
+        final float thicknessDp = LiquidGlassTuning.thicknessDp();
         if (bridgeAvailable() && !host.isMenuOverlayActive()) {
             mergeRightActive = am.packRightCluster(smoothPx, density, thicknessDp, HeaderGlassMorphLogic.ROLE_HEADER);
         } else {
@@ -702,6 +729,26 @@ public final class HeaderGlassMorphController {
         return true;
     }
 
+    /** Returns Level-A standalone pill alpha {@code [0..1]} for a right Action Mode item (strictly {@code 1f} at idle). */
+    public float getRightActionModePillAlpha(@NonNull View child) {
+        if (!isActionModeMorphActive()) {
+            return 1f;
+        }
+        if (am.pendingFanOpen) {
+            return 0f;
+        }
+        if (!am.fanActive && !am.isAnimating()) {
+            return 1f;
+        }
+        final int idx = am.findSlot(child);
+        if (idx < 0 || am.slots[idx].ghost) {
+            return 1f;
+        }
+        final HeaderGlassMorphLogic.AmSlot s = am.slots[idx];
+        return s.p[0] >= 0.996f ? 1f
+                : GlassMorphMath.glassAlpha(s.p[0], !am.isClosing(), !am.hasNormalMenuAnchor || !mergeRightActive);
+    }
+
     /** Draws {@code mergeGlassLeft} if active this frame. */
     public void drawMergedLeft(@NonNull Canvas canvas) {
         if (!mergeLeftActive || am.packLeftCount <= 1) {
@@ -801,11 +848,14 @@ public final class HeaderGlassMorphController {
         if (am.pendingFanOpen) {
             return 0f;
         }
+        if (!am.fanActive && !am.isAnimating()) {
+            return 1f;
+        }
         if (child == leftCounterView) {
-            return leftCounterAlpha;
+            return am.fanActive ? leftCounterAlpha : 1f;
         }
         if (child == leftCloseView) {
-            return leftCloseAlpha;
+            return am.fanActive ? leftCloseAlpha : 1f;
         }
         final int idx = am.findSlot(child);
         if (idx >= 0) {
@@ -935,7 +985,15 @@ public final class HeaderGlassMorphController {
         press.reset();
         normalRecoil.reset();
         settleActionModeOnly();
+        invalidateActionModeContainer();
         host.getHostView().invalidate();
+    }
+
+    private void invalidateActionModeContainer() {
+        final ViewGroup amView = host.getActionModeContainer();
+        if (amView != null) {
+            amView.invalidate();
+        }
     }
 
     private void settleActionModeOnly() {
@@ -962,6 +1020,7 @@ public final class HeaderGlassMorphController {
             am.snapClosed();
         }
         clearMergeDrawables();
+        invalidateActionModeContainer();
     }
 
     private void finishCloseNow() {
@@ -970,6 +1029,7 @@ public final class HeaderGlassMorphController {
         am.snapClosed();
         clearMergeDrawables();
         restoreNormalHeaderFullyVisible();
+        invalidateActionModeContainer();
         host.onActionModeMorphFactorChanged(0f);
         host.onActionModeMorphFinishedClose();
     }
@@ -1031,7 +1091,7 @@ public final class HeaderGlassMorphController {
     }
 
     private void applyNormalHeaderFade(float amFactor) {
-        final float normalFade = 1f - GlassMorphMath.clamp01(amFactor);
+        final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor);
         final float menuAlpha = HeaderGlassMorphLogic.normalMenuContentAlpha(amFactor);
         final ViewGroup menu = host.getNormalMenuContainer();
         if (menu != null) {
@@ -1090,7 +1150,7 @@ public final class HeaderGlassMorphController {
             }
         }
         if (!host.isSearchFieldShowing()) {
-            final float normalFade = 1f - t;
+            final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(t);
             final View title = host.getTitleView();
             if (title != null && title.getVisibility() != View.GONE) {
                 title.setAlpha(normalFade);
@@ -1221,8 +1281,10 @@ public final class HeaderGlassMorphController {
 
         boolean alive = press.step(rawDt);
         alive |= normalRecoil.step(morphDt);
+        boolean dirtyActionMode = host.isActionModeShowing() && alive;
 
         if (actionModeMorphEnabled && (am.fanActive || am.pendingFanOpen || am.isAnimating())) {
+            dirtyActionMode = true;
             final float prevFactor = am.factor();
             am.step(morphDt, preset.smoothness * AndroidUtilities.density, preset, stepResult);
             if (stepResult.kickNormalMenuCoalesce) {
@@ -1250,6 +1312,10 @@ public final class HeaderGlassMorphController {
             alive |= stepResult.alive;
         }
 
+        if (dirtyActionMode) {
+            // Re-record ActionBarMenu's hardware RenderNode so drawChild saveLayerAlpha / scale never freezes mid-morph!
+            invalidateActionModeContainer();
+        }
         host.getHostView().invalidate();
         if (alive) {
             frameScheduled = true;
@@ -1258,6 +1324,7 @@ public final class HeaderGlassMorphController {
             lastFrameNanos = 0L;
             if (!am.fanActive && !am.isAnimating()) {
                 clearMergeDrawables();
+                invalidateActionModeContainer();
             }
         }
     }
