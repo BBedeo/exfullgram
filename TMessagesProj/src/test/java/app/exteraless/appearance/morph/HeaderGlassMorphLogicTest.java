@@ -738,19 +738,35 @@ public class HeaderGlassMorphLogicTest {
 
         final HeaderGlassMorphLogic.AmSlot sel = eng.slots[eng.findSlot("selectBetween")];
         final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
-        assertTrue("copy replaces reply in place", copy.inPlace);
-        assertEquals("selectBetween must NOT spawn inside p==0 copy", 120f * density, sel.cx[0], 1e-2f);
-        assertTrue("selectBetween materializes cleanly in place", sel.inPlace);
+        final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+        final HeaderGlassMorphLogic.AmSlot del = eng.slots[eng.findSlot("delete")];
+        final HeaderGlassMorphLogic.AmSlot other = eng.slots[eng.findSlot("other")];
+        assertTrue("copy replaces reply with continuous full-glass pill", copy.inPlace && copy.replacedSwap);
+        assertEquals("continuous replacedSwap copy must keep full restHalf from Frame 0",
+                half23, copy.half[0], 1e-3f);
+        assertTrue("selectBetween buds smoothly from continuous full-glass copy",
+                sel.emergeFromSeed && "copy".equals(sel.emergeAnchorKey));
+        boolean sawSelCopyMerge = false;
         for (int f = 1; f <= 300; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
-            assertFalse("in-place simultaneous materialize must stay on Level A (zero [✔ ❐] smin bloat)",
-                    eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+            if (eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER)) {
+                sawSelCopyMerge = true;
+                assertEquals("only [selectBetween, copy] should merge", 2, eng.packRightCount);
+                assertFalse("stationary forward must stay isolated in [idle]", fwd.packedInMerge);
+                assertFalse("stationary delete must stay isolated in [idle]", del.packedInMerge);
+                assertFalse("stationary other must stay isolated in [idle]", other.packedInMerge);
+            }
+            if (GlassMorphMath.edgeGap(sel.rect, copy.rect) <= 0f) {
+                assertEquals("emerging selectBetween icon must stay hidden while overlapping copy",
+                        0f, sel.drawAlpha, 1e-5f);
+            }
             assertTrue("selectBetween drawScale must stay <= 1.0f", sel.drawScale <= 1.0001f);
             assertTrue("copy drawScale must stay <= 1.0f", copy.drawScale <= 1.0001f);
             if (!res.alive) {
                 break;
             }
         }
+        assertTrue("selectBetween budding from continuous replacedSwap copy must engage local merge", sawSelCopyMerge);
         assertEquals(1f, sel.drawAlpha, 1e-5f);
         assertEquals(1f, copy.drawAlpha, 1e-5f);
     }
@@ -1123,5 +1139,362 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("left open must engage merge", everMerged);
         assertTrue("left open must exit merge right after pinch-off (factor <= 0.85), got " + exitFactor,
                 exitFactor > 0.55f && exitFactor <= 0.85f);
+    }
+
+    @Test
+    public void actionModeMarginStaysConstantForOneToFiveButtonsAndZeroJumpOnNarrowSqueeze() {
+        // 1. Exact Δmargin == 0 px across 1..5 uniform items on 320, 360, 390, 393, 412 dp for both 54dp (Chat) and 48dp (Dialogs)
+        final float[] densities = {2.625f, 2.75f, 3.0f};
+        final float[] widthsDp = {320f, 360f, 390f, 393f, 412f};
+        final float[] itemWidthsDp = {54f, 48f};
+        for (float d : densities) {
+            for (float wDp : widthsDp) {
+                final int wPx = (int) Math.ceil(wDp * d);
+                for (float iwDp : itemWidthsDp) {
+                    final int iwPx = (int) Math.ceil(iwDp * d);
+                    final int m5 = HeaderGlassMorphLogic.actionModeItemMarginPx(wPx, 5, 5 * iwPx, d);
+                    for (int n = 1; n <= 4; n++) {
+                        final int mn = HeaderGlassMorphLogic.actionModeItemMarginPx(wPx, n, n * iwPx, d);
+                        assertEquals("margin must stay identical for n=" + n + " vs 5 on w=" + wDp + "dp iw=" + iwDp + "dp d=" + d,
+                                m5, mn);
+                    }
+                }
+            }
+            // DialogsActivity 360dp (5x48dp + 72dp leftMargin + 5dp spacer + 10dp paddingRight) must keep NumberTextView fits (availW >= 39dp)
+            final int w360 = (int) Math.ceil(360f * d);
+            final int iw48 = (int) Math.ceil(48f * d);
+            final int mDialogs = HeaderGlassMorphLogic.actionModeItemMarginPx(w360, 5, 5 * iw48, d);
+            final int rightTotalDialogs = 5 * (iw48 + 2 * mDialogs) + (int) Math.ceil(15f * d);
+            final int availDialogs = w360 - (int) Math.ceil(72f * d) - rightTotalDialogs;
+            assertTrue("DialogsActivity 360dp counter availW must stay >= 39dp (got " + (availDialogs / d) + "dp)",
+                    availDialogs >= (int) Math.ceil(39f * d) - 1);
+
+            // SearchViewPager 390dp (5x54dp + 72dp leftMargin + 10dp paddingRight) must keep NumberTextView fits (availW >= 39dp)
+            final int w390 = (int) Math.ceil(390f * d);
+            final int iw54 = (int) Math.ceil(54f * d);
+            final int mSearch = HeaderGlassMorphLogic.actionModeItemMarginPx(w390, 5, 5 * iw54, d);
+            final int rightTotalSearch = 5 * (iw54 + 2 * mSearch) + (int) Math.ceil(10f * d);
+            final int availSearch = w390 - (int) Math.ceil(72f * d) - rightTotalSearch;
+            assertTrue("SearchViewPager 390dp counter availW must stay >= 39dp (got " + (availSearch / d) + "dp)",
+                    availSearch >= (int) Math.ceil(39f * d) - 1);
+        }
+
+        // 2. When 6 <-> 5 on a narrow screen legitimately compresses margins, settled surviving slots (forward/delete/other)
+        //    must NEVER snap on Frame 0 (step(0f)) and must smoothly compensate prevCx -> restCx!
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        final Object[] k5 = {"reply", "edit", "forward", "delete", "other"};
+        final float[] x5 = {150f * density, 202f * density, 254f * density, 306f * density, 358f * density};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(k5, x5, y5, h5, 5, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Compress to 6 items shifting forward/delete/other by +6/+4/+2 dp
+        final Object[] k6 = {"extra", "reply", "edit", "forward", "delete", "other"};
+        final float[] x6 = {112f * density, 160f * density, 208f * density, 260f * density, 310f * density, 360f * density};
+        final float[] y6 = {cy, cy, cy, cy, cy, cy};
+        final float[] h6 = {half, half, half, half, half, half};
+        assertTrue(eng.syncRightItems(k6, x6, y6, h6, 6, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+        final HeaderGlassMorphLogic.AmSlot del = eng.slots[eng.findSlot("delete")];
+        final HeaderGlassMorphLogic.AmSlot oth = eng.slots[eng.findSlot("other")];
+        assertEquals("Frame 0 must preserve forward pre-layout cx (zero 1-frame snap)", 254f * density, fwd.cx[0], 1e-3f);
+        assertEquals("Frame 0 must preserve delete pre-layout cx (zero 1-frame snap)", 306f * density, del.cx[0], 1e-3f);
+        assertEquals("Frame 0 must preserve other pre-layout cx (zero 1-frame snap)", 358f * density, oth.cx[0], 1e-3f);
+
+        float prevFwd = fwd.cx[0];
+        for (int f = 1; f <= 200; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertTrue("forward must glide monotonically without snapping", fwd.cx[0] >= prevFwd - 1e-3f);
+            prevFwd = fwd.cx[0];
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(260f * density, fwd.cx[0], 1e-2f);
+        assertEquals(310f * density, del.cx[0], 1e-2f);
+        assertEquals(360f * density, oth.cx[0], 1e-2f);
+        assertFalse(eng.isAnimating());
+    }
+
+    @Test
+    public void chatOneToTwoAndTwoToOneCyclesHaveZeroJumpLiquidMotionAndImmediateStart() {
+        final float density = 2.75f;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final int wPx = (int) Math.ceil(393f * density);
+        final int iwPx = (int) Math.ceil(54f * density);
+        final int margin = HeaderGlassMorphLogic.actionModeItemMarginPx(wPx, 5, 5 * iwPx, density);
+        final float pitch = iwPx + 2f * margin;
+        final float half = Math.min((int) Math.ceil(23f * density), (iwPx + 2 * margin) / 2f - (int) Math.ceil(1f * density));
+        final float cy = 28f * density;
+        final float rightEdge = wPx - (int) Math.ceil(10f * density);
+        final float cx4 = rightEdge - pitch * 0.5f; // other ⋮
+        final float cx3 = cx4 - pitch;              // delete 🗑
+        final float cx2 = cx3 - pitch;              // forward ↪
+        final float cx1 = cx2 - pitch;              // edit ✎ / copy ❐ / selectBetween ✔
+        final float cx0 = cx1 - pitch;              // reply ↩
+
+        final String[] secondMsgButtons = {"copy", "selectBetween"};
+        for (String swapBtn : secondMsgButtons) {
+            final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+            final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                    new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+            // Settled 1 selected message: [↩, ✎, ↪, 🗑, ⋮]
+            final Object[] k1 = {"reply", "edit", "forward", "delete", "other"};
+            final float[] x1 = {cx0, cx1, cx2, cx3, cx4};
+            final float[] y5 = {cy, cy, cy, cy, cy};
+            final float[] h5 = {half, half, half, half, half};
+            eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+            eng.syncRightItems(k1, x1, y5, h5, 5, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+            // --- 1 -> 2: [↩, ✎, ↪, 🗑, ⋮] -> [❐/✔, ↪, 🗑, ⋮] ---
+            final Object[] k2 = {swapBtn, "forward", "delete", "other"};
+            final float[] x2 = {cx1, cx2, cx3, cx4};
+            final float[] y4 = {cy, cy, cy, cy};
+            final float[] h4 = {half, half, half, half};
+            assertTrue(eng.syncRightItems(k2, x2, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+            final HeaderGlassMorphLogic.AmSlot swap = eng.slots[eng.findSlot(swapBtn)];
+            final HeaderGlassMorphLogic.AmSlot replyGhost = eng.slots[eng.findSlot("reply")];
+            final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+            final HeaderGlassMorphLogic.AmSlot del = eng.slots[eng.findSlot("delete")];
+            final HeaderGlassMorphLogic.AmSlot oth = eng.slots[eng.findSlot("other")];
+
+            assertTrue(swapBtn + " must use continuous replacedSwap glass (no 250ms empty hole)", swap.replacedSwap);
+            assertEquals(swapBtn + " glass must stay full restHalf from Frame 0", half, swap.half[0], 1e-3f);
+            assertTrue("reply must become an absorbing ghost (no 1-frame vanish)", replyGhost.ghost);
+            assertEquals("reply ghost must anchor to " + swapBtn, swapBtn, replyGhost.ghostAnchorKey);
+            assertTrue("mergeGlassRight must engage immediately on Frame 0 for [reply(G), " + swapBtn + "]",
+                    eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+            assertEquals("only [reply(G), " + swapBtn + "] should merge on 1->2", 2, eng.packRightCount);
+
+            float maxBridgeK = 0f;
+            float iconAlphaAt83ms = 0f;
+            int deadZeroKHoldFramesAfterSubmerge = 0;
+            for (int f = 1; f <= 300; f++) {
+                eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+                final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+                // Stationary buttons must NEVER move by even 0.01px or enter merge!
+                assertEquals("forward must have 0px jump on 1->2", cx2, fwd.cx[0], 1e-3f);
+                assertEquals("delete must have 0px jump on 1->2", cx3, del.cx[0], 1e-3f);
+                assertEquals("other must have 0px jump on 1->2", cx4, oth.cx[0], 1e-3f);
+                assertFalse("forward must stay [idle] on 1->2", fwd.packedInMerge);
+                assertFalse("delete must stay [idle] on 1->2", del.packedInMerge);
+                assertFalse("other must stay [idle] on 1->2", oth.packedInMerge);
+                if (merged) {
+                    maxBridgeK = Math.max(maxBridgeK, eng.packRightMaxK);
+                    if (replyGhost.active && replyGhost.ghost
+                            && GlassMorphMath.isContainedIn(replyGhost.rect, swap.rect)
+                            && eng.packRightMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
+                        deadZeroKHoldFramesAfterSubmerge++;
+                    }
+                }
+                if (f == 10) { // 83ms at 120fps
+                    iconAlphaAt83ms = swap.drawAlpha;
+                }
+                if (!res.alive) {
+                    break;
+                }
+            }
+            assertTrue("1->2 reply ghost must pull a real concave liquid bridge into " + swapBtn + ", got " + maxBridgeK,
+                    maxBridgeK > 8f * density);
+            assertTrue(swapBtn + " icon must already be visibly revealing by 83ms (no 250ms hole), got " + iconAlphaAt83ms,
+                    iconAlphaAt83ms >= 0.35f);
+            assertEquals("reply ghost must exit merge immediately upon immersion (0 dead k=0 hold frames)",
+                    0, deadZeroKHoldFramesAfterSubmerge);
+            assertEquals("reply ghost must clear cleanly after absorption", -1, eng.findSlot("reply"));
+            assertEquals(1f, swap.drawAlpha, 1e-5f);
+            assertFalse(swap.replacedSwap);
+
+            // --- 2 -> 1: [❐/✔, ↪, 🗑, ⋮] -> [↩, ✎, ↪, 🗑, ⋮] ---
+            assertTrue(eng.syncRightItems(k1, x1, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+            final HeaderGlassMorphLogic.AmSlot edit = eng.slots[eng.findSlot("edit")];
+            final HeaderGlassMorphLogic.AmSlot reply = eng.slots[eng.findSlot("reply")];
+            assertTrue("edit must replace " + swapBtn + " with continuous glass", edit.replacedSwap);
+            assertTrue("reply must emerge as liquid drop from edit (no 1-frame teleport)",
+                    reply.emergeFromSeed && "edit".equals(reply.emergeAnchorKey));
+
+            float maxEmergeK = 0f;
+            float replyTravelAt50ms = 0f;
+            for (int f = 1; f <= 300; f++) {
+                eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+                final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+                assertEquals("forward must have 0px jump on 2->1", cx2, fwd.cx[0], 1e-3f);
+                assertEquals("delete must have 0px jump on 2->1", cx3, del.cx[0], 1e-3f);
+                assertEquals("other must have 0px jump on 2->1", cx4, oth.cx[0], 1e-3f);
+                assertFalse("forward must stay [idle] on 2->1", fwd.packedInMerge);
+                assertFalse("delete must stay [idle] on 2->1", del.packedInMerge);
+                assertFalse("other must stay [idle] on 2->1", oth.packedInMerge);
+                if (merged) {
+                    assertEquals("only [reply, edit] should merge on 2->1", 2, eng.packRightCount);
+                    maxEmergeK = Math.max(maxEmergeK, eng.packRightMaxK);
+                }
+                if (f == 6) { // 50ms at 120fps
+                    replyTravelAt50ms = reply.emergeStartCx - reply.cx[0];
+                }
+                if (!res.alive) {
+                    break;
+                }
+            }
+            assertTrue("2->1 reply must actively emerge by 50ms (Frame-1 start), moved " + (replyTravelAt50ms / density) + "dp",
+                    replyTravelAt50ms > 5f * density);
+            assertTrue("2->1 reply must pull a real concave neck from edit, got " + maxEmergeK,
+                    maxEmergeK > 8f * density);
+            assertEquals(1f, reply.drawAlpha, 1e-5f);
+            assertEquals(1f, edit.drawAlpha, 1e-5f);
+
+            // --- Rapid mid-flight 1 -> 2 -> 1 spam-tap + requestClose cleanup ---
+            eng.syncRightItems(k2, x2, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            for (int f = 0; f < 10; f++) {
+                eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+                eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            }
+            // Reverse mid-flight while reply is still an absorbing ghost anchored to swapBtn!
+            eng.syncRightItems(k1, x1, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final HeaderGlassMorphLogic.AmSlot revivedReply = eng.slots[eng.findSlot("reply")];
+            assertFalse("revived reply must exit ghost state", revivedReply.ghost);
+            assertEquals("revived reply emergeAnchorKey must retarget from cleared " + swapBtn + " to live edit",
+                    "edit", revivedReply.emergeAnchorKey);
+            assertTrue("requestClose mid-swap must clear replacedSwap on all live slots", eng.requestClose(true));
+            for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
+                if (eng.slots[i].active && !eng.slots[i].ghost) {
+                    assertFalse("replacedSwap must clear on requestClose", eng.slots[i].replacedSwap);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void threeToFiveDualEmergeAndFiveToThreeAbsorbAvoidSubmergedStubAndReachExplosion() {
+        final float density = 3f, half = 23f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float pitch = 54f * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // Settled 3-button bar: [↪, 🗑, ⋮]
+        final Object[] k3 = {"forward", "delete", "other"};
+        final float[] x3 = {258f * density, 258f * density + pitch, 258f * density + 2f * pitch};
+        final float[] y3 = {cy, cy, cy};
+        final float[] h3 = {half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(k3, x3, y3, h3, 3, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // 3 -> 5: [↪, 🗑, ⋮] -> [↩, ✎, ↪, 🗑, ⋮]
+        final Object[] k5 = {"reply", "edit", "forward", "delete", "other"};
+        final float[] x5 = {258f * density - 2f * pitch, 258f * density - pitch,
+                258f * density, 258f * density + pitch, 258f * density + 2f * pitch};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+        eng.syncRightItems(k5, x5, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot reply = eng.slots[eng.findSlot("reply")];
+        final HeaderGlassMorphLogic.AmSlot edit = eng.slots[eng.findSlot("edit")];
+        final HeaderGlassMorphLogic.AmSlot del = eng.slots[eng.findSlot("delete")];
+        final HeaderGlassMorphLogic.AmSlot oth = eng.slots[eng.findSlot("other")];
+        assertTrue("edit must bud from forward", edit.emergeFromSeed && "forward".equals(edit.emergeAnchorKey));
+        assertTrue("reply must bud from forward on 3->5 (never teleport in place)",
+                reply.emergeFromSeed && "forward".equals(reply.emergeAnchorKey));
+
+        // Frame 0 / submerged check: zero submerged sibling stub!
+        eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+        assertEquals("Frame 0 submerged dual seeds must have packRightMaxK == 0 (no submerged stub)",
+                0f, eng.packRightMaxK, 1e-5f);
+
+        float maxBridgeK = 0f;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            if (merged) {
+                assertEquals("only [reply, edit, forward] should merge on 3->5", 3, eng.packRightCount);
+                assertFalse("delete must stay [idle]", del.packedInMerge);
+                assertFalse("other must stay [idle]", oth.packedInMerge);
+                maxBridgeK = Math.max(maxBridgeK, eng.packRightMaxK);
+                if (reply.p[0] <= 0.02f && edit.p[0] <= 0.02f) {
+                    assertEquals("submerged dual seeds must keep k == 0", 0f, eng.packRightMaxK, 1e-5f);
+                }
+            }
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertTrue("3->5 dual emerge must pull a real bridge", maxBridgeK > 8f * density);
+        assertEquals(1f, reply.drawAlpha, 1e-5f);
+        assertEquals(1f, edit.drawAlpha, 1e-5f);
+
+        // Also check pairBridgeRadius caps wide 2-slot restGap so reachHi never explodes to 90dp
+        assertEquals("wide 62dp restGap must not bridge across a 54dp open gap",
+                0f, HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, 0.70f, 54f * density, 62f * density), 1e-5f);
+
+        // 5 -> 3: [↩, ✎, ↪, 🗑, ⋮] -> [↪, 🗑, ⋮] (both ghosts absorb into forward)
+        eng.syncRightItems(k3, x3, y3, h3, 3, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        assertTrue("5->3 must engage merge for [reply(G), edit(G), forward]",
+                eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+        assertEquals(3, eng.packRightCount);
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(-1, eng.findSlot("reply"));
+        assertEquals(-1, eng.findSlot("edit"));
+        assertFalse(eng.isAnimating());
+
+        // Regression: slots[0] free + slots[1] settled replaced in Pass A + 2 Pass B inserts must NEVER reuse
+        // stale preSettledBuf[1] == true to spawn itemA mid-air at itemB.restCx!
+        eng.snapClosed();
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        // Pass B allocates right-to-left: slots[0] = "other", slots[1] = "copy"
+        final Object[] kInit = {"copy", "other"};
+        final float[] xInit = {258f * density, 258f * density + pitch};
+        final float[] yInit = {cy, cy};
+        final float[] hInit = {half, half};
+        eng.syncRightItems(kInit, xInit, yInit, hInit, 2, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertEquals(0, eng.findSlot("other"));
+        assertEquals(1, eng.findSlot("copy"));
+        // Remove "other" and settle -> slots[0] is genuinely FREE, slots[1] is settled "copy"
+        final Object[] kOne = {"copy"};
+        final float[] xOne = {258f * density};
+        final float[] yOne = {cy};
+        final float[] hOne = {half};
+        eng.syncRightItems(kOne, xOne, yOne, hOne, 1, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        for (int f = 0; f < 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertFalse("slots[0] must actually be free", eng.slots[0].active);
+        assertEquals("slots[1] must hold settled copy", 1, eng.findSlot("copy"));
+        // Replace "copy" (slots[1]) with "edit" (allocSlot -> slots[0]) AND insert 2 Pass B items ("itemB" -> slots[1], "itemA" -> slots[2])
+        final Object[] kRepl = {"itemA", "itemB", "edit"};
+        final float[] xRepl = {258f * density - 2f * pitch, 258f * density - pitch, 258f * density};
+        final float[] yRepl = {cy, cy, cy};
+        final float[] hRepl = {half, half, half};
+        eng.syncRightItems(kRepl, xRepl, yRepl, hRepl, 3, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        assertEquals("edit must take freed slots[0]", 0, eng.findSlot("edit"));
+        assertEquals("itemB must reuse cleared slots[1]", 1, eng.findSlot("itemB"));
+        final HeaderGlassMorphLogic.AmSlot itemA = eng.slots[eng.findSlot("itemA")];
+        final HeaderGlassMorphLogic.AmSlot itemB = eng.slots[eng.findSlot("itemB")];
+        assertEquals("itemB must anchor to continuous replacedSwap edit", "edit", itemB.emergeAnchorKey);
+        assertFalse("itemA must NEVER anchor to brand-new p==0 itemB via stale preSettledBuf!",
+                "itemB".equals(itemA.emergeAnchorKey));
     }
 }

@@ -608,15 +608,18 @@ public final class HeaderGlassMorphController {
         }
 
         // 1. Collect all currently VISIBLE ActionBarMenuItem children strictly (skips trailing spacer views).
+        // If a newly-VISIBLE menu item is still awaiting its first layout pass (width <= 0 && layoutRequested),
+        // defer syncRightItems for this single pre-layout frame so onActionModeLayout commits the full set atomically.
         final int shapeHalfMax = s / 2;
         final float rowCy = (t + b) * 0.5f;
-        final int nRight = collectRightItems(amView, offsetX, shapeHalfMax, rowCy);
-
-        final boolean wasPending = am.pendingFanOpen;
-        final boolean allowDynamicSwaps = am.actionModeOpen && !am.fanActive && !am.pendingFanOpen && !host.isMenuOverlayActive();
-        boolean topologyChanged = false;
-        if (amView.getWidth() > 0 || !am.pendingFanOpen) {
-            topologyChanged = am.syncRightItems(
+        final boolean preLayoutPending = hasUnmeasuredVisibleMenuItem(amView);
+        if (preLayoutPending) {
+            ensureFrame();
+        } else if (amView.getWidth() > 0 || !am.pendingFanOpen) {
+            final int nRight = collectRightItems(amView, offsetX, shapeHalfMax, rowCy);
+            final boolean wasPending = am.pendingFanOpen;
+            final boolean allowDynamicSwaps = am.actionModeOpen && !am.fanActive && !am.pendingFanOpen && !host.isMenuOverlayActive();
+            final boolean topologyChanged = am.syncRightItems(
                     syncKeys, syncRestCx, syncRestCy, syncRestHalf, nRight, allowDynamicSwaps, preset.matchScale);
             if (topologyChanged && !wasPending && allowDynamicSwaps) {
                 releaseActionModePressSlots();
@@ -628,10 +631,10 @@ public final class HeaderGlassMorphController {
             if (am.isAnimating()) {
                 ensureFrame();
             }
-        }
-        // Clear references from scratch array
-        for (int i = 0; i < nRight; i++) {
-            syncKeys[i] = null;
+            // Clear references from scratch array
+            for (int i = 0; i < nRight; i++) {
+                syncKeys[i] = null;
+            }
         }
 
         // Write pure horizontal delta translation onto live ActionBarMenuItems (ActionBarMenuItem adds transitionOffset)
@@ -798,8 +801,12 @@ public final class HeaderGlassMorphController {
             return 1f;
         }
         final HeaderGlassMorphLogic.AmSlot s = am.slots[idx];
+        if (!am.fanActive && s.replacedSwap) {
+            return 1f;
+        }
+        final boolean materialize = am.fanActive ? (!am.hasNormalMenuAnchor || !mergeRightActive) : s.inPlace;
         return s.p[0] >= 0.996f ? 1f
-                : GlassMorphMath.glassAlpha(s.p[0], !am.isClosing(), !am.hasNormalMenuAnchor || !mergeRightActive);
+                : GlassMorphMath.glassAlpha(s.p[0], !am.isClosing(), materialize);
     }
 
     /** Draws {@code mergeGlassLeft} if active this frame. */
@@ -1094,6 +1101,24 @@ public final class HeaderGlassMorphController {
         invalidateActionModeContainer();
         host.onActionModeMorphFactorChanged(0f);
         host.onActionModeMorphFinishedClose();
+    }
+
+    private boolean hasUnmeasuredVisibleMenuItem(@NonNull ViewGroup amView) {
+        final boolean parentPending = amView.isLayoutRequested();
+        for (int i = 0, n = amView.getChildCount(); i < n; i++) {
+            final View child = amView.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE || child.getWidth() > 0) {
+                continue;
+            }
+            if (!"ActionBarMenuItem".equals(child.getClass().getSimpleName())) {
+                continue;
+            }
+            final ViewGroup.LayoutParams lp = child.getLayoutParams();
+            if ((lp == null || lp.width != 0) && (parentPending || child.isLayoutRequested())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int collectRightItems(@NonNull ViewGroup amView, float offsetX, int shapeHalfMax, float rowCy) {
