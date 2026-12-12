@@ -467,4 +467,153 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("ghost must move toward anchor during fan close instead of freezing",
                 !eng.slots[ghostIdx].active || eng.slots[ghostIdx].cx[0] > startGhostCx + 1f);
     }
+
+    @Test
+    public void absentAnchorNeverEngagesMergeAndSettlesEverySlotToFullAlpha() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final Object[] keys = {"reply", "forward", "delete", "other"};
+        final float[] restCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] restCy = {cy, cy, cy, cy};
+        final float[] restHalf = {half, half, half, half};
+
+        // Normal header fade clears out well before absent-anchor pills reach full visibility.
+        assertEquals(1f, HeaderGlassMorphLogic.normalHeaderFadeOut(0f), 1e-6f);
+        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.35f), 1e-6f);
+        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(1f), 1e-6f);
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // Simulate ChatActivity where normal right slot is chat avatar (hasNormalMenu = false)
+        eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(keys, restCx, restCy, restHalf, keys.length, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        boolean reachedOpen = false;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertFalse("absent-anchor open must never engage Level B merge",
+                    eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+            if (res.reachedOpen) {
+                reachedOpen = true;
+                break;
+            }
+        }
+        assertTrue("absent-anchor open must settle cleanly", reachedOpen);
+        assertFalse("engine must be completely idle after absent-anchor open", eng.isAnimating());
+        for (int i = 0; i < keys.length; i++) {
+            final HeaderGlassMorphLogic.AmSlot s = eng.slots[eng.findSlot(keys[i])];
+            assertEquals("slot drawAlpha must settle strictly to 1.0", 1f, s.drawAlpha, 1e-5f);
+            assertEquals("slot drawScale must settle strictly to 1.0", 1f, s.drawScale, 1e-5f);
+            assertEquals("slot cx must stay at restCx", restCx[i], s.cx[0], 1e-3f);
+        }
+    }
+
+    @Test
+    public void opticalBevelMatchesLiquidGlassOpticsFormulaForHeaderPills() {
+        final float density = 3f;
+        final float pillSidePx = 46f * density; // 138px
+        // LiquidGlassOptics.bevel(138, 3, 11): min(138 * 0.18, clamp(11*3, 12, 72)) = min(24.84, 33) = 24.84px (~8.28dp)
+        final float bevel11 = HeaderGlassMorphLogic.opticalBevelPx(pillSidePx, density, 11f);
+        assertEquals(pillSidePx * 0.18f, bevel11, 1e-4f);
+        assertTrue("header pill bevel must stay ~8.3dp, never 15-24dp", bevel11 < 9f * density);
+        // Smaller thickness setting (e.g. 6dp = 18px < 24.84px) wins over 0.18 * side
+        final float bevel6 = HeaderGlassMorphLogic.opticalBevelPx(pillSidePx, density, 6f);
+        assertEquals(6f * density, bevel6, 1e-4f);
+        // NaN/non-positive guard
+        assertTrue(HeaderGlassMorphLogic.opticalBevelPx(0f, density, 11f) >= 0f);
+        assertTrue(HeaderGlassMorphLogic.opticalBevelPx(Float.NaN, density, 11f) >= 0f);
+    }
+
+    @Test
+    public void overlaySnapOpenWithNeedsSnapSyncPreventsSwapsAndMergeOnClose() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final Object[] keys = {"reply", "forward", "delete", "other"};
+        final float[] restCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] restCy = {cy, cy, cy, cy};
+        final float[] restHalf = {half, half, half, half};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(keys, restCx, restCy, restHalf, keys.length, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Simulate HeaderGlassMorphController.onOverlayClosed(): snapOpen() + needsSnapSync = true
+        eng.snapOpen();
+        eng.needsSnapSync = true;
+
+        // Even with slight layout jitter (+3px) and allowDynamicSwaps=true, first post-overlay sync snaps silently to idle
+        final float[] jitterCx = {174f * density + 3f, 228f * density + 3f, 282f * density + 3f, 336f * density + 3f};
+        eng.syncRightItems(keys, jitterCx, restCy, restHalf, keys.length, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertFalse("needsSnapSync must clear on first sync", eng.needsSnapSync);
+        assertFalse("closing submenu overlay must never trigger animations", eng.isAnimating());
+        assertFalse("closing submenu overlay must never trigger Level B merge",
+                eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER));
+        for (Object key : keys) {
+            final HeaderGlassMorphLogic.AmSlot s = eng.slots[eng.findSlot(key)];
+            assertEquals("every slot must remain strictly alpha=1 after overlay close", 1f, s.drawAlpha, 1e-5f);
+        }
+    }
+
+    @Test
+    public void oneToTwoSelectionSwapReplacesInPlaceAndDynamicEmergeNeverOverlapsNeighborIcon() {
+        final float density = 3f, half = 22f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float[] restCy = {cy, cy, cy, cy};
+        final float[] restHalf = {half, half, half, half};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // Part A: 1 -> 2 selection in ChatActivity: "reply" GONE + "copy" VISIBLE at same slot left of "forward"
+        final Object[] oneKeys = {"reply", "forward", "delete", "other"};
+        final float[] fourCx = {174f * density, 228f * density, 282f * density, 336f * density};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(oneKeys, fourCx, restCy, restHalf, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        final Object[] twoKeys = {"copy", "forward", "delete", "other"};
+        eng.syncRightItems(twoKeys, fourCx, restCy, restHalf, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        assertEquals("replaced reply slot must clear immediately (no colliding ghost over copy)", -1, eng.findSlot("reply"));
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        assertEquals("copy must materialize in place at restCx, never spawning inside forward",
+                fourCx[0], copy.cx[0], 1e-3f);
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertEquals("copy must stay at restCx throughout replacement", fourCx[0], copy.cx[0], 1e-3f);
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals("copy must settle to full alpha", 1f, copy.drawAlpha, 1e-5f);
+        assertFalse("replacement swap must settle cleanly", eng.isAnimating());
+
+        // Part B: Genuine brand-new 5th item ("edit") emerging from nearest live neighbor ("copy")
+        final Object[] fiveKeys = {"edit", "copy", "forward", "delete", "other"};
+        final float[] fiveCx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] fiveCy = {cy, cy, cy, cy, cy};
+        final float[] fiveHalf = {half, half, half, half, half};
+        eng.syncRightItems(fiveKeys, fiveCx, fiveCy, fiveHalf, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        final HeaderGlassMorphLogic.AmSlot edit = eng.slots[eng.findSlot("edit")];
+        final HeaderGlassMorphLogic.AmSlot neighborCopy = eng.slots[eng.findSlot("copy")];
+        final float diam = half * 2f;
+        boolean sawZeroWhileOverlapping = false;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final float dist = (float) Math.hypot(edit.cx[0] - neighborCopy.cx[0], edit.cy[0] - neighborCopy.cy[0]);
+            if (dist < diam * 0.55f) {
+                sawZeroWhileOverlapping = true;
+                assertEquals("emerging dynamic icon must be strictly alpha=0 while overlapping neighbor",
+                        0f, edit.drawAlpha, 1e-5f);
+            }
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertTrue("test must exercise overlapping region during dynamic emerge", sawZeroWhileOverlapping);
+        assertEquals("emerging dynamic item must settle strictly to alpha=1", 1f, edit.drawAlpha, 1e-5f);
+    }
 }

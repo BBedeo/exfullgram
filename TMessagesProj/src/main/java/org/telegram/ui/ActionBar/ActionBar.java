@@ -117,6 +117,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private BlurredBackgroundDrawable glassDrawableActionLeft;
     private BlurredBackgroundDrawable glassDrawableActionRight;
     private float glassShadowAlpha = 1f;
+    private boolean lastMenuHugsAvatar;
     private app.exteraless.appearance.morph.HeaderGlassMorphController headerMorph;
     private Runnable pendingMenuJellyRunnable;
     private INavigationLayout.BackButtonState backButtonState = INavigationLayout.BackButtonState.BACK;
@@ -538,8 +539,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void setMenuOverlay(SimpleActionBarMenuOverlay overlay, ActionBarMenuItem item) {
         openMenuOverlay = overlay;
         openMenuItem = item;
-        if (overlay != null && headerMorph != null) {
-            headerMorph.onOverlayOpened();
+        if (headerMorph != null) {
+            if (overlay != null) {
+                headerMorph.onOverlayOpened();
+            } else {
+                headerMorph.onOverlayClosed();
+            }
         }
         final ChatAvatarContainer avatarContainer = findGlassAvatarContainer();
         if (avatarContainer != null) {
@@ -3832,8 +3837,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
 
+        lastMenuHugsAvatar = menuHugsAvatar;
         final boolean motionEnabled = LiquidGlassTuning.motionEnabled();
-        final float normalPillFade = 1f - actionModeAlpha;
+        final float normalPillFade = morphActionMode
+                ? app.exteraless.appearance.morph.HeaderGlassMorphLogic.normalHeaderFadeOut(actionModeAlpha)
+                : (1f - actionModeAlpha);
         final boolean runActionModeMorph = glassMode && !m3OpaqueBar && actionMode != null
                 && (actionModeAlpha > 0.01f || (morphActionMode && headerMorph.isActionModeTransitionRunning()));
         if (runActionModeMorph && morphActionMode) {
@@ -4388,6 +4396,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 @Override public boolean isMenuPillHittable() {
                     return glassDrawableMenu != null && glassDrawableMenu.getAlpha() > 12 && !isMenuPillInOverlay();
                 }
+                @Override public boolean hasActionModeRightAnchor() {
+                    return isMenuPillHittable() && !lastMenuHugsAvatar;
+                }
                 @Override public float getPillShadowAlpha() { return glassShadowAlpha; }
                 @Override public boolean isDrawableLiquidGlassEnabled(@Nullable BlurredBackgroundDrawable d) {
                     return d != null && d.isLiquidGlassEffectEnabled();
@@ -4405,6 +4416,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     if (actionMode != null && actionModeVisible) {
                         actionMode.setVisibility(VISIBLE);
                         actionMode.setAlpha(1f);
+                        actionMode.invalidate();
                     }
                 }
                 @Override public void onActionModeMorphFinishedClose() {
@@ -4439,6 +4451,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     .setPadding(dp(6))
                     .setHeaderGlassLens(true);
             amPill.setShadowAlpha(glassShadowAlpha);
+            amPill.updateColors();
             actionModePills.add(amPill);
         }
         return actionModePills.get(index);
@@ -4517,13 +4530,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else if (child instanceof org.telegram.ui.Components.AnimatedTextView) {
                 final org.telegram.ui.Components.AnimatedTextView atv = (org.telegram.ui.Components.AnimatedTextView) child;
                 final float tw = atv.getDrawable() != null ? atv.getDrawable().getCurrentWidth() : atv.width();
-                final float needed = tw + dp(8);
-                final boolean fits = tw > 0 && atv.getWidth() >= needed;
+                final int availW = atv.getWidth();
+                final boolean fits = tw > 0 && availW >= dp(28);
                 if (counterView == null) {
                     counterView = child;
                     counterFits = fits;
+                    final int pillW = fits ? Math.min(availW + dp(12), Math.max(s, Math.round(tw) + dp(20))) : 0;
                     counterL = Math.round(offsetX + child.getLeft() - dp(6));
-                    counterR = Math.round(offsetX + child.getLeft() + tw + dp(14));
+                    counterR = counterL + pillW;
                 }
             }
         }
@@ -4587,7 +4601,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (morphActive && headerMorph.isRightActionModePillSuppressed(child)) {
                     continue;
                 }
-                final int a = Math.round(alphaInt * Math.min(1f, child.getAlpha() * 2f));
+                final float baseAlpha = morphActive && (headerMorph.isActionModeFanActive() || headerMorph.isAnimating())
+                        ? (255f * headerMorph.getRightActionModePillAlpha(child))
+                        : alphaInt;
+                final int a = Math.round(baseAlpha * Math.min(1f, child.getAlpha() * 2f));
                 if (morphActive && headerMorph.getLiveRightPillRect(child, tmpMorphRect)) {
                     drawActionModePill(canvas, index++,
                             Math.round(tmpMorphRect[0] - p), Math.round(tmpMorphRect[2] + p),
@@ -4629,14 +4646,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else if (child instanceof org.telegram.ui.Components.AnimatedTextView) {
                 final org.telegram.ui.Components.AnimatedTextView atv = (org.telegram.ui.Components.AnimatedTextView) child;
                 final float tw = atv.getDrawable() != null ? atv.getDrawable().getCurrentWidth() : atv.width();
-                final float needed = tw + dp(8);
-                final boolean fits = tw > 0 && atv.getWidth() >= needed;
-                // A counter cut by the buttons would be a text without a pill: hide it instead.
+                final int availW = atv.getWidth();
+                final boolean fits = tw > 0 && availW >= dp(28);
+                final int pillW = fits ? Math.min(availW + dp(12), Math.max(s, Math.round(tw) + dp(20))) : 0;
+                atv.setTranslationX(fits && tw + dp(20) <= pillW ? (pillW - tw) / 2f - dp(6) : 0f);
+                // Keep the selection counter visible whenever its slot can host at least a compact glass pill.
                 atv.setAlpha(fits ? 1f : 0f);
                 if (fits && !(morphActive && headerMorph.isLeftCounterSuppressed(child))) {
                     final int left = Math.round(offsetX + child.getLeft() - dp(6));
-                    final int right = Math.round(offsetX + child.getLeft() + tw + dp(14));
-                    drawActionModePill(canvas, index++, left - p, right + p, t, b, alphaInt, null);
+                    drawActionModePill(canvas, index++, left - p, left + pillW + p, t, b, alphaInt, null);
                 }
             }
         }
