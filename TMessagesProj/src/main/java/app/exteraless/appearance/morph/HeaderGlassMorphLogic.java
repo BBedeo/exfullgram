@@ -132,6 +132,31 @@ public final class HeaderGlassMorphLogic {
     }
 
     /**
+     * Gap-adaptive smooth-union bridge radius (px) for real-world header pairs whose resting gap ({@code 2..8dp} in
+     * 4-5 button {@code ChatActivity} Action Mode rows or left {@code [← 1]}) is tighter than the Phase 1 sandbox
+     * {@code 10dp} gap. Identical to {@link GlassMorphMath#bridgeRadius} when {@code restGapPx >= 0.50 * smoothPx}
+     * ({@code 10dp} at {@code IOS_EXACT}), and scales bridge reach + release so tighter rows still form a true concave
+     * hourglass neck with clean pinch-off before rest instead of fusing into a straight-sided capsule.
+     */
+    public static float pairBridgeRadius(float smoothPx, float p, float gapPx, float restGapPx) {
+        final float u = GlassMorphMath.clamp01(p);
+        if (smoothPx <= 0f || u <= 0f || u >= 0.98f) {
+            return 0f;
+        }
+        final float refGap = Math.max(1f, smoothPx * 0.50f);
+        final float tightRatio = Math.max(0.20f, Math.min(1f, Math.max(0f, restGapPx) / refGap));
+        final float effSmooth = smoothPx * GlassMorphMath.lerp(0.58f, 1f, tightRatio);
+        final float reachHi = Math.min(effSmooth * 0.45f, Math.max(restGapPx * 0.90f, smoothPx * 0.025f));
+        final float reachLo = reachHi - effSmooth * 0.33f;
+        final float rise = GlassMorphMath.smoothstep(0f, 0.08f, u);
+        final float relStart = GlassMorphMath.lerp(0.76f, 0.88f, tightRatio);
+        final float relEnd = GlassMorphMath.lerp(0.92f, 0.98f, tightRatio);
+        final float release = 1f - GlassMorphMath.smoothstep(relStart, relEnd, u);
+        final float reach = GlassMorphMath.smoothstep(reachHi, reachLo, gapPx);
+        return Math.max(0f, effSmooth * rise * release * reach);
+    }
+
+    /**
      * Reusable multi-slot tactile press spring bank ({@link GlassMorphMath#pressStep}) with quick-tap
      * {@link GlassMorphMath#PRESS_MIN_TAP_LEVEL} latch and clean zero-spin rest settlement.
      */
@@ -367,6 +392,10 @@ public final class HeaderGlassMorphLogic {
         public boolean landKicked;
         /** Ghost anchor key (null = materialize-out fallback when 0 survivors remain). */
         public Object ghostAnchorKey;
+        /** Settled neighbor key this dynamic slot emerged from (isolates pair merge from unrelated sliding neighbors). */
+        public Object emergeAnchorKey;
+        /** Tracks active liquid neck during dynamic emerge so a subtle pinch-off recoil fires once on separation. */
+        public boolean wasBridged;
         /** Per-slot morph visual alpha/scale (applied strictly on Canvas in ActionBarMenu.drawChild). */
         public float drawAlpha = 1f;
         public float drawScale = 1f;
@@ -392,6 +421,8 @@ public final class HeaderGlassMorphLogic {
             fanOrder = 0;
             landKicked = false;
             ghostAnchorKey = null;
+            emergeAnchorKey = null;
+            wasBridged = false;
             drawAlpha = 1f;
             drawScale = 1f;
             packedInMerge = false;
@@ -417,6 +448,7 @@ public final class HeaderGlassMorphLogic {
         public boolean actionModeOpen;
         public boolean mergeRightLatched;
         public boolean mergeLeftLatched;
+        public boolean leftCompanionsSubmerged;
         public boolean hasNormalMenuAnchor;
         public final float[] normalMenuAnchorRect = new float[4];
 
@@ -522,6 +554,7 @@ public final class HeaderGlassMorphLogic {
             fanCoalesceKicked = false;
             mergeRightLatched = false;
             mergeLeftLatched = false;
+            leftCompanionsSubmerged = false;
             return true;
         }
 
@@ -557,6 +590,7 @@ public final class HeaderGlassMorphLogic {
             fanCoalesceKicked = false;
             mergeRightLatched = false;
             mergeLeftLatched = false;
+            leftCompanionsSubmerged = false;
             for (int i = 0; i < MAX_AM_SLOTS; i++) {
                 final AmSlot s = slots[i];
                 if (!s.active) {
@@ -577,6 +611,8 @@ public final class HeaderGlassMorphLogic {
                     s.recoil[0] = s.recoil[1] = 0f;
                     s.landKicked = true;
                     s.inPlace = false;
+                    s.emergeAnchorKey = null;
+                    s.wasBridged = false;
                     s.slideLeaderKey = null;
                     s.slideStartCx = s.restCx;
                     s.drawAlpha = 1f;
@@ -598,6 +634,7 @@ public final class HeaderGlassMorphLogic {
             fanCoalesceKicked = false;
             mergeRightLatched = false;
             mergeLeftLatched = false;
+            leftCompanionsSubmerged = false;
             packRightCount = 0;
             packLeftCount = 0;
             for (int i = 0; i < MAX_AM_SLOTS; i++) {
@@ -709,7 +746,9 @@ public final class HeaderGlassMorphLogic {
                     if (s.ghost) {
                         // Seamless revival of absorbing ghost back to live!
                         s.ghost = false;
+                        s.emergeAnchorKey = s.ghostAnchorKey;
                         s.ghostAnchorKey = null;
+                        s.wasBridged = false;
                         s.inPlace = false;
                         s.slideLeaderKey = null;
                         s.targetP = 1f;
@@ -726,6 +765,8 @@ public final class HeaderGlassMorphLogic {
                         s.p[1] = 0f;
                         s.targetP = 1f;
                         s.inPlace = false;
+                        s.emergeAnchorKey = null;
+                        s.wasBridged = false;
                         s.slideLeaderKey = null;
                         s.drawAlpha = 1f;
                         s.drawScale = 1f;
@@ -798,6 +839,8 @@ public final class HeaderGlassMorphLogic {
                             s.half[0] = seedHalf;
                             s.p[0] = 0f;
                             s.inPlace = false;
+                            s.emergeAnchorKey = keys[neigh];
+                            s.wasBridged = false;
                             s.landKicked = false;
                         } else {
                             s.cx[0] = s.restCx;
@@ -834,6 +877,8 @@ public final class HeaderGlassMorphLogic {
                 if (effectiveDynamicSwaps && s.hasPrev) {
                     s.ghost = true;
                     s.inPlace = false;
+                    s.emergeAnchorKey = null;
+                    s.wasBridged = false;
                     s.slideLeaderKey = null;
                     s.targetP = 0f;
                     s.recoil[0] = s.recoil[1] = 0f;
@@ -1209,6 +1254,8 @@ public final class HeaderGlassMorphLogic {
                     }
                     if (s.p[0] >= 0.996f) {
                         s.inPlace = false;
+                        s.emergeAnchorKey = null;
+                        s.wasBridged = false;
                     }
                 }
                 if (dt > 0f) {
@@ -1291,8 +1338,10 @@ public final class HeaderGlassMorphLogic {
                                         GlassMorphMath.fanAnchorClearance(dist, Math.max(s.restHalf, other.restHalf) * 2f));
                             }
                         }
-                        s.drawAlpha = (posRest && curP >= 0.996f) ? 1f
-                                : GlassMorphMath.contentAlpha(curP, true, s.inPlace) * clearance;
+                        final float iconRamp = s.inPlace
+                                ? GlassMorphMath.contentAlpha(curP, true, true)
+                                : GlassMorphMath.smoothstep(0.32f, 0.82f, curP);
+                        s.drawAlpha = (posRest && curP >= 0.996f) ? 1f : (iconRamp * clearance);
                         s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
                     }
                     final float recScale = 1f + s.recoil[0];
@@ -1403,7 +1452,7 @@ public final class HeaderGlassMorphLogic {
 
         private boolean allFanMembersSubmerged(float smoothPx) {
             if (!hasNormalMenuAnchor) {
-                return fanState[0] <= 0.01f;
+                return fanState[0] <= 0.04f;
             }
             final int liveCount = collectLiveOrder();
             if (liveCount <= 1) {
@@ -1507,8 +1556,8 @@ public final class HeaderGlassMorphLogic {
                     mergeRightLatched = false;
                     return false;
                 }
-                final float localReach = smoothPx * 0.50f;
-                // Add only directly involved live neighbors (ghost anchors or slots within active bridge reach).
+                // Add only the slot's own merge anchor (or physically overlapping neighbor) so gliding siblings
+                // like selectBetween (2-6dp away) stay on native [idle] glass instead of joining [copy forward].
                 for (int i = 0; i < MAX_AM_SLOTS && candCount < MERGE_MAX; i++) {
                     final AmSlot cand = slots[i];
                     if (!cand.active || cand.ghost || cand.inPlace || containsInt(orderBuf, candCount, i)) {
@@ -1518,7 +1567,8 @@ public final class HeaderGlassMorphLogic {
                     for (int a = 0; a < activeSeedCount; a++) {
                         final AmSlot act = slots[orderBuf[a]];
                         if ((act.ghost && act.ghostAnchorKey == cand.key)
-                                || GlassMorphMath.edgeGap(cand.rect, act.rect) <= localReach) {
+                                || (!act.ghost && act.emergeAnchorKey == cand.key)
+                                || GlassMorphMath.edgeGap(cand.rect, act.rect) <= 0f) {
                             involved = true;
                             break;
                         }
@@ -1551,12 +1601,20 @@ public final class HeaderGlassMorphLogic {
                 }
             }
 
-            // Pairwise bridgeRadius & overlap check
+            // Pairwise gap-adaptive bridgeRadius & overlap check
             for (int i = 0; i < candCount; i++) {
                 final AmSlot si = slots[orderBuf[i]];
                 for (int j = i + 1; j < candCount; j++) {
                     final AmSlot sj = slots[orderBuf[j]];
+                    final boolean pairedDynamic = fanActive
+                            || (si.ghost && si.ghostAnchorKey == sj.key)
+                            || (sj.ghost && sj.ghostAnchorKey == si.key)
+                            || (!si.ghost && !si.inPlace && si.emergeAnchorKey == sj.key)
+                            || (!sj.ghost && !sj.inPlace && sj.emergeAnchorKey == si.key);
                     final float gap = GlassMorphMath.edgeGap(si.rect, sj.rect);
+                    if (!pairedDynamic && gap > 0f) {
+                        continue;
+                    }
                     final boolean contained = GlassMorphMath.isContainedIn(si.rect, sj.rect)
                             || GlassMorphMath.isContainedIn(sj.rect, si.rect);
                     final boolean bothInAnchor = fanActive && fanAnchorSlot != null
@@ -1566,15 +1624,26 @@ public final class HeaderGlassMorphLogic {
                     final boolean subPair = bothInAnchor
                             || isSubmergedFanPair(fanActive, si.p[0], fanActive, sj.p[0], contained);
                     final float minP = Math.min(si.p[0], sj.p[0]);
-                    float pairK = subPair ? 0f : GlassMorphMath.bridgeRadius(smoothPx, minP, gap);
+                    final float restGap = pairRestGap(si, sj);
+                    float pairK = subPair ? 0f : pairBridgeRadius(smoothPx, minP, gap, restGap);
                     if (fanActive && gap <= 0f && !subPair && anyActiveTransition && pairK <= 0.001f) {
-                        pairK = Math.max(pairK, GlassMorphMath.bridgeRadius(smoothPx, Math.max(minP, 0.5f), gap));
+                        pairK = Math.max(pairK, pairBridgeRadius(smoothPx, Math.max(minP, 0.5f), gap, restGap));
                     }
-                    if (!fanActive && pairK > 0f && gap < 0f && !contained) {
-                        // Prevent smin radial bloat (1.25-1.3x) if two dynamic circles overlap deeply.
-                        final float minHalf = Math.max(1f, Math.min(si.half[0], sj.half[0]));
-                        final float deepOverlap = GlassMorphMath.smoothstep(-minHalf * 1.15f, -minHalf * 0.25f, gap);
-                        pairK *= deepOverlap;
+                    if (!fanActive) {
+                        final boolean neckConnected = gap <= 0f || pairK > gap * 2f;
+                        if (!si.ghost && !si.inPlace && si.emergeAnchorKey == sj.key) {
+                            if (si.wasBridged && !neckConnected && gap > 0f) {
+                                si.recoil[1] = Math.min(MAX_RECOIL_VELOCITY,
+                                        si.recoil[1] + GlassMorphMath.RECOIL_PINCH_KICK * 0.65f);
+                            }
+                            si.wasBridged = neckConnected;
+                        } else if (!sj.ghost && !sj.inPlace && sj.emergeAnchorKey == si.key) {
+                            if (sj.wasBridged && !neckConnected && gap > 0f) {
+                                sj.recoil[1] = Math.min(MAX_RECOIL_VELOCITY,
+                                        sj.recoil[1] + GlassMorphMath.RECOIL_PINCH_KICK * 0.65f);
+                            }
+                            sj.wasBridged = neckConnected;
+                        }
                     }
                     if (pairK > 0f) {
                         packRightK[i] = Math.max(packRightK[i], pairK);
@@ -1611,12 +1680,12 @@ public final class HeaderGlassMorphLogic {
                 packRightShapes[o + 6] = 0f;
                 packRightShapes[o + 7] = 0f;
                 packRightShapes[o + 8] = 0f;
-                packRightShapes[o + 9] = 1f;
+                packRightShapes[o + 9] = 0f;
                 packRightShapes[o + 10] = 0f;
-                packRightShapes[o + 11] = rad;
-                packRightShapes[o + 12] = rad;
-                packRightShapes[o + 13] = rad;
-                packRightShapes[o + 14] = rad;
+                packRightShapes[o + 11] = 0f;
+                packRightShapes[o + 12] = 0f;
+                packRightShapes[o + 13] = 0f;
+                packRightShapes[o + 14] = 0f;
                 packRightShapes[o + 15] = role;
                 final float refSide = Math.max(1f, s.restHalf * 2f);
                 packRightScale[i] = GlassMorphMath.clamp01(Math.min(w, h) / refSide);
@@ -1628,6 +1697,18 @@ public final class HeaderGlassMorphLogic {
                 packedRects[ro + 3] = b;
             }
             return true;
+        }
+
+        private float pairRestGap(AmSlot a, AmSlot b) {
+            final float ax = a.ghost && a.hasPrev ? a.prevCx : a.restCx;
+            final float ay = a.ghost && a.hasPrev ? a.prevCy : a.restCy;
+            final float ah = a.ghost && a.hasPrev ? a.prevHalf : a.restHalf;
+            final float bx = b.ghost && b.hasPrev ? b.prevCx : b.restCx;
+            final float by = b.ghost && b.hasPrev ? b.prevCy : b.restCy;
+            final float bh = b.ghost && b.hasPrev ? b.prevHalf : b.restHalf;
+            writeCircleRect(anchorBox, ax, ay, ah);
+            writeCircleRect(targetBox, bx, by, bh);
+            return Math.max(0f, GlassMorphMath.edgeGap(anchorBox, targetBox));
         }
 
         /**
@@ -1668,6 +1749,7 @@ public final class HeaderGlassMorphLogic {
                                        float matchScale, float[] outCounterRect, float[] outExtraCloseRect) {
             packLeftCount = 0;
             packLeftMaxK = 0f;
+            leftCompanionsSubmerged = false;
             if (!fanActive || pendingFanOpen || !hasAnchor) {
                 mergeLeftLatched = false;
                 if (hasCounter && outCounterRect != null) {
@@ -1684,6 +1766,8 @@ public final class HeaderGlassMorphLogic {
 
             int n = 0;
             packLeftRect(n++, anchorRect, 1f, 0f, density, thicknessDp, role);
+            boolean counterContained = !hasCounter;
+            boolean extraCloseContained = !hasExtraClose;
 
             if (hasCounter) {
                 final float cRestW = Math.max(1f, counterRestRect[2] - counterRestRect[0]);
@@ -1705,8 +1789,9 @@ public final class HeaderGlassMorphLogic {
                     System.arraycopy(targetBox, 0, outCounterRect, 0, 4);
                 }
                 final float gap = GlassMorphMath.edgeGap(anchorRect, targetBox);
-                final boolean contained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
-                final float k = contained ? 0f : GlassMorphMath.bridgeRadius(smoothPx, pi, gap);
+                final float restGap = Math.max(0f, GlassMorphMath.edgeGap(anchorRect, counterRestRect));
+                counterContained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
+                final float k = counterContained ? 0f : pairBridgeRadius(smoothPx, pi, gap, restGap);
                 packLeftK[0] = Math.max(packLeftK[0], k);
                 packLeftK[n] = k;
                 packLeftMaxK = Math.max(packLeftMaxK, k);
@@ -1733,8 +1818,9 @@ public final class HeaderGlassMorphLogic {
                     System.arraycopy(targetBox, 0, outExtraCloseRect, 0, 4);
                 }
                 final float gap = GlassMorphMath.edgeGap(anchorRect, targetBox);
-                final boolean contained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
-                final float k = contained ? 0f : GlassMorphMath.bridgeRadius(smoothPx, pi, gap);
+                final float restGap = Math.max(0f, GlassMorphMath.edgeGap(anchorRect, extraCloseRestRect));
+                extraCloseContained = GlassMorphMath.isContainedIn(targetBox, anchorRect);
+                final float k = extraCloseContained ? 0f : pairBridgeRadius(smoothPx, pi, gap, restGap);
                 packLeftK[0] = Math.max(packLeftK[0], k);
                 packLeftK[n] = k;
                 packLeftMaxK = Math.max(packLeftMaxK, k);
@@ -1742,6 +1828,14 @@ public final class HeaderGlassMorphLogic {
             }
 
             if (n <= 1) {
+                mergeLeftLatched = false;
+                return false;
+            }
+            if (isClosing() && counterContained && extraCloseContained
+                    && packLeftMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
+                // Release mergeGlassLeft on the exact closing frame all companions finish submerging into ←
+                // so the anchor returns cleanly to [idle] while submerged companions stay suppressed.
+                leftCompanionsSubmerged = true;
                 mergeLeftLatched = false;
                 return false;
             }
@@ -1771,12 +1865,12 @@ public final class HeaderGlassMorphLogic {
             packLeftShapes[o + 6] = 0f;
             packLeftShapes[o + 7] = 0f;
             packLeftShapes[o + 8] = 0f;
-            packLeftShapes[o + 9] = 1f;
+            packLeftShapes[o + 9] = 0f;
             packLeftShapes[o + 10] = 0f;
-            packLeftShapes[o + 11] = rad;
-            packLeftShapes[o + 12] = rad;
-            packLeftShapes[o + 13] = rad;
-            packLeftShapes[o + 14] = rad;
+            packLeftShapes[o + 11] = 0f;
+            packLeftShapes[o + 12] = 0f;
+            packLeftShapes[o + 13] = 0f;
+            packLeftShapes[o + 14] = 0f;
             packLeftShapes[o + 15] = role;
             packLeftK[idx] = k;
             packLeftScale[idx] = scale;
