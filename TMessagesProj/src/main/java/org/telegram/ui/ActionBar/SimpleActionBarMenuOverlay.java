@@ -155,6 +155,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     private boolean opened;
     private boolean startFromPill;
+    private boolean startFromItemPill;
     private boolean trackingOutside;
     private long openedAt;
     private Runnable onClosed;
@@ -262,7 +263,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         startAnimation();
         bar.setMenuOverlay(this, item);
         computeStartRect();
-        if (!startFromPill && item != null) {
+        if (!startFromPill && item != null && item.getIconView() != null) {
             item.getIconView().setAlpha(0f); // the overlay draws it (a pill is left to the overlay as a whole)
         }
         // the keys (back, menu) come to the focused overlay; a text field keeps its focus and its keyboard,
@@ -303,6 +304,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         setAnimating(false);
         opened = false;
+        startFromItemPill = false;
         menuW = menuH = wobble = 0;
         clearFocus();
         setVisibility(GONE);
@@ -321,7 +323,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             wasBar.setMenuOverlay(null, null);
         }
         if (wasItem != null) {
-            wasItem.getIconView().setAlpha(1f);
+            if (wasItem.getIconView() != null) {
+                wasItem.getIconView().setAlpha(1f);
+            }
             wasItem.onOverlayMenuClosed();
         }
         if (onClosed != null) {
@@ -512,8 +516,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             menuH = f * (1f - u * u * (3f - 2f * u));
             // the button settles after the menu pours back: a small squash, ~0.35 s
             final float tw = t - 0.26f;
-            wobble = tw > 0 && startFromPill ? 0.07f * f * (float) Math.exp(-tw / 0.11f) * (float) Math.sin(2 * Math.PI * tw / 0.17f) : 0f;
-            if (startFromPill ? tw > 0.45f : tw >= 0) { // an action mode button has no own glass to settle
+            final boolean pillGlass = startFromPill || startFromItemPill;
+            wobble = tw > 0 && pillGlass ? 0.07f * f * (float) Math.exp(-tw / 0.11f) * (float) Math.sin(2 * Math.PI * tw / 0.17f) : 0f;
+            if (pillGlass ? tw > 0.45f : tw >= 0) { // a button without its own glass has none to settle
                 wobble = 0;
                 post(() -> {
                     if (!opened && animating) { // not opened again meanwhile
@@ -585,6 +590,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             return;
         }
         startFromPill = bar.getMenuItemGlassRect(item, startRect);
+        startFromItemPill = !startFromPill && item != null && bar.ownsItemGlassPill(item);
         computeOffset(bar.getMenuHostView());
         startRect.offset(offset[0], offset[1]);
     }
@@ -647,10 +653,11 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (ownStart) {
             bar.setMenuStartReveal(reveal);
         }
-        final float glassAlpha = ownStart ? 1f - reveal : startFromPill ? 1f : Utilities.clamp01(m / 0.25f);
+        final boolean pillGlass = startFromPill || startFromItemPill;
+        final float glassAlpha = ownStart ? 1f - reveal : pillGlass ? 1f : Utilities.clamp01(m / 0.25f);
         if (glass != null) {
             // from the color of the button's glass (a tinted header) to the menu's
-            glassColorsFactor = startFromPill || ownStart ? Utilities.clamp01(m) : 1f;
+            glassColorsFactor = pillGlass || ownStart ? Utilities.clamp01(m) : 1f;
             // keep mostly crisp optical refraction (like the bottom pill) with only gentle frost for text contrast
             bar.setMenuGlassFrostedProgress(glassColorsFactor * MENU_FROST);
             glass.updateColors();

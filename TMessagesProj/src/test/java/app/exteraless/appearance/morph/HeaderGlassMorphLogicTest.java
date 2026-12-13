@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -756,8 +757,9 @@ public class HeaderGlassMorphLogicTest {
                 assertFalse("stationary delete must stay isolated in [idle]", del.packedInMerge);
                 assertFalse("stationary other must stay isolated in [idle]", other.packedInMerge);
             }
-            if (GlassMorphMath.edgeGap(sel.rect, copy.rect) <= 0f) {
-                assertEquals("emerging selectBetween icon must stay hidden while overlapping copy",
+            final float selCopyDist = (float) Math.hypot(sel.cx[0] - copy.cx[0], sel.cy[0] - copy.cy[0]);
+            if (selCopyDist < half23 * 2f * GlassMorphMath.FAN_ANCHOR_CLEAR_START) {
+                assertEquals("emerging selectBetween icon must stay hidden while overlapping copy icon body",
                         0f, sel.drawAlpha, 1e-5f);
             }
             assertTrue("selectBetween drawScale must stay <= 1.0f", sel.drawScale <= 1.0001f);
@@ -1015,8 +1017,9 @@ public class HeaderGlassMorphLogicTest {
                 eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
                 final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
                 final float gap = GlassMorphMath.edgeGap(copy.rect, fwd.rect);
-                if (gap <= 0f) {
-                    assertEquals("copy icon must stay hidden (alpha=0) before daylight opens on gap=" + restGapDp + "dp",
+                final float dist = (float) Math.hypot(copy.cx[0] - fwd.cx[0], copy.cy[0] - fwd.cy[0]);
+                if (dist < half * 2f * GlassMorphMath.FAN_ANCHOR_CLEAR_START) {
+                    assertEquals("copy icon must stay hidden (alpha=0) while overlapping forward icon body on gap=" + restGapDp + "dp",
                             0f, copy.drawAlpha, 1e-5f);
                 }
                 if (merged) {
@@ -1496,5 +1499,288 @@ public class HeaderGlassMorphLogicTest {
         assertEquals("itemB must anchor to continuous replacedSwap edit", "edit", itemB.emergeAnchorKey);
         assertFalse("itemA must NEVER anchor to brand-new p==0 itemB via stale preSettledBuf!",
                 "itemB".equals(itemA.emergeAnchorKey));
+    }
+
+    @Test
+    public void replacedSwapCrossfadesOutgoingAndIncomingIconsWithZeroEmptyFrameAndCleansUpOnRevival() {
+        final float density = 3f, half = 23f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float pitch = 54f * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        final Object[] k1 = {"edit", "forward", "delete", "other"};
+        final float[] x1 = {174f * density, 174f * density + pitch, 174f * density + 2f * pitch, 174f * density + 3f * pitch};
+        final float[] y4 = {cy, cy, cy, cy};
+        final float[] h4 = {half, half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(k1, x1, y4, h4, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // 1. Single replacedSwap (edit -> copy): combined outgoing + incoming alpha must NEVER drop below 0.60 (no empty circle!)
+        final Object[] k2 = {"copy", "forward", "delete", "other"};
+        assertTrue(eng.syncRightItems(k2, x1, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        assertTrue(copy.replacedSwap);
+        assertEquals("edit", copy.replacedFromKey);
+        assertEquals("Frame 0 outgoing alpha must start at 1.0", 1f, copy.replacedOutAlpha, 1e-5f);
+
+        float minCombinedAlpha = 999f;
+        for (int f = 0; f <= 200; f++) {
+            final float combined = copy.replacedOutAlpha + copy.drawAlpha;
+            minCombinedAlpha = Math.min(minCombinedAlpha, combined);
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertTrue("replacedSwap must never produce an empty glass circle (min out+in=" + minCombinedAlpha + ")",
+                minCombinedAlpha >= 0.60f);
+        assertNull("replacedFromKey must clear at rest", copy.replacedFromKey);
+        assertEquals(0f, copy.replacedOutAlpha, 1e-5f);
+        assertEquals(1f, copy.drawAlpha, 1e-5f);
+
+        // 2. Rapid double-replace (copy -> selectBetween -> reply after 2 frames) must NOT pop selectBetween to 1.0
+        final Object[] k3 = {"selectBetween", "forward", "delete", "other"};
+        eng.syncRightItems(k3, x1, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        final float sbAlphaBefore = eng.slots[eng.findSlot("selectBetween")].drawAlpha;
+        final Object[] k4 = {"reply", "forward", "delete", "other"};
+        eng.syncRightItems(k4, x1, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+        final HeaderGlassMorphLogic.AmSlot rep = eng.slots[eng.findSlot("reply")];
+        assertTrue("double-replace while intermediate alpha < 0.05 must inherit copy rather than popping intermediate to 1.0",
+                sbAlphaBefore < 0.05f ? "copy".equals(rep.replacedFromKey) : rep.replacedOutStartAlpha <= sbAlphaBefore + 1e-4f);
+
+        // 3. Reviving outgoing key ("copy") while it is still stored as replacedFromKey clears replacedFromKey (0 double-draw)
+        final Object[] k5 = {"copy", "reply", "forward", "delete", "other"};
+        final float[] x5 = {174f * density - pitch, 174f * density, 174f * density + pitch,
+                174f * density + 2f * pitch, 174f * density + 3f * pitch};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+        eng.syncRightItems(k5, x5, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertNull("reviving outgoing item must clear replacedFromKey to prevent double-draw", rep.replacedFromKey);
+        assertEquals(0f, rep.replacedOutAlpha, 1e-5f);
+    }
+
+    @Test
+    public void dynamicEmergeAndGhostMatchVisibleDurationOneToOneAndFadeIconsSmoothly() {
+        final float density = 2.75f;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float half = 23f * density;
+        final float cy = 28f * density;
+        final float dt60 = 1f / 60f;
+        final float dt120 = 1f / 120f;
+
+        for (float gapDp : new float[]{4f, 6f, 8f}) {
+            final float pitch = (46f + gapDp) * density;
+            final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+            final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                    new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+            final Object[] beforeKeys = {"selectBetween", "forward", "delete", "other"};
+            final float[] beforeCx = {100f * density + pitch, 100f * density + 2f * pitch,
+                    100f * density + 3f * pitch, 100f * density + 4f * pitch};
+            final float[] y4 = {cy, cy, cy, cy};
+            final float[] h4 = {half, half, half, half};
+            eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+            eng.syncRightItems(beforeKeys, beforeCx, y4, h4, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+            final float anchorLeft = (100f * density + 2f * pitch) - half;
+            final float copyRestCx = 100f * density + pitch;
+            final float restProt = anchorLeft - (copyRestCx - half);
+
+            // --- Emerge copy (86 -> 87) ---
+            final Object[] afterKeys = {"selectBetween", "copy", "forward", "delete", "other"};
+            final float[] afterCx = {100f * density, copyRestCx, 100f * density + 2f * pitch,
+                    100f * density + 3f * pitch, 100f * density + 4f * pitch};
+            final float[] y5 = {cy, cy, cy, cy, cy};
+            final float[] h5 = {half, half, half, half, half};
+            eng.syncRightItems(afterKeys, afterCx, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+
+            float emergeVis95Ms = -1f;
+            float emergeIc10Ms = -1f, emergeIc90Ms = -1f;
+            float prevAlpha = copy.drawAlpha;
+            float maxEmergeStep60 = 0f;
+            for (int f = 1; f <= 120; f++) {
+                final float tMs = f * dt60 * 1000f;
+                eng.step(dt60, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+                final float prot = anchorLeft - (copy.cx[0] - copy.half[0]);
+                if (emergeVis95Ms < 0f && prot >= 0.95f * restProt) {
+                    emergeVis95Ms = tMs;
+                }
+                if (emergeIc10Ms < 0f && copy.drawAlpha >= 0.10f) {
+                    emergeIc10Ms = tMs;
+                }
+                if (emergeIc90Ms < 0f && copy.drawAlpha >= 0.90f) {
+                    emergeIc90Ms = tMs;
+                }
+                maxEmergeStep60 = Math.max(maxEmergeStep60, Math.abs(copy.drawAlpha - prevAlpha));
+                prevAlpha = copy.drawAlpha;
+                if (!res.alive) {
+                    break;
+                }
+            }
+            assertTrue("emerge icon reveal must be smooth on gap=" + gapDp + "dp (max60fpsStep=" + maxEmergeStep60 + ")",
+                    maxEmergeStep60 <= 0.21f);
+            assertTrue("emerge icon 10%->90% must span >= 80ms on gap=" + gapDp + "dp (got " + (emergeIc90Ms - emergeIc10Ms) + "ms)",
+                    emergeIc90Ms - emergeIc10Ms >= 80f);
+
+            // --- Ghost hide copy (87 -> 86) ---
+            eng.syncRightItems(beforeKeys, beforeCx, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final int gIdx = eng.findSlot("copy");
+            assertTrue("copy must become ghost", gIdx >= 0 && eng.slots[gIdx].ghost);
+            final HeaderGlassMorphLogic.AmSlot ghost = eng.slots[gIdx];
+            assertEquals("Frame 0 after GONE must keep ghost icon at 1.000 (zero Frame-0 drop!)",
+                    1f, ghost.drawAlpha, 1e-4f);
+
+            float ghostVis05Ms = -1f;
+            float ghostFinishMs = -1f;
+            prevAlpha = ghost.drawAlpha;
+            float maxGhostStep60 = 0f;
+            for (int f = 1; f <= 120; f++) {
+                final float tMs = f * dt60 * 1000f;
+                eng.step(dt60, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+                if (!ghost.active) {
+                    if (ghostVis05Ms < 0f) {
+                        ghostVis05Ms = tMs;
+                    }
+                    ghostFinishMs = tMs;
+                    break;
+                }
+                final float prot = anchorLeft - (ghost.cx[0] - ghost.half[0]);
+                if (ghostVis05Ms < 0f && prot <= 0.05f * restProt) {
+                    ghostVis05Ms = tMs;
+                }
+                assertTrue("ghost icon must fade monotonically (prev=" + prevAlpha + ", cur=" + ghost.drawAlpha + ")",
+                        ghost.drawAlpha <= prevAlpha + 1e-4f);
+                maxGhostStep60 = Math.max(maxGhostStep60, prevAlpha - ghost.drawAlpha);
+                prevAlpha = ghost.drawAlpha;
+            }
+            assertTrue("ghost must finish cleanly on gap=" + gapDp + "dp", ghostFinishMs > 0f);
+            assertTrue("ghost icon fade must be smooth (max60fpsStep=" + maxGhostStep60 + ")", maxGhostStep60 <= 0.21f);
+            final float ratio = ghostVis05Ms / emergeVis95Ms;
+            assertTrue("emerge (" + emergeVis95Ms + "ms) vs ghost (" + ghostVis05Ms + "ms) ratio must be in [0.90, 1.10] on gap="
+                    + gapDp + "dp, got " + ratio, ratio >= 0.90f && ratio <= 1.10f);
+
+            // --- Mid-flight 86 -> 87 -> 86 -> 87 reversal on exact same rail: < 1px jump! ---
+            eng.syncRightItems(afterKeys, afterCx, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            for (int f = 0; f < 12; f++) {
+                eng.step(dt120, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            }
+            final float cxBeforeReverse = eng.slots[eng.findSlot("copy")].cx[0];
+            eng.syncRightItems(beforeKeys, beforeCx, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertEquals("emerge->ghost reversal must preserve cx with 0px jump",
+                    cxBeforeReverse, eng.slots[eng.findSlot("copy")].cx[0], 1.0f);
+            for (int f = 0; f < 6; f++) {
+                eng.step(dt120, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            }
+            final float cxBeforeRevive = eng.slots[eng.findSlot("copy")].cx[0];
+            eng.syncRightItems(afterKeys, afterCx, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+            eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertEquals("ghost->live same-rail revival must preserve cx with 0px jump",
+                    cxBeforeRevive, eng.slots[eng.findSlot("copy")].cx[0], 1.0f);
+        }
+
+        // --- Zero-survivor ghost (anchor == null) must materialize out cleanly to completion ---
+        final HeaderGlassMorphLogic.ActionModeEngine engNull = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult resNull =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        engNull.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        engNull.syncRightItems(new Object[]{"solo"}, new float[]{200f * density}, new float[]{cy},
+                new float[]{half}, 1, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+        engNull.syncRightItems(new Object[0], new float[0], new float[0], new float[0],
+                0, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        assertTrue(engNull.slots[engNull.findSlot("solo")].ghost);
+        assertNull(engNull.slots[engNull.findSlot("solo")].ghostAnchorKey);
+        for (int f = 0; f < 180; f++) {
+            engNull.step(dt120, smoothPx, LiquidGlassPreset.IOS_EXACT, resNull);
+            if (!resNull.alive) {
+                break;
+            }
+        }
+        assertEquals("anchor==null ghost must clear cleanly", -1, engNull.findSlot("solo"));
+        assertFalse(engNull.isAnimating());
+    }
+
+    @Test
+    public void absentAnchorStaggerSeparatesNormalHeaderAndRightButtonsOnOpenAndClose() {
+        final float density = 3f, half = 23f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        // 1. Direct phase curves: open header 0..0.30, buttons 0.25..1.0; close buttons 1.0..0.50, header 0.45..0.0
+        assertEquals(1f, HeaderGlassMorphLogic.normalHeaderFadeOut(0f, false), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.30f, false), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.25f, false), 1e-5f);
+        assertTrue(HeaderGlassMorphLogic.absentAnchorPhase(0.50f, false) > 0.25f);
+        assertEquals(1f, HeaderGlassMorphLogic.absentAnchorPhase(1f, false), 1e-5f);
+
+        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.45f, true), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.60f, true), 1e-5f);
+        assertEquals(1f, HeaderGlassMorphLogic.normalHeaderFadeOut(0f, true), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.50f, true), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.45f, true), 1e-5f);
+        assertEquals(1f, HeaderGlassMorphLogic.absentAnchorPhase(1f, true), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.leftCompanionProgress(0.45f, true), 1e-5f);
+
+        // 2. Full absent-anchor Action Mode open + close simulation (ChatActivity 5 buttons)
+        eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
+        final Object[] keys = {"reply", "edit", "forward", "delete", "other"};
+        final float[] cx = {120f * density, 174f * density, 228f * density, 282f * density, 336f * density};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+        eng.syncRightItems(keys, cx, y5, h5, 5, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final float t = eng.factor();
+            if (eng.fanActive && t <= 0.25f) {
+                for (Object k : keys) {
+                    final HeaderGlassMorphLogic.AmSlot s = eng.slots[eng.findSlot(k)];
+                    assertEquals("open t<=0.25 must keep button " + k + " hidden while header clears", 0f, s.p[0], 1e-5f);
+                    assertEquals("open t<=0.25 must keep icon " + k + " at 0 alpha", 0f, s.drawAlpha, 1e-5f);
+                }
+            }
+            if (res.reachedOpen) {
+                break;
+            }
+        }
+        assertFalse(eng.fanActive);
+        for (Object k : keys) {
+            assertEquals(1f, eng.slots[eng.findSlot(k)].drawAlpha, 1e-5f);
+        }
+
+        // Close: ZERO overlap between right buttons (1.0 -> 0.50) and returning header (0.45 -> 0.0)!
+        assertTrue(eng.requestClose(true));
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            if (res.reachedClose) {
+                break;
+            }
+            final float t = eng.factor();
+            final float hdrAlpha = HeaderGlassMorphLogic.normalHeaderFadeOut(t, true);
+            float maxBtnAlpha = 0f;
+            float maxBtnP = 0f;
+            for (Object k : keys) {
+                final int idx = eng.findSlot(k);
+                if (idx >= 0) {
+                    maxBtnAlpha = Math.max(maxBtnAlpha, eng.slots[idx].drawAlpha);
+                    maxBtnP = Math.max(maxBtnP, eng.slots[idx].p[0]);
+                }
+            }
+            assertTrue("close must NEVER overlap returning header (hdr=" + hdrAlpha + ") with right buttons (btn="
+                    + maxBtnAlpha + ", p=" + maxBtnP + ") at t=" + t,
+                    hdrAlpha <= 1e-5f || (maxBtnAlpha <= 1e-5f && maxBtnP <= 1e-5f));
+        }
+        assertFalse(eng.fanActive);
+        assertEquals(0f, eng.factor(), 1e-5f);
     }
 }

@@ -37,8 +37,9 @@ public final class HeaderGlassMorphLogic {
     public static final float ABSENT_ANCHOR_START_SCALE = 0.72f;
     /** Dynamic single/pair Action Mode swap spring stiffness scale (crisp ~1.6x faster than full-bar fan). */
     public static final float DYNAMIC_SWAP_STIFFNESS_SCALE = 0.72f;
-    /** Dynamic ghost retraction spring stiffness scale (silky ~2x faster than full-bar fan close). */
-    public static final float DYNAMIC_GHOST_STIFFNESS_SCALE = 0.42f;
+    /** Dynamic ghost retraction spring stiffness & damping calibrated 1:1 with emerge (~280-300 ms both ways). */
+    public static final float DYNAMIC_GHOST_STIFFNESS_SCALE = 0.54f;
+    public static final float DYNAMIC_GHOST_DAMPING = 0.88f;
     /** Minimum stabilized button count for Action Mode horizontal margin calculation (0 px jump on 1..5 swaps). */
     public static final int STABLE_ACTION_MODE_ITEMS = 5;
     /** Gentle radial breath impulse when normal menu pill width changes appreciably. */
@@ -107,9 +108,52 @@ public final class HeaderGlassMorphLogic {
         return 1f - GlassMorphMath.smoothstep(0f, 0.38f, GlassMorphMath.clamp01(amFactor));
     }
 
-    /** Swift crossfade for normal chat title/subtitle/avatar so they clear out before Action Mode pills arrive. */
+    /** Swift crossfade for normal chat title/subtitle/avatar (open 0..0.30; close returns only in 0.45..0). */
     public static float normalHeaderFadeOut(float amFactor) {
-        return 1f - GlassMorphMath.smoothstep(0f, 0.35f, GlassMorphMath.clamp01(amFactor));
+        return normalHeaderFadeOut(amFactor, false);
+    }
+
+    /**
+     * Staggered normal-header visibility curve ({@code 1 -> 0} on open in {@code 0..0.30}; {@code 0 -> 1} on close
+     * strictly after {@code 0.45..0} so returning chat title & avatar never collide with departing Action Mode pills).
+     */
+    public static float normalHeaderFadeOut(float amFactor, boolean closing) {
+        final float u = GlassMorphMath.clamp01(amFactor);
+        return closing
+                ? (1f - GlassMorphMath.smoothstep(0f, 0.45f, u))
+                : (1f - GlassMorphMath.smoothstep(0f, 0.30f, u));
+    }
+
+    /**
+     * Staggered right-button phase for {@code absent-anchor} headers (e.g. {@code ChatActivity} with avatar on right):
+     * stays {@code 0} while header clears on open ({@code 0.25..1.0}) and exits completely by {@code t = 0.50} on close
+     * ({@code 1.0..0.50}), leaving a clean non-overlapping deadband {@code [0.45, 0.50]} before the header returns.
+     */
+    public static float absentAnchorPhase(float amFactor, boolean closing) {
+        final float u = GlassMorphMath.clamp01(amFactor);
+        return closing
+                ? GlassMorphMath.clamp01((u - 0.50f) / 0.50f)
+                : GlassMorphMath.clamp01((u - 0.25f) / 0.75f);
+    }
+
+    /** Outgoing icon alpha during an in-place {@code replacedSwap} crossfade ({@code 1 -> 0} over {@code p in [0, 0.48]}). */
+    public static float replacedOutgoingIconAlpha(float p) {
+        return 1f - GlassMorphMath.smoothstep(0f, 0.48f, GlassMorphMath.clamp01(p));
+    }
+
+    /** Incoming icon alpha during an in-place {@code replacedSwap} crossfade ({@code 0 -> 1} over {@code p in [0.08, 0.68]}). */
+    public static float replacedIncomingIconAlpha(float p) {
+        return GlassMorphMath.smoothstep(0.08f, 0.68f, GlassMorphMath.clamp01(p));
+    }
+
+    /**
+     * Smooth Phase-1-matched icon visibility curve for dynamic emerging & absorbing drops: strictly {@code 0} while
+     * overlapping the anchor's icon body ({@code dist <= 0.55 * diam}), then smoothly ramps across {@code p in [0.22, 0.90]}
+     * with zero Frame-0 drop on hide and zero final-frame pop on appear.
+     */
+    public static float dynamicDropIconAlpha(float p, float distToAnchor, float diam) {
+        return GlassMorphMath.smoothstep(0.22f, 0.90f, GlassMorphMath.clamp01(p))
+                * GlassMorphMath.fanAnchorClearance(distToAnchor, diam);
     }
 
     /** Optical bevel width (px) matching {@code LiquidGlassOptics.bevel} 1:1 with standalone {@code actionModePills}. */
@@ -161,15 +205,15 @@ public final class HeaderGlassMorphLogic {
     /**
      * Left Action Mode companion ({@code counter} / {@code close}) progress from {@code fanT}:
      * on open uses {@link GlassMorphMath#fanProgress(float, float)}; on close accelerates retraction so the companion
-     * finishes submerging into {@code ←} right as its label fades out ({@code fanT ~ 0.34}), eliminating the 150 ms
-     * {@code mergeGlassLeft} linger on {@code ←}.
+     * finishes submerging into {@code ←} by {@code fanT = 0.45} (before the chat title begins returning at {@code 0.45..0}),
+     * eliminating both {@code mergeGlassLeft} linger on {@code ←} and counter-over-title overlap.
      */
     public static float leftCompanionProgress(float fanT, boolean closing) {
         final float t = GlassMorphMath.clamp01(fanT);
         if (!closing) {
             return GlassMorphMath.fanProgress(t, 1f);
         }
-        return GlassMorphMath.clamp01((t - 0.34f) / 0.66f);
+        return GlassMorphMath.clamp01((t - 0.45f) / 0.55f);
     }
 
     /**
@@ -479,16 +523,24 @@ public final class HeaderGlassMorphLogic {
         public boolean inPlace;
         /**
          * True when this slot replaced a departing pill at the exact same position (e.g. {@code ✎ ↔ ❐/✔}):
-         * the circular glass backing stays continuous at full size & opacity from Frame 0 while only the icon
-         * reveals, AND adjacent ghosts/emerging drops can merge directly into/out of this solid pill.
+         * the circular glass backing stays continuous at full size & opacity from Frame 0 while the outgoing icon
+         * ({@link #replacedFromKey}) cross-fades cleanly into the incoming icon with zero empty frame, AND adjacent
+         * ghosts/emerging drops can merge directly into/out of this solid pill.
          */
         public boolean replacedSwap;
+        /** Departing item key crossfading out inside this {@link #replacedSwap} pill (drawn strictly on Canvas). */
+        public Object replacedFromKey;
+        public float replacedOutStartAlpha;
+        public float replacedOutAlpha;
         /** Optional emerging/absorbing neighbor key whose progress drives this displaced slot's slide synchronously. */
         public Object slideLeaderKey;
         public float slideStartCx;
         /** Seed origin & scale for dynamic drop emerge ({@link #dropTravelU} + {@link #dropRadiusScale}). */
         public boolean emergeFromSeed;
         public float emergeStartCx, emergeStartCy, emergeSeedScale;
+        /** Reversible rail outer endpoint and initial icon alpha for absorbing ghost drops. */
+        public float ghostFullCx, ghostFullCy;
+        public float ghostStartAlpha = 1f;
 
         public void clear() {
             key = null;
@@ -511,11 +563,16 @@ public final class HeaderGlassMorphLogic {
             packedInMerge = false;
             inPlace = false;
             replacedSwap = false;
+            replacedFromKey = null;
+            replacedOutStartAlpha = 0f;
+            replacedOutAlpha = 0f;
             slideLeaderKey = null;
             slideStartCx = 0f;
             emergeFromSeed = false;
             emergeStartCx = emergeStartCy = 0f;
             emergeSeedScale = 1f;
+            ghostFullCx = ghostFullCy = 0f;
+            ghostStartAlpha = 1f;
         }
     }
 
@@ -668,6 +725,9 @@ public final class HeaderGlassMorphLogic {
                 if (s.active && !s.ghost) {
                     s.inPlace = false;
                     s.replacedSwap = false;
+                    s.replacedFromKey = null;
+                    s.replacedOutStartAlpha = 0f;
+                    s.replacedOutAlpha = 0f;
                     s.emergeFromSeed = false;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
@@ -712,6 +772,9 @@ public final class HeaderGlassMorphLogic {
                     s.landKicked = true;
                     s.inPlace = false;
                     s.replacedSwap = false;
+                    s.replacedFromKey = null;
+                    s.replacedOutStartAlpha = 0f;
+                    s.replacedOutAlpha = 0f;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
                     s.slideLeaderKey = null;
@@ -858,10 +921,31 @@ public final class HeaderGlassMorphLogic {
                         s.wasBridged = false;
                         s.inPlace = false;
                         s.replacedSwap = false;
-                        s.emergeFromSeed = false;
+                        s.replacedFromKey = null;
+                        s.replacedOutStartAlpha = 0f;
+                        s.replacedOutAlpha = 0f;
                         s.slideLeaderKey = null;
                         s.targetP = 1f;
                         s.landKicked = s.p[0] >= GlassMorphMath.FAN_LAND_TRIGGER_P;
+                        // Re-attach to the exact reversible rail ONLY when rail endpoints match (0 px jump on 86 <-> 87);
+                        // if another slot shifted restCx, leave emergeFromSeed=false so the 4-spring path glides smoothly.
+                        final int ancIdx = s.emergeAnchorKey != null ? findSlot(s.emergeAnchorKey) : -1;
+                        if (ancIdx >= 0 && !slots[ancIdx].ghost
+                                && Math.abs(s.ghostFullCx - s.restCx) <= 1f
+                                && Math.abs(s.ghostFullCy - s.restCy) <= 1f) {
+                            final AmSlot anc = slots[ancIdx];
+                            writeCircleRect(anchorBox, anc.cx[0], anc.cy[0], Math.max(1f, anc.half[0]));
+                            writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
+                            final float seedHalf = Math.min(anc.half[0], s.restHalf * matchScale);
+                            GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, seedHalf,
+                                    GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                            s.emergeFromSeed = true;
+                            s.emergeStartCx = seedOut[0];
+                            s.emergeStartCy = seedOut[1];
+                            s.emergeSeedScale = s.restHalf > 0f ? Math.min(1f, seedHalf / s.restHalf) : matchScale;
+                        } else {
+                            s.emergeFromSeed = false;
+                        }
                         topologyChanged = true;
                     } else if (!effectiveDynamicSwaps && !fanActive) {
                         s.cx[0] = s.restCx;
@@ -875,6 +959,9 @@ public final class HeaderGlassMorphLogic {
                         s.targetP = 1f;
                         s.inPlace = false;
                         s.replacedSwap = false;
+                        s.replacedFromKey = null;
+                        s.replacedOutStartAlpha = 0f;
+                        s.replacedOutAlpha = 0f;
                         s.emergeFromSeed = false;
                         s.emergeAnchorKey = null;
                         s.wasBridged = false;
@@ -917,11 +1004,26 @@ public final class HeaderGlassMorphLogic {
                     }
                     if (replacedGoneIdx >= 0) {
                         handledPassBuf[k] = true;
-                        final Object oldKey = slots[replacedGoneIdx].key;
+                        final AmSlot goneSlot = slots[replacedGoneIdx];
+                        final Object oldKey = goneSlot.key;
+                        final Object crossfadeFromKey;
+                        final float crossfadeStartAlpha;
+                        if (goneSlot.replacedSwap && goneSlot.drawAlpha < 0.05f
+                                && goneSlot.replacedFromKey != null && goneSlot.replacedFromKey != key) {
+                            // Rapid double-replace A -> B -> C while B has barely appeared: keep fading A smoothly.
+                            crossfadeFromKey = goneSlot.replacedFromKey;
+                            crossfadeStartAlpha = GlassMorphMath.clamp01(goneSlot.replacedOutAlpha);
+                        } else if (oldKey != null && oldKey != key) {
+                            crossfadeFromKey = oldKey;
+                            crossfadeStartAlpha = GlassMorphMath.clamp01(goneSlot.drawAlpha);
+                        } else {
+                            crossfadeFromKey = null;
+                            crossfadeStartAlpha = 0f;
+                        }
                         if (oldKey != null) {
                             retargetReferences(oldKey, key);
                         }
-                        slots[replacedGoneIdx].clear();
+                        goneSlot.clear();
                         preSettledBuf[replacedGoneIdx] = false;
                         idx = allocSlot();
                         if (idx < 0) {
@@ -945,6 +1047,9 @@ public final class HeaderGlassMorphLogic {
                         s.targetP = 1f;
                         s.inPlace = true;
                         s.replacedSwap = true;
+                        s.replacedFromKey = crossfadeFromKey;
+                        s.replacedOutStartAlpha = crossfadeStartAlpha;
+                        s.replacedOutAlpha = crossfadeStartAlpha;
                         s.landKicked = false;
                         s.drawAlpha = 0f;
                         s.drawScale = 1f;
@@ -1042,33 +1147,131 @@ public final class HeaderGlassMorphLogic {
                 }
                 topologyChanged = true;
                 if (effectiveDynamicSwaps && s.hasPrev) {
+                    final boolean oldEmergeFromSeed = s.emergeFromSeed;
+                    final Object oldEmergeAnchorKey = s.emergeAnchorKey;
+                    final boolean oldReplacedSwap = s.replacedSwap;
+                    final float oldDrawAlpha = GlassMorphMath.clamp01(s.drawAlpha);
+                    final boolean settledPos = GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f);
+                    final float spawnCx = settledPos ? s.prevCx : s.cx[0];
+                    final float spawnCy = settledPos ? s.prevCy : s.cy[0];
+                    final float spawnHalf = settledPos ? s.prevHalf : s.half[0];
+
                     s.ghost = true;
                     s.inPlace = false;
                     s.replacedSwap = false;
+                    s.replacedFromKey = null;
+                    s.replacedOutStartAlpha = 0f;
+                    s.replacedOutAlpha = 0f;
                     s.emergeFromSeed = false;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
                     s.slideLeaderKey = null;
                     s.targetP = 0f;
                     s.recoil[0] = s.recoil[1] = 0f;
-                    // Seed ghost at its pre-collapse resting position so LinearLayout shift doesn't teleport it
-                    if (GlassMorphMath.atRest(s.cx[0], s.cx[1], s.restCx, 300f)) {
-                        s.cx[0] = s.prevCx;
-                        s.cy[0] = s.prevCy;
-                        s.half[0] = s.prevHalf;
+                    s.cx[0] = spawnCx;
+                    s.cy[0] = spawnCy;
+                    s.half[0] = spawnHalf;
+
+                    // Keep the exact emerging anchor if still live (0 px jump on 86 <-> 87 reversal); otherwise pick nearest.
+                    Object chosenAnchor = null;
+                    if (oldEmergeFromSeed && oldEmergeAnchorKey != null) {
+                        for (int kk = 0; kk < safeCount; kk++) {
+                            if (keys[kk] == oldEmergeAnchorKey) {
+                                chosenAnchor = oldEmergeAnchorKey;
+                                break;
+                            }
+                        }
                     }
-                    s.ghostAnchorKey = pickGhostAnchorKey(s.cx[0], keys, restCx, safeCount, null);
+                    if (chosenAnchor == null) {
+                        chosenAnchor = pickGhostAnchorKey(s.cx[0], keys, restCx, safeCount, null);
+                    }
+                    s.ghostAnchorKey = chosenAnchor;
+
+                    if (oldReplacedSwap || s.p[0] >= 0.99f) {
+                        s.p[0] = 1f;
+                        s.p[1] = 0f;
+                        s.ghostFullCx = spawnCx;
+                        s.ghostFullCy = spawnCy;
+                        s.ghostStartAlpha = oldReplacedSwap ? oldDrawAlpha : 1f;
+                    } else if (oldEmergeFromSeed && chosenAnchor != null && chosenAnchor == oldEmergeAnchorKey) {
+                        // Exact same reversible rail: keep live s.p[0] & s.p[1] velocity with 0 px jump!
+                        s.ghostFullCx = s.restCx;
+                        s.ghostFullCy = s.restCy;
+                        s.ghostStartAlpha = 1f;
+                    } else if (oldEmergeFromSeed && chosenAnchor != null) {
+                        // Re-anchored mid-emerge (e.g. 5->3 where immediate anchor also vanished): invert dropTravelU for 0 px jump.
+                        final int ancIdx = findSlot(chosenAnchor);
+                        if (ancIdx >= 0 && !slots[ancIdx].ghost) {
+                            final AmSlot anc = slots[ancIdx];
+                            writeCircleRect(anchorBox, anc.cx[0], anc.cy[0], Math.max(1f, anc.half[0]));
+                            writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
+                            final float seedHalf = Math.min(anc.half[0], s.restHalf * matchScale);
+                            GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, seedHalf,
+                                    GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                            final float denom = s.restCx - seedOut[0];
+                            final float rawU = Math.abs(denom) > 1f ? ((s.cx[0] - seedOut[0]) / denom) : -1f;
+                            if (rawU > 0f && rawU < 1f) {
+                                s.p[0] = 1f - (float) Math.pow(1f - rawU, 1.0 / 1.65);
+                                s.p[1] = 0f;
+                                s.ghostFullCx = s.restCx;
+                                s.ghostFullCy = s.restCy;
+                                s.ghostStartAlpha = 1f;
+                            } else {
+                                s.p[0] = 1f;
+                                s.p[1] = 0f;
+                                s.ghostFullCx = spawnCx;
+                                s.ghostFullCy = spawnCy;
+                                s.ghostStartAlpha = oldDrawAlpha;
+                            }
+                        } else {
+                            s.p[0] = 1f;
+                            s.p[1] = 0f;
+                            s.ghostFullCx = spawnCx;
+                            s.ghostFullCy = spawnCy;
+                            s.ghostStartAlpha = oldDrawAlpha;
+                        }
+                    } else {
+                        // inPlace or anchor == null: keep current position as rail outer endpoint so Frame 0 never teleports.
+                        s.ghostFullCx = spawnCx;
+                        s.ghostFullCy = spawnCy;
+                        if (chosenAnchor != null) {
+                            s.p[0] = 1f;
+                            s.p[1] = 0f;
+                        }
+                        s.ghostStartAlpha = oldDrawAlpha;
+                    }
+                    // Initialize exact Frame-0 ghost icon alpha & scale (stepGhostSlots is skipped on step(0f)).
+                    if (chosenAnchor != null) {
+                        final int ancIdx = findSlot(chosenAnchor);
+                        if (ancIdx >= 0 && !slots[ancIdx].ghost) {
+                            final AmSlot anc = slots[ancIdx];
+                            final float dist = (float) Math.hypot(s.cx[0] - anc.cx[0], s.cy[0] - anc.cy[0]);
+                            final float diam = Math.max(s.restHalf, anc.restHalf) * 2f;
+                            s.drawAlpha = s.ghostStartAlpha * dynamicDropIconAlpha(s.p[0], dist, diam);
+                        } else {
+                            s.drawAlpha = s.ghostStartAlpha * GlassMorphMath.smoothstep(0.22f, 0.90f, GlassMorphMath.clamp01(s.p[0]));
+                        }
+                    } else {
+                        s.drawAlpha = s.ghostStartAlpha * GlassMorphMath.smoothstep(0.22f, 0.90f, GlassMorphMath.clamp01(s.p[0]));
+                    }
+                    s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
                     writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                 } else {
                     s.clear();
                 }
             }
 
-            // Revalidate existing ghost & emerging anchor keys against surviving live items
+            // Revalidate existing ghost & emerging anchor keys against surviving live items,
+            // and clear replacedFromKey if that outgoing item re-entered slots[] (zero double-draw).
             for (int i = 0; i < MAX_AM_SLOTS; i++) {
                 final AmSlot s = slots[i];
                 if (!s.active) {
                     continue;
+                }
+                if (s.replacedFromKey != null && findSlot(s.replacedFromKey) >= 0) {
+                    s.replacedFromKey = null;
+                    s.replacedOutStartAlpha = 0f;
+                    s.replacedOutAlpha = 0f;
                 }
                 if (s.ghost) {
                     final int ai = findSlot(s.ghostAnchorKey);
@@ -1311,7 +1514,7 @@ public final class HeaderGlassMorphLogic {
             final float swapK = Math.max(openK, preset.stiffness * DYNAMIC_SWAP_STIFFNESS_SCALE);
             final float swapZ = Math.max(1f, preset.damping);
             final float ghostK = Math.max(closeK, preset.stiffness * DYNAMIC_GHOST_STIFFNESS_SCALE);
-            final float ghostZ = 1f;
+            final float ghostZ = DYNAMIC_GHOST_DAMPING;
             final float matchScale = preset.matchScale;
 
             // 1. Step master Action Mode fan spring
@@ -1350,25 +1553,34 @@ public final class HeaderGlassMorphLogic {
                 if (liveCount > 0) {
                     final AmSlot anchor = slots[orderBuf[0]];
                     liveAnchor = anchor;
-                    computeRightAnchorBox(anchor, t, anchorBox);
+                    final float absentPrevPhase = absentAnchorPhase(prevT, closing);
+                    final float absentPhase = absentAnchorPhase(t, closing);
+                    final float anchorU = hasNormalMenuAnchor ? t : absentPhase;
+                    computeRightAnchorBox(anchor, anchorU, anchorBox);
                     anchor.cx[0] = (anchorBox[0] + anchorBox[2]) * 0.5f;
                     anchor.cy[0] = (anchorBox[1] + anchorBox[3]) * 0.5f;
                     anchor.half[0] = Math.min(anchorBox[2] - anchorBox[0], anchorBox[3] - anchorBox[1]) * 0.5f;
-                    anchor.p[0] = t;
+                    anchor.p[0] = anchorU;
                     anchor.rect[0] = anchorBox[0];
                     anchor.rect[1] = anchorBox[1];
                     anchor.rect[2] = anchorBox[2];
                     anchor.rect[3] = anchorBox[3];
-                    anchor.drawAlpha = actionModeAnchorAlpha(t, hasNormalMenuAnchor);
-                    anchor.drawScale = hasNormalMenuAnchor ? 1f : absentAnchorScale(t);
+                    anchor.drawAlpha = hasNormalMenuAnchor
+                            ? actionModeAnchorAlpha(t, true)
+                            : GlassMorphMath.smoothstep(0f, 0.85f, absentPhase);
+                    anchor.drawScale = hasNormalMenuAnchor ? 1f : absentAnchorScale(absentPhase);
 
                     final float anchorDiam = Math.max(1f, Math.min(anchorBox[2] - anchorBox[0], anchorBox[3] - anchorBox[1]));
                     for (int m = 0; m < fanMembers; m++) {
                         final AmSlot s = slots[orderBuf[m + 1]];
                         final float th = GlassMorphMath.fanThreshold(m, fanMembers);
-                        final float prevPi = GlassMorphMath.fanProgress(prevT, th);
-                        final float pi = GlassMorphMath.fanProgress(t, th);
-                        if (advancing) {
+                        final float prevPi = hasNormalMenuAnchor
+                                ? GlassMorphMath.fanProgress(prevT, th)
+                                : (closing ? absentPrevPhase : GlassMorphMath.fanProgress(absentPrevPhase, th));
+                        final float pi = hasNormalMenuAnchor
+                                ? GlassMorphMath.fanProgress(t, th)
+                                : (closing ? absentPhase : GlassMorphMath.fanProgress(absentPhase, th));
+                        if (advancing && hasNormalMenuAnchor) {
                             if (!closing) {
                                 if (GlassMorphMath.shouldKickFanLand(true, s.landKicked, prevPi, pi)) {
                                     s.landKicked = true;
@@ -1395,13 +1607,13 @@ public final class HeaderGlassMorphLogic {
                             writeCircleRect(s.rect, s.cx[0], s.cy[0], s.half[0]);
                         } else {
                             // Absent right menu anchor (e.g. ChatActivity with avatar on right): materialize cleanly in place
-                            // on native standalone actionModePills with subtle right-to-left stagger (zero dark merge blob).
+                            // on native standalone actionModePills strictly outside the normal-header fade window.
                             final float sc = absentAnchorScale(pi);
                             s.cx[0] = s.restCx;
                             s.cy[0] = s.restCy;
                             s.half[0] = s.restHalf * sc;
                             s.p[0] = pi;
-                            s.drawAlpha = GlassMorphMath.smoothstep(0.18f, 0.80f, pi);
+                            s.drawAlpha = GlassMorphMath.smoothstep(0f, 0.85f, pi);
                             s.drawScale = sc;
                             writeCircleRect(s.rect, s.cx[0], s.cy[0], s.half[0]);
                         }
@@ -1440,6 +1652,9 @@ public final class HeaderGlassMorphLogic {
                             s.targetP = 1f;
                             s.inPlace = false;
                             s.replacedSwap = false;
+                            s.replacedFromKey = null;
+                            s.replacedOutStartAlpha = 0f;
+                            s.replacedOutAlpha = 0f;
                             s.emergeFromSeed = false;
                             s.emergeAnchorKey = null;
                             s.wasBridged = false;
@@ -1516,6 +1731,9 @@ public final class HeaderGlassMorphLogic {
                         s.p[0] = 1f;
                         s.p[1] = 0f;
                         s.replacedSwap = false;
+                        s.replacedFromKey = null;
+                        s.replacedOutStartAlpha = 0f;
+                        s.replacedOutAlpha = 0f;
                         s.emergeAnchorKey = null;
                         s.wasBridged = false;
                         // Only snap cx/cy/half when finishing an emerge or in-place reveal; never snap displaced
@@ -1551,7 +1769,7 @@ public final class HeaderGlassMorphLogic {
                         s.cx[0] = nextCx;
                         s.cx[1] = dt > 0f ? (nextCx - prevCx) / dt : 0f;
                     } else if (leader != null && leader.active && leader.ghost) {
-                        final float u = 1f - GlassMorphMath.clamp01(leader.p[0]);
+                        final float u = 1f - dropTravelU(leader.p[0]);
                         final float prevCx = s.cx[0];
                         float nextCx = GlassMorphMath.lerp(s.slideStartCx, s.restCx, u);
                         if (s.restCx > s.slideStartCx) {
@@ -1596,11 +1814,12 @@ public final class HeaderGlassMorphLogic {
                     if (curP >= 0.996f) {
                         s.drawAlpha = 1f;
                         s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
+                        s.replacedFromKey = null;
+                        s.replacedOutStartAlpha = 0f;
+                        s.replacedOutAlpha = 0f;
                     } else {
                         float clearance = 1f;
-                        float anchorGap = Float.MAX_VALUE;
                         if (!s.inPlace) {
-                            writeCircleRect(targetBox, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                             for (int j = 0; j < MAX_AM_SLOTS; j++) {
                                 if (j == i) {
                                     continue;
@@ -1612,24 +1831,25 @@ public final class HeaderGlassMorphLogic {
                                 final float dist = (float) Math.hypot(s.cx[0] - other.cx[0], s.cy[0] - other.cy[0]);
                                 clearance = Math.min(clearance,
                                         GlassMorphMath.fanAnchorClearance(dist, Math.max(s.restHalf, other.restHalf) * 2f));
-                                if (s.emergeAnchorKey != null && s.emergeAnchorKey == other.key) {
-                                    writeCircleRect(anchorBox, other.cx[0], other.cy[0], Math.max(1f, other.half[0]));
-                                    anchorGap = GlassMorphMath.edgeGap(anchorBox, targetBox);
-                                }
                             }
                         }
                         final float iconRamp;
                         if (s.replacedSwap) {
-                            iconRamp = GlassMorphMath.smoothstep(0.06f, 0.56f, curP);
+                            s.replacedOutAlpha = s.replacedFromKey != null
+                                    ? (s.replacedOutStartAlpha * replacedOutgoingIconAlpha(curP)) : 0f;
+                            if (s.replacedOutAlpha <= 0.004f) {
+                                s.replacedFromKey = null;
+                                s.replacedOutStartAlpha = 0f;
+                                s.replacedOutAlpha = 0f;
+                            }
+                            iconRamp = replacedIncomingIconAlpha(curP);
                         } else if (s.inPlace) {
                             iconRamp = GlassMorphMath.contentAlpha(curP, true, true);
                         } else if (s.emergeAnchorKey != null) {
-                            // Gate emerging drop icon strictly until daylight opens past the fused waist.
-                            final float daylight = anchorGap <= 0f ? 0f
-                                    : GlassMorphMath.smoothstep(0f, Math.max(2f, s.restHalf * 0.20f), anchorGap);
-                            iconRamp = daylight * GlassMorphMath.smoothstep(0.42f, 0.78f, curP);
+                            // Phase-1-matched smooth reveal: clearance already gates dist <= 0.55*diam to 0.
+                            iconRamp = GlassMorphMath.smoothstep(0.22f, 0.90f, curP);
                         } else {
-                            iconRamp = GlassMorphMath.smoothstep(0.32f, 0.82f, curP);
+                            iconRamp = GlassMorphMath.smoothstep(0.22f, 0.90f, curP);
                         }
                         s.drawAlpha = (posRest && curP >= 0.996f) ? 1f : (iconRamp * clearance);
                         s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
@@ -1658,48 +1878,59 @@ public final class HeaderGlassMorphLogic {
                 final int anchorIdx = s.ghostAnchorKey != null ? findSlot(s.ghostAnchorKey) : -1;
                 final AmSlot anchor = (anchorIdx >= 0 && !slots[anchorIdx].ghost)
                         ? slots[anchorIdx] : fallbackAnchor;
-                final float targetX, targetY, targetHalf;
-                if (anchor != null) {
-                    writeCircleRect(anchorBox, anchor.cx[0], anchor.cy[0], anchor.half[0]);
-                    writeCircleRect(targetBox, s.cx[0], s.cy[0], s.half[0]);
-                    targetHalf = Math.min(anchor.half[0], s.restHalf * matchScale);
-                    GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, targetHalf,
-                            GlassMorphMath.SEED_INSET_FACTOR, seedOut);
-                    targetX = seedOut[0];
-                    targetY = seedOut[1];
-                } else {
-                    targetX = s.cx[0];
-                    targetY = s.cy[0];
-                    targetHalf = s.restHalf * ABSENT_ANCHOR_START_SCALE;
-                }
-                final float ghostZ = Math.max(1f, closeZ);
-                GlassMorphMath.springStep(s.cx, 0, targetX, closeK, ghostZ, dt);
-                GlassMorphMath.springStep(s.cy, 0, targetY, closeK, ghostZ, dt);
+                final float prevCx = s.cx[0];
+                final float prevCy = s.cy[0];
+                final float prevHalf = s.half[0];
                 GlassMorphMath.springStep(s.p, 0, 0f, closeK, closeZ, dt);
                 if (s.p[0] <= 0f) {
                     s.p[0] = 0f;
                     s.p[1] = 0f;
                 }
-                final float desiredHalf = Math.max(targetHalf, s.restHalf * dropRadiusScale(s.p[0], matchScale));
-                GlassMorphMath.springStep(s.half, 0, Math.min(s.restHalf, desiredHalf), closeK, ghostZ, dt);
-                if (s.half[0] > s.restHalf) {
-                    s.half[0] = s.restHalf;
-                }
-                writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                 final boolean finished;
                 if (anchor != null) {
-                    writeCircleRect(anchorBox, anchor.cx[0], anchor.cy[0], anchor.half[0]);
+                    writeCircleRect(anchorBox, anchor.cx[0], anchor.cy[0], Math.max(1f, anchor.half[0]));
+                    writeCircleRect(targetBox, s.ghostFullCx, s.ghostFullCy, Math.max(1f, s.restHalf));
+                    final float targetHalf = Math.min(anchor.half[0], s.restHalf * matchScale);
+                    GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, targetHalf,
+                            GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                    final float uPos = dropTravelU(s.p[0]);
+                    final float effSeedScale = s.restHalf > 0f ? Math.min(1f, targetHalf / s.restHalf) : matchScale;
+                    final float sc = dropRadiusScale(s.p[0], effSeedScale);
+                    s.cx[0] = GlassMorphMath.lerp(seedOut[0], s.ghostFullCx, uPos);
+                    s.cy[0] = GlassMorphMath.lerp(seedOut[1], s.ghostFullCy, uPos);
+                    s.half[0] = Math.min(s.restHalf, s.restHalf * sc);
+                    if (dt > 0f) {
+                        s.cx[1] = (s.cx[0] - prevCx) / dt;
+                        s.cy[1] = (s.cy[0] - prevCy) / dt;
+                        s.half[1] = (s.half[0] - prevHalf) / dt;
+                    }
+                    final float distToAnchor = (float) Math.hypot(s.cx[0] - anchor.cx[0], s.cy[0] - anchor.cy[0]);
+                    final float diam = Math.max(s.restHalf, anchor.restHalf) * 2f;
+                    s.drawAlpha = s.ghostStartAlpha * dynamicDropIconAlpha(s.p[0], distToAnchor, diam);
+                    s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
+                    writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                     final float margin = GlassMorphMath.containmentMargin(s.rect, anchorBox);
                     // Once fully contained (margin >= 0.5px), packRightCluster already zeroes pairK = 0 via subPair;
-                    // pass 0f so the ghost finishes cleanly on immersion without a ~100ms dead k=0 merge hold.
+                    // pass 0f so the ghost finishes cleanly on immersion without a dead k=0 merge hold.
                     final float kPx = margin >= 0.5f ? 0f : GlassMorphMath.mergeK(smoothPx, s.p[0]);
-                    finished = s.p[0] <= 0f
+                    finished = s.p[0] <= 0.004f
                             || GlassMorphMath.canFinishAbsorb(s.p[0], 0f, margin, kPx, 0.01f);
                     if (finished && kickAnchorRecoil) {
                         anchor.recoil[1] = Math.min(MAX_RECOIL_VELOCITY,
                                 anchor.recoil[1] + GlassMorphMath.RECOIL_COALESCE_KICK * 0.7f);
                     }
                 } else {
+                    s.cx[0] = s.ghostFullCx;
+                    s.cy[0] = s.ghostFullCy;
+                    s.cx[1] = 0f;
+                    s.cy[1] = 0f;
+                    s.half[0] = s.restHalf * absentAnchorScale(s.p[0]);
+                    if (dt > 0f) {
+                        s.half[1] = (s.half[0] - prevHalf) / dt;
+                    }
+                    s.drawAlpha = s.ghostStartAlpha * GlassMorphMath.smoothstep(0.22f, 0.90f, GlassMorphMath.clamp01(s.p[0]));
+                    s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
+                    writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
                     finished = s.p[0] <= 0.01f;
                 }
                 if (finished) {
@@ -2085,7 +2316,8 @@ public final class HeaderGlassMorphLogic {
             }
             final float t = GlassMorphMath.clamp01(fanState[0]);
             final boolean closing = isClosing();
-            final float pi = leftCompanionProgress(t, closing);
+            final float leftT = (!closing && !hasNormalMenuAnchor) ? absentAnchorPhase(t, false) : t;
+            final float pi = leftCompanionProgress(leftT, closing);
             final float posU = closing ? pi : dropTravelU(pi);
             final float sizeSc = dropRadiusScale(pi, matchScale);
             final float aH = Math.max(1f, anchorRect[3] - anchorRect[1]);
@@ -2161,6 +2393,12 @@ public final class HeaderGlassMorphLogic {
                     && packLeftMaxK <= GlassMorphMath.MERGE_EXIT_K_PX) {
                 // Release mergeGlassLeft on the exact closing frame all companions finish submerging into ←
                 // so the anchor returns cleanly to [idle] while submerged companions stay suppressed.
+                leftCompanionsSubmerged = true;
+                mergeLeftLatched = false;
+                return false;
+            }
+            if (!closing && counterContained && extraCloseContained && pi <= 0.02f) {
+                // Absent-anchor open stagger (t <= 0.25): keep ← on [idle] while companions stay suppressed inside it.
                 leftCompanionsSubmerged = true;
                 mergeLeftLatched = false;
                 return false;
