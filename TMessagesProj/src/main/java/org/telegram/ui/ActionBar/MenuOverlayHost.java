@@ -40,6 +40,15 @@ public interface MenuOverlayHost {
      */
     boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out);
 
+    /**
+     * True when {@code item} has its own individual glass pill drawn by the host (e.g. an Action Mode button on a
+     * glass {@link ActionBar}) whose pill is handed off to the overlay while its menu is shown. Unlike
+     * {@code getMenuItemGlassRect() == true}, only {@code item}'s icon is drawn inside the morphing shape.
+     */
+    default boolean ownsItemGlassPill(@Nullable ActionBarMenuItem item) {
+        return false;
+    }
+
     /** The pill with its buttons, drawn by the overlay while a menu grows out of it. */
     View getMenuView();
 

@@ -52904,10 +52904,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void checkUi_avatarContainerVisibility() {
         if (avatarContainer != null) {
-            final float amFactor = actionBar.getActionModeFactor();
-            final float factor1 = actionBar.isHeaderGlassMorphActive()
-                    ? app.exteraless.appearance.morph.HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor)
-                    : (1f - amFactor);
+            final float factor1 = actionBar.getNormalHeaderFade();
             final float factor2 = 1f - animatorSearchFieldVisibility.getFloatValue();
             final float factor = factor1 * factor2;
             final float scale = lerp(0.95f, 1f, factor);

@@ -260,6 +260,12 @@ def main() -> int:
         "findNearestSettledVisibleSlot(",
         "actionModeItemMarginPx(",
         "replacedSwap",
+        "replacedFromKey",
+        "replacedOutgoingIconAlpha(",
+        "replacedIncomingIconAlpha(",
+        "dynamicDropIconAlpha(",
+        "absentAnchorPhase(",
+        "DYNAMIC_GHOST_DAMPING",
     ):
         need(hdr_logic, token, f"HeaderGlassMorphLogic missing {token}")
     for forbidden in ("import android.", "LocaleController.isRTL"):
@@ -288,6 +294,9 @@ def main() -> int:
         "getActionModeChildDrawScale(",
         "getActionModeChildTranslateX(",
         "getActionModeChildLayerBounds(",
+        "drawActionModeTransientIcons(",
+        "getNormalHeaderFade(",
+        "getLeftCounterPillAlpha(",
         "ValueAnimator.getDurationScale()",
         "Build.VERSION_CODES.TIRAMISU",
         "setAlpha(0);",
@@ -320,6 +329,9 @@ def main() -> int:
         "actionModeMarginStaysConstantForOneToFiveButtonsAndZeroJumpOnNarrowSqueeze",
         "chatOneToTwoAndTwoToOneCyclesHaveZeroJumpLiquidMotionAndImmediateStart",
         "threeToFiveDualEmergeAndFiveToThreeAbsorbAvoidSubmergedStubAndReachExplosion",
+        "replacedSwapCrossfadesOutgoingAndIncomingIconsWithZeroEmptyFrameAndCleansUpOnRevival",
+        "dynamicEmergeAndGhostMatchVisibleDurationOneToOneAndFadeIconsSmoothly",
+        "absentAnchorStaggerSeparatesNormalHeaderAndRightButtonsOnOpenAndClose",
     ):
         need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
 
@@ -340,6 +352,9 @@ def main() -> int:
         "settleAllGlassAnimationsOnDetach(",
         "headerMorph.suppressesNormalMenuDraw()",
         "headerMorph.suppressesNormalBackDraw()",
+        "ownsItemGlassPill(",
+        "getNormalHeaderFade()",
+        "drawActionModeTransientIcons(",
         "target instanceof org.telegram.ui.Components.AnimatedTextView",
     ):
         need(action_bar, token, f"ActionBar missing Phase 2A token {token}")
@@ -351,6 +366,7 @@ def main() -> int:
         "parentActionBar.isActionModeShowed()",
         "getActionModeChildDrawAlpha(",
         "getActionModeChildTranslateX(",
+        "drawActionModeTransientIcons(",
         "onMenuItemVisibilityChanged(",
         "onMenuCleared(this)",
     ):
@@ -381,8 +397,13 @@ def main() -> int:
         "actionModeLayoutTransition",
         "actionBar.isHeaderGlassMorphActive() ? null : actionModeLayoutTransition",
         "actionBar.setHeaderGlassLens(app.exteraless.appearance.LiquidGlassTuning.isActive());",
+        "actionBar.getNormalHeaderFade()",
     ):
         need(chat, token, f"ChatActivity missing Phase 2A token {token}")
+
+    overlay = read(MAIN / "java/org/telegram/ui/ActionBar/SimpleActionBarMenuOverlay.java")
+    for token in ("startFromItemPill", "bar.ownsItemGlassPill(item)"):
+        need(overlay, token, f"SimpleActionBarMenuOverlay missing {token}")
 
     if errors:
         for e in errors:

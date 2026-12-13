@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -118,6 +119,7 @@ public final class HeaderGlassMorphController {
     private final float[] extraCloseRestRect = new float[4];
     private final float[] extraCloseCurRect = new float[4];
     private float leftCounterAlpha = 1f;
+    private float leftCounterPillAlpha = 1f;
     private float leftCounterScale = 1f;
     private float leftCloseAlpha = 1f;
     private float leftCloseScale = 1f;
@@ -190,6 +192,23 @@ public final class HeaderGlassMorphController {
 
     public float getActionModeFactor() {
         return am.factor();
+    }
+
+    /** Staggered normal-header fade (open 0..0.30, close returns 0.45..0) synced across ActionBar & ChatActivity. */
+    public float getNormalHeaderFade() {
+        return HeaderGlassMorphLogic.normalHeaderFadeOut(am.factor(), am.isClosing());
+    }
+
+    /** Standalone Level-A counter pill alpha during fan open/close (strictly 1f at idle). */
+    public float getLeftCounterPillAlpha() {
+        return isActionModeMorphActive() && am.fanActive ? leftCounterPillAlpha : 1f;
+    }
+
+    /** Standalone Level-A close pill alpha during fan open/close (strictly 1f at idle). */
+    public float getLeftClosePillAlpha() {
+        return isActionModeMorphActive() && am.fanActive
+                ? (leftCloseIsAnchor ? leftCloseAlpha : leftCounterPillAlpha)
+                : 1f;
     }
 
     // -------------------------------------------------------------------------
@@ -659,7 +678,9 @@ public final class HeaderGlassMorphController {
         leftCloseView = extraCloseView;
         final float fanT = am.factor();
         final boolean closing = am.isClosing();
-        final float leftPi = HeaderGlassMorphLogic.leftCompanionProgress(fanT, closing);
+        final float leftT = (!closing && !am.hasNormalMenuAnchor)
+                ? HeaderGlassMorphLogic.absentAnchorPhase(fanT, false) : fanT;
+        final float leftPi = HeaderGlassMorphLogic.leftCompanionProgress(leftT, closing);
         leftCloseIsAnchor = !hasBack && extraCloseView != null;
 
         boolean hasLeftAnchor = false;
@@ -673,9 +694,10 @@ public final class HeaderGlassMorphController {
             leftCloseScale = extraCloseView != null ? HeaderGlassMorphLogic.dropRadiusScale(leftPi, preset.matchScale) : 1f;
         } else if (leftCloseIsAnchor) {
             hasLeftAnchor = true;
-            final float sc = am.fanActive ? HeaderGlassMorphLogic.absentAnchorScale(fanT) : 1f;
+            final float closePhase = am.hasNormalMenuAnchor ? fanT : HeaderGlassMorphLogic.absentAnchorPhase(fanT, closing);
+            final float sc = am.fanActive ? HeaderGlassMorphLogic.absentAnchorScale(closePhase) : 1f;
             HeaderGlassMorphLogic.ActionModeEngine.writeCircleRect(leftAnchorRect, extraCloseCx, rowCy, shapeHalfMax * sc);
-            leftCloseAlpha = am.fanActive ? fanT : 1f;
+            leftCloseAlpha = am.fanActive ? closePhase : 1f;
             leftCloseScale = sc;
         } else {
             leftCloseAlpha = 1f;
@@ -735,24 +757,29 @@ public final class HeaderGlassMorphController {
         }
         if (am.leftCompanionsSubmerged) {
             leftCounterAlpha = 0f;
+            leftCounterPillAlpha = 0f;
             if (!leftCloseIsAnchor) {
                 leftCloseAlpha = 0f;
             }
-        } else if (am.fanActive && hasCounter && hasLeftAnchor
-                && counterCurRect[2] > counterCurRect[0]
-                && leftAnchorRect[2] > leftAnchorRect[0]) {
-            final float cCx = (counterCurRect[0] + counterCurRect[2]) * 0.5f;
-            final float cCy = (counterCurRect[1] + counterCurRect[3]) * 0.5f;
-            final float aCx = (leftAnchorRect[0] + leftAnchorRect[2]) * 0.5f;
-            final float aCy = (leftAnchorRect[1] + leftAnchorRect[3]) * 0.5f;
-            final float dist = (float) Math.hypot(cCx - aCx, cCy - aCy);
-            final float cRestH = Math.max(1f, counterRestRect[3] - counterRestRect[1]);
-            leftCounterAlpha *= GlassMorphMath.fanAnchorClearance(dist, cRestH);
-            if (!closing) {
-                final float cGap = GlassMorphMath.edgeGap(leftAnchorRect, counterCurRect);
-                final float daylight = cGap <= 0f ? 0f
-                        : GlassMorphMath.smoothstep(0f, Math.max(2f, cRestH * 0.10f), cGap);
-                leftCounterAlpha *= daylight;
+        } else {
+            final boolean leftMaterialize = !bridgeAvailable() || !hasLeftAnchor;
+            leftCounterPillAlpha = am.fanActive ? GlassMorphMath.glassAlpha(leftPi, !closing, leftMaterialize) : 1f;
+            if (am.fanActive && hasCounter && hasLeftAnchor
+                    && counterCurRect[2] > counterCurRect[0]
+                    && leftAnchorRect[2] > leftAnchorRect[0]) {
+                final float cCx = (counterCurRect[0] + counterCurRect[2]) * 0.5f;
+                final float cCy = (counterCurRect[1] + counterCurRect[3]) * 0.5f;
+                final float aCx = (leftAnchorRect[0] + leftAnchorRect[2]) * 0.5f;
+                final float aCy = (leftAnchorRect[1] + leftAnchorRect[3]) * 0.5f;
+                final float dist = (float) Math.hypot(cCx - aCx, cCy - aCy);
+                final float cRestH = Math.max(1f, counterRestRect[3] - counterRestRect[1]);
+                leftCounterAlpha *= GlassMorphMath.fanAnchorClearance(dist, cRestH);
+                if (!closing) {
+                    final float cGap = GlassMorphMath.edgeGap(leftAnchorRect, counterCurRect);
+                    final float daylight = cGap <= 0f ? 0f
+                            : GlassMorphMath.smoothstep(0f, Math.max(2f, cRestH * 0.10f), cGap);
+                    leftCounterAlpha *= daylight;
+                }
             }
         }
     }
@@ -818,7 +845,9 @@ public final class HeaderGlassMorphController {
         if (d == null) {
             return;
         }
-        final int alpha = (leftCloseIsAnchor && am.fanActive) ? Math.round(255f * am.factor()) : 255;
+        final float leftAnchorAlpha = am.hasNormalMenuAnchor
+                ? am.factor() : HeaderGlassMorphLogic.absentAnchorPhase(am.factor(), am.isClosing());
+        final int alpha = (leftCloseIsAnchor && am.fanActive) ? Math.round(255f * leftAnchorAlpha) : 255;
         if (alpha <= 0) {
             clearMergeDrawable(d);
             return;
@@ -889,7 +918,8 @@ public final class HeaderGlassMorphController {
 
     /** True while standalone Action Mode close pill for {@code view} is drawn inside {@code mergeGlassLeft} or submerged. */
     public boolean isLeftCloseSuppressed(@Nullable View view) {
-        return (mergeLeftActive || am.leftCompanionsSubmerged || am.pendingFanOpen) && view != null && view == leftCloseView;
+        return (mergeLeftActive || (am.leftCompanionsSubmerged && !leftCloseIsAnchor) || am.pendingFanOpen)
+                && view != null && view == leftCloseView;
     }
 
     /** True while standalone Action Mode counter pill for {@code view} is drawn inside {@code mergeGlassLeft} or submerged. */
@@ -930,7 +960,74 @@ public final class HeaderGlassMorphController {
         if (idx >= 0) {
             return am.slots[idx].drawAlpha;
         }
-        return am.fanActive ? am.factor() : 1f;
+        return am.fanActive
+                ? (am.hasNormalMenuAnchor ? am.factor() : HeaderGlassMorphLogic.absentAnchorPhase(am.factor(), am.isClosing()))
+                : 1f;
+    }
+
+    /**
+     * Draws departing icons strictly on Canvas (zero {@code View.alpha} writes, zero allocations) before
+     * {@code ActionBarMenu} draws live children:
+     * (1) absorbing {@code ghost} drops whose Android View is already {@code GONE}, fading continuously {@code 1 -> 0},
+     * (2) outgoing {@code replacedSwap} icons crossfading out inside the same circular glass pill (zero empty circle).
+     */
+    public void drawActionModeTransientIcons(@NonNull Canvas canvas, float menuOffsetX, float menuOffsetY) {
+        if (!isActionModeMorphActive() || am.pendingFanOpen || (!am.isAnimating() && !am.fanActive)
+                || host.isMenuOverlayActive()) {
+            return;
+        }
+        for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
+            final HeaderGlassMorphLogic.AmSlot s = am.slots[i];
+            if (!s.active) {
+                continue;
+            }
+            if (s.ghost && mergeRightActive && s.packedInMerge
+                    && s.drawAlpha > 0.004f && s.key instanceof ActionBarMenuItem) {
+                drawDepartingItemIcon(canvas, (ActionBarMenuItem) s.key,
+                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.drawAlpha, s.drawScale);
+            } else if (!s.ghost && s.replacedSwap && s.replacedOutAlpha > 0.004f
+                    && s.replacedFromKey instanceof ActionBarMenuItem) {
+                final float outScale = GlassMorphMath.lerp(0.86f, 1f, s.replacedOutAlpha);
+                drawDepartingItemIcon(canvas, (ActionBarMenuItem) s.replacedFromKey,
+                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.replacedOutAlpha, outScale);
+            }
+        }
+    }
+
+    private static void drawDepartingItemIcon(@NonNull Canvas canvas, @NonNull ActionBarMenuItem item,
+                                              float cx, float cy, float slotAlpha, float scale) {
+        if (item.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        final View iconView = item.getIconView();
+        if (iconView == null || iconView.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        final int w = iconView.getWidth();
+        final int h = iconView.getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        final float effAlpha = slotAlpha * item.getAlpha() * iconView.getAlpha();
+        if (effAlpha <= 0.004f) {
+            return;
+        }
+        final float left = cx - w * 0.5f;
+        final float top = cy - h * 0.5f;
+        final int save;
+        if (effAlpha >= 0.996f) {
+            save = canvas.save();
+        } else {
+            final float pad = AndroidUtilities.dp(4) + Math.max(0f, (scale - 1f) * Math.max(w, h));
+            save = canvas.saveLayerAlpha(left - pad, top - pad, left + w + pad, top + h + pad,
+                    Math.round(255f * effAlpha));
+        }
+        if (Math.abs(scale - 1f) > 0.0005f) {
+            canvas.scale(scale, scale, cx, cy);
+        }
+        canvas.translate(left, top);
+        iconView.draw(canvas);
+        canvas.restoreToCount(save);
     }
 
     /**
@@ -1219,7 +1316,7 @@ public final class HeaderGlassMorphController {
     }
 
     private void applyNormalHeaderFade(float amFactor) {
-        final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor);
+        final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor, am.isClosing());
         final float menuAlpha = HeaderGlassMorphLogic.normalMenuContentAlpha(amFactor);
         final ViewGroup menu = host.getNormalMenuContainer();
         if (menu != null) {
@@ -1278,7 +1375,7 @@ public final class HeaderGlassMorphController {
             }
         }
         if (!host.isSearchFieldShowing()) {
-            final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(t);
+            final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(t, true);
             final View title = host.getTitleView();
             if (title != null && title.getVisibility() != View.GONE) {
                 title.setAlpha(normalFade);

@@ -890,6 +890,14 @@ public class ActionBarMenu extends LinearLayout {
     private final float[] morphLayerBounds = new float[4];
 
     @Override
+    protected void dispatchDraw(android.graphics.Canvas canvas) {
+        if (isActionMode && parentActionBar != null && parentActionBar.isHeaderGlassMorphActive()) {
+            parentActionBar.drawActionModeTransientIcons(canvas, getX(), getY());
+        }
+        super.dispatchDraw(canvas);
+    }
+
+    @Override
     protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
         if (isActionMode && parentActionBar != null && parentActionBar.isHeaderGlassMorphActive() && child != null) {
             final float morphAlpha = parentActionBar.getActionModeChildDrawAlpha(child);

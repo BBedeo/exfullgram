@@ -501,12 +501,31 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return true;
         }
         final int s = dp(46);
-        final float half = s / 2f;
+        final int shapeHalfMax = s / 2;
+        final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
+        final int b = t + s + p * 2;
         final View itemMenu = (View) item.getParent();
         final float cx = (itemMenu != null ? itemMenu.getX() : 0) + item.getX() + item.getWidth() / 2f;
-        final float cy = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2f + half;
+        final float cy = (t + b) * 0.5f;
+        float half = shapeHalfMax;
+        if (itemMenu == actionMode && item.getWidth() > 0) {
+            int h = Math.min(shapeHalfMax, Math.max(dp(10), item.getWidth() / 2 - dp(1)));
+            if (item.getLayoutParams() instanceof MarginLayoutParams) {
+                final MarginLayoutParams lp = (MarginLayoutParams) item.getLayoutParams();
+                h = Math.min(h, Math.max(dp(10), (item.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - dp(1)));
+            }
+            half = h;
+        }
         out.set(cx - half, cy - half, cx + half, cy + half);
         return false;
+    }
+
+    @Override
+    public boolean ownsItemGlassPill(@Nullable ActionBarMenuItem item) {
+        return item != null && actionMode != null && item.getParent() == actionMode
+                && glassMode && !isMaterial3OpaqueBar()
+                && (actionModeVisible || getActionModeFactor() > 0.01f)
+                && item.getVisibility() == VISIBLE && item.getAlpha() > 0.05f;
     }
 
     @Override
@@ -1559,6 +1578,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void hideActionMode() {
         if (actionMode == null || !actionModeVisible) {
             return;
+        }
+        if (openMenuOverlay != null && openMenuItem != null && openMenuItem.getParent() == actionMode) {
+            closeMenuOverlay(false);
         }
         actionMode.hideAllPopupMenus();
         actionModeVisible = false;
@@ -3839,9 +3861,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         lastMenuHugsAvatar = menuHugsAvatar;
         final boolean motionEnabled = LiquidGlassTuning.motionEnabled();
-        final float normalPillFade = morphActionMode
-                ? app.exteraless.appearance.morph.HeaderGlassMorphLogic.normalHeaderFadeOut(actionModeAlpha)
-                : (1f - actionModeAlpha);
+        final float normalPillFade = getNormalHeaderFade();
         final boolean runActionModeMorph = glassMode && !m3OpaqueBar && actionMode != null
                 && (actionModeAlpha > 0.01f || (morphActionMode && headerMorph.isActionModeTransitionRunning()));
         if (runActionModeMorph && morphActionMode) {
@@ -4263,6 +4283,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return headerMorph != null && headerMorph.isActive();
     }
 
+    /** Staggered normal-header visibility fade (open 0..0.30, close returns 0.45..0) synced with ChatActivity avatar. */
+    public float getNormalHeaderFade() {
+        if (headerMorph != null && headerMorph.isActionModeMorphActive()) {
+            return headerMorph.getNormalHeaderFade();
+        }
+        return 1f - getActionModeFactor();
+    }
+
+    void drawActionModeTransientIcons(@NonNull Canvas canvas, float menuOffsetX, float menuOffsetY) {
+        if (headerMorph != null) {
+            headerMorph.drawActionModeTransientIcons(canvas, menuOffsetX, menuOffsetY);
+        }
+    }
+
     public void settleGlassMorph() {
         if (pendingMenuJellyRunnable != null) {
             removeCallbacks(pendingMenuJellyRunnable);
@@ -4615,6 +4649,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (child.getAlpha() <= 0.05f) {
                     continue;
                 }
+                if (openMenuOverlay != null && child == openMenuItem) {
+                    continue;
+                }
                 if (morphActive && headerMorph.isRightActionModePillSuppressed(child)) {
                     continue;
                 }
@@ -4644,7 +4681,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     if (morphActive && headerMorph.isLeftCloseSuppressed(child)) {
                         continue;
                     }
-                    final int a = Math.round(alphaInt * Math.min(1f, child.getAlpha() * 2f));
+                    final int closeBaseAlpha = morphActive ? Math.round(255f * headerMorph.getLeftClosePillAlpha()) : alphaInt;
+                    final int a = Math.round(closeBaseAlpha * Math.min(1f, child.getAlpha() * 2f));
                     final float closeScale = morphActive ? headerMorph.getLeftCloseScale() : 1f;
                     final int half = Math.max(dp(4), Math.round(shapeHalfMax * closeScale));
                     final int cut = shapeHalfMax - half;
@@ -4658,7 +4696,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final boolean fits = left + width <= offsetX + child.getRight() + dp(1);
                 child.setTranslationX(fits ? (width - tw) / 2f - dp(6) : 0);
                 if (fits && !(morphActive && headerMorph.isLeftCounterSuppressed(child))) {
-                    drawActionModePill(canvas, index++, left - p, left + width + p, t, b, alphaInt, null);
+                    final int cAlpha = morphActive ? Math.round(255f * headerMorph.getLeftCounterPillAlpha()) : alphaInt;
+                    drawActionModePill(canvas, index++, left - p, left + width + p, t, b, cAlpha, null);
                 }
             } else if (child instanceof org.telegram.ui.Components.AnimatedTextView) {
                 final org.telegram.ui.Components.AnimatedTextView atv = (org.telegram.ui.Components.AnimatedTextView) child;
@@ -4671,7 +4710,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 atv.setAlpha(fits ? 1f : 0f);
                 if (fits && !(morphActive && headerMorph.isLeftCounterSuppressed(child))) {
                     final int left = Math.round(offsetX + child.getLeft() - dp(6));
-                    drawActionModePill(canvas, index++, left - p, left + pillW + p, t, b, alphaInt, null);
+                    final int cAlpha = morphActive ? Math.round(255f * headerMorph.getLeftCounterPillAlpha()) : alphaInt;
+                    drawActionModePill(canvas, index++, left - p, left + pillW + p, t, b, cAlpha, null);
                 }
             }
         }
