@@ -263,6 +263,11 @@ def main() -> int:
         "replacedFromKey",
         "replacedOutgoingIconAlpha(",
         "replacedIncomingIconAlpha(",
+        "replacedOutgoingIconScale(",
+        "replacedIncomingIconScale(",
+        "replacedOutgoingIconBlurDp(",
+        "replacedIncomingIconBlurDp(",
+        "REPLACED_SWAP_RECOIL_KICK",
         "dynamicDropIconAlpha(",
         "absentAnchorPhase(",
         "DYNAMIC_GHOST_DAMPING",
@@ -295,6 +300,9 @@ def main() -> int:
         "getActionModeChildTranslateX(",
         "getActionModeChildLayerBounds(",
         "drawActionModeTransientIcons(",
+        "syncReplacedIconBlurs(",
+        "clearAllIconBlurs(",
+        "TransientIconBlurHost",
         "getNormalHeaderFade(",
         "getLeftCounterPillAlpha(",
         "ValueAnimator.getDurationScale()",
@@ -332,6 +340,8 @@ def main() -> int:
         "replacedSwapCrossfadesOutgoingAndIncomingIconsWithZeroEmptyFrameAndCleansUpOnRevival",
         "dynamicEmergeAndGhostMatchVisibleDurationOneToOneAndFadeIconsSmoothly",
         "absentAnchorStaggerSeparatesNormalHeaderAndRightButtonsOnOpenAndClose",
+        "replacedSwapBreathesGlassAppliesOpposingIconScaleAndOpticalBlurAndSettlesToZeroBlur",
+        "sandboxMatchedDynamicTempoGivesReadableLiquidWaistAndSymmetricDuration",
     ):
         need(hdr_test, token, f"HeaderGlassMorphLogicTest missing {token}")
 

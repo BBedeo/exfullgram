@@ -1783,4 +1783,125 @@ public class HeaderGlassMorphLogicTest {
         assertFalse(eng.fanActive);
         assertEquals(0f, eng.factor(), 1e-5f);
     }
+
+    @Test
+    public void replacedSwapBreathesGlassAppliesOpposingIconScaleAndOpticalBlurAndSettlesToZeroBlur() {
+        final float density = 3f, half = 23f * density, cy = 28f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float pitch = 54f * density;
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        final Object[] k1 = {"reply", "edit", "forward", "delete", "other"};
+        final float[] x1 = {120f * density, 120f * density + pitch, 120f * density + 2f * pitch,
+                120f * density + 3f * pitch, 120f * density + 4f * pitch};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(k1, x1, y5, h5, 5, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Simultaneous dual replacedSwap: [reply, edit] -> [selectBetween, copy]
+        final Object[] k2 = {"selectBetween", "copy", "forward", "delete", "other"};
+        assertTrue(eng.syncRightItems(k2, x1, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot sb = eng.slots[eng.findSlot("selectBetween")];
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        assertTrue(sb.replacedSwap && copy.replacedSwap);
+        assertEquals("Frame 0 incoming icon scale starts at MIN_SCALE",
+                HeaderGlassMorphLogic.REPLACED_ICON_MIN_SCALE, copy.drawScale, 1e-5f);
+        assertEquals("Frame 0 incoming blur starts at MAX_BLUR_DP",
+                HeaderGlassMorphLogic.REPLACED_ICON_MAX_BLUR_DP, copy.drawBlurDp, 1e-5f);
+        assertEquals("Frame 0 outgoing blur starts razor-sharp at 0 dp",
+                0f, copy.replacedOutBlurDp, 1e-5f);
+        assertTrue("replacedSwap must kick subtle radial glass breath", copy.recoil[1] >= 0.8f);
+
+        float peakRecoil = 0f;
+        float peakOutBlur = 0f;
+        float midInScale = -1f;
+        float midOutScale = -1f;
+        for (int f = 1; f <= 300; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            peakRecoil = Math.max(peakRecoil, copy.recoil[0]);
+            peakOutBlur = Math.max(peakOutBlur, copy.replacedOutBlurDp);
+            if (midInScale < 0f && copy.p[0] >= 0.25f) {
+                midInScale = copy.drawScale;
+                midOutScale = HeaderGlassMorphLogic.replacedOutgoingIconScale(copy.p[0]);
+            }
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertTrue("glass pill breath peak must be subtle (+1.5%..+3.2%), got +" + (peakRecoil * 100f) + "%",
+                peakRecoil >= 0.015f && peakRecoil <= 0.032f);
+        assertTrue("outgoing icon must optically defocus (>= 2.0 dp) before vanishing, got " + peakOutBlur,
+                peakOutBlur >= 2.0f);
+        assertTrue("mid-crossover scales must meet smoothly between MIN_SCALE and 1.0 (in=" + midInScale
+                + ", out=" + midOutScale + ")", midInScale > 0.83f && midInScale < 0.96f
+                && midOutScale > 0.83f && midOutScale < 0.96f);
+        assertEquals("incoming blur must settle to exact 0 dp", 0f, copy.drawBlurDp, 1e-5f);
+        assertEquals("outgoing blur must settle to exact 0 dp", 0f, copy.replacedOutBlurDp, 1e-5f);
+        assertEquals("incoming scale must settle to exact 1.0", 1f, copy.drawScale, 1e-5f);
+        assertEquals("glass breath recoil must settle to exact 0 with zero vsync spin", 0f, copy.recoil[0], 1e-5f);
+        assertFalse(eng.isAnimating());
+    }
+
+    @Test
+    public void sandboxMatchedDynamicTempoGivesReadableLiquidWaistAndSymmetricDuration() {
+        final float density = 2.75f;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float half = 23f * density, cy = 28f * density;
+        final float dt120 = 1f / 120f;
+        final float pitch = (46f + 6f) * density;
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        final Object[] beforeKeys = {"selectBetween", "forward", "delete", "other"};
+        final float[] beforeCx = {100f * density + pitch, 100f * density + 2f * pitch,
+                100f * density + 3f * pitch, 100f * density + 4f * pitch};
+        final float[] y4 = {cy, cy, cy, cy};
+        final float[] h4 = {half, half, half, half};
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(beforeKeys, beforeCx, y4, h4, 4, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        final float anchorLeft = (100f * density + 2f * pitch) - half;
+        final float copyRestCx = 100f * density + pitch;
+        final float restProt = anchorLeft - (copyRestCx - half);
+
+        final Object[] afterKeys = {"selectBetween", "copy", "forward", "delete", "other"};
+        final float[] afterCx = {100f * density, copyRestCx, 100f * density + 2f * pitch,
+                100f * density + 3f * pitch, 100f * density + 4f * pitch};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+        eng.syncRightItems(afterKeys, afterCx, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+        float emerge95Ms = -1f;
+        int daylightNeckFrames = 0;
+        for (int f = 1; f <= 300; f++) {
+            final float tMs = f * dt120 * 1000f;
+            eng.step(dt120, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            final float prot = anchorLeft - (copy.cx[0] - copy.half[0]);
+            if (emerge95Ms < 0f && prot >= 0.95f * restProt) {
+                emerge95Ms = tMs;
+            }
+            if (merged && GlassMorphMath.edgeGap(copy.rect, fwd.rect) > 0f && eng.packRightMaxK > GlassMorphMath.MERGE_EXIT_K_PX) {
+                daylightNeckFrames++;
+            }
+            if (!res.alive) {
+                break;
+            }
+        }
+        final float daylightNeckMs = daylightNeckFrames * dt120 * 1000f;
+        assertTrue("sandbox-matched emerge duration should sit in [330, 410] ms, got " + emerge95Ms + " ms",
+                emerge95Ms >= 330f && emerge95Ms <= 410f);
+        assertTrue("open-daylight concave neck must remain legible >= 90 ms on 6dp row, got " + daylightNeckMs + " ms",
+                daylightNeckMs >= 90f);
+    }
 }

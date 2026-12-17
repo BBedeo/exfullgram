@@ -3,6 +3,9 @@ package app.exteraless.appearance.morph;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.RenderEffect;
+import android.graphics.RenderNode;
+import android.graphics.Shader;
 import android.os.Build;
 import android.view.Choreographer;
 import android.view.MotionEvent;
@@ -12,6 +15,7 @@ import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -108,6 +112,14 @@ public final class HeaderGlassMorphController {
     private final float[] syncRestCx = new float[HeaderGlassMorphLogic.MAX_AM_SLOTS];
     private final float[] syncRestCy = new float[HeaderGlassMorphLogic.MAX_AM_SLOTS];
     private final float[] syncRestHalf = new float[HeaderGlassMorphLogic.MAX_AM_SLOTS];
+
+    // API 31+ optical icon blur tracking for replacedSwap (zero-alloc, strict null-reset on rest/detach)
+    private static final float ICON_BLUR_EPSILON = 0.1f;
+    private final View[] blurredViews = new View[HeaderGlassMorphLogic.MAX_AM_SLOTS];
+    private final float[] blurredRadii = new float[HeaderGlassMorphLogic.MAX_AM_SLOTS];
+    private final boolean[] blurredSeen = new boolean[HeaderGlassMorphLogic.MAX_AM_SLOTS];
+    private int blurredCount;
+    private final Object[] transientBlurHosts = new Object[HeaderGlassMorphLogic.MAX_AM_SLOTS];
 
     // Left cluster morph state (counter & close button)
     @Nullable private View leftCounterView;
@@ -465,6 +477,7 @@ public final class HeaderGlassMorphController {
         if (!animated || !hostReady) {
             applyNormalHeaderHiddenForOpen();
             host.onActionModeMorphFinishedOpen();
+            clearAllIconBlurs();
             clearMergeDrawables();
         } else {
             ensureFrame();
@@ -496,6 +509,7 @@ public final class HeaderGlassMorphController {
             return;
         }
         final boolean started = am.requestClose(true);
+        clearAllIconBlurs();
         if (!started) {
             finishCloseNow();
         } else {
@@ -544,6 +558,7 @@ public final class HeaderGlassMorphController {
             if (am.isAnimating()) {
                 am.step(0f, preset.smoothness * AndroidUtilities.density, preset, stepResult);
                 applyActionModeSlotTranslations();
+                syncReplacedIconBlurs();
                 ensureFrame();
                 invalidateActionModeContainer();
                 host.getHostView().invalidate();
@@ -583,6 +598,7 @@ public final class HeaderGlassMorphController {
         press.reset();
         normalRecoil.reset();
         clearActionModeSlotTranslations();
+        clearAllIconBlurs();
         clearMergeDrawables();
         if (host.isActionModeShowing()) {
             restoreRevokedChildren();
@@ -983,19 +999,20 @@ public final class HeaderGlassMorphController {
             }
             if (s.ghost && mergeRightActive && s.packedInMerge
                     && s.drawAlpha > 0.004f && s.key instanceof ActionBarMenuItem) {
-                drawDepartingItemIcon(canvas, (ActionBarMenuItem) s.key,
-                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.drawAlpha, s.drawScale);
+                drawDepartingItemIcon(canvas, i, (ActionBarMenuItem) s.key,
+                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.drawAlpha, s.drawScale, 0f);
             } else if (!s.ghost && s.replacedSwap && s.replacedOutAlpha > 0.004f
                     && s.replacedFromKey instanceof ActionBarMenuItem) {
-                final float outScale = GlassMorphMath.lerp(0.86f, 1f, s.replacedOutAlpha);
-                drawDepartingItemIcon(canvas, (ActionBarMenuItem) s.replacedFromKey,
-                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.replacedOutAlpha, outScale);
+                final float outScale = HeaderGlassMorphLogic.replacedOutgoingIconScale(s.p[0]) * (1f + s.recoil[0]);
+                final float outBlurPx = s.replacedOutBlurDp * AndroidUtilities.density;
+                drawDepartingItemIcon(canvas, i, (ActionBarMenuItem) s.replacedFromKey,
+                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.replacedOutAlpha, outScale, outBlurPx);
             }
         }
     }
 
-    private static void drawDepartingItemIcon(@NonNull Canvas canvas, @NonNull ActionBarMenuItem item,
-                                              float cx, float cy, float slotAlpha, float scale) {
+    private void drawDepartingItemIcon(@NonNull Canvas canvas, int slotIndex, @NonNull ActionBarMenuItem item,
+                                       float cx, float cy, float slotAlpha, float scale, float blurPx) {
         if (item.getVisibility() == View.VISIBLE) {
             return;
         }
@@ -1010,6 +1027,16 @@ public final class HeaderGlassMorphController {
         }
         final float effAlpha = slotAlpha * item.getAlpha() * iconView.getAlpha();
         if (effAlpha <= 0.004f) {
+            return;
+        }
+        if (blurPx >= ICON_BLUR_EPSILON && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && canvas.isHardwareAccelerated() && slotIndex >= 0 && slotIndex < transientBlurHosts.length) {
+            TransientIconBlurHost blurHost = (TransientIconBlurHost) transientBlurHosts[slotIndex];
+            if (blurHost == null) {
+                blurHost = new TransientIconBlurHost();
+                transientBlurHosts[slotIndex] = blurHost;
+            }
+            blurHost.draw(canvas, iconView, cx, cy, w, h, effAlpha, scale, blurPx);
             return;
         }
         final float left = cx - w * 0.5f;
@@ -1185,12 +1212,14 @@ public final class HeaderGlassMorphController {
         } else {
             am.snapClosed();
         }
+        clearAllIconBlurs();
         clearMergeDrawables();
         invalidateActionModeContainer();
     }
 
     private void finishCloseNow() {
         clearActionModeSlotTranslations();
+        clearAllIconBlurs();
         restoreRevokedChildren();
         am.snapClosed();
         clearMergeDrawables();
@@ -1465,6 +1494,148 @@ public final class HeaderGlassMorphController {
         }
     }
 
+    /**
+     * Synchronizes API 31+ optical {@link RenderEffect} blur on live incoming {@code replacedSwap} icon views and
+     * immediately clears {@code setRenderEffect(null)} once blur decays below {@link #ICON_BLUR_EPSILON} or ends.
+     */
+    private void syncReplacedIconBlurs() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        final boolean allow = isActionModeMorphActive() && !am.pendingFanOpen && !am.fanActive
+                && !host.isMenuOverlayActive();
+        if (!allow) {
+            clearAllIconBlurs();
+            return;
+        }
+        for (int i = 0; i < blurredCount; i++) {
+            blurredSeen[i] = false;
+        }
+        final float density = AndroidUtilities.density;
+        for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
+            final HeaderGlassMorphLogic.AmSlot s = am.slots[i];
+            if (!s.active || s.ghost || !s.replacedSwap || s.drawBlurDp <= 0f
+                    || !(s.key instanceof ActionBarMenuItem)) {
+                continue;
+            }
+            final ActionBarMenuItem item = (ActionBarMenuItem) s.key;
+            if (item.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            final View iconView = item.getIconView();
+            if (iconView == null) {
+                continue;
+            }
+            final float radiusPx = s.drawBlurDp * density;
+            if (radiusPx < ICON_BLUR_EPSILON) {
+                continue;
+            }
+            int tracked = -1;
+            for (int j = 0; j < blurredCount; j++) {
+                if (blurredViews[j] == iconView) {
+                    tracked = j;
+                    break;
+                }
+            }
+            if (tracked >= 0) {
+                blurredSeen[tracked] = true;
+                final float prev = blurredRadii[tracked];
+                final float step = radiusPx < 2f ? 0.05f : 0.2f;
+                if (Math.abs(prev - radiusPx) >= step) {
+                    blurredRadii[tracked] = radiusPx;
+                    iconView.setRenderEffect(RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL));
+                }
+            } else if (blurredCount < blurredViews.length) {
+                final int idx = blurredCount++;
+                blurredViews[idx] = iconView;
+                blurredRadii[idx] = radiusPx;
+                blurredSeen[idx] = true;
+                iconView.setRenderEffect(RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL));
+            }
+        }
+        int write = 0;
+        for (int i = 0; i < blurredCount; i++) {
+            if (blurredSeen[i]) {
+                if (write != i) {
+                    blurredViews[write] = blurredViews[i];
+                    blurredRadii[write] = blurredRadii[i];
+                    blurredViews[i] = null;
+                    blurredRadii[i] = 0f;
+                }
+                write++;
+            } else {
+                if (blurredViews[i] != null) {
+                    blurredViews[i].setRenderEffect(null);
+                    blurredViews[i] = null;
+                }
+                blurredRadii[i] = 0f;
+            }
+        }
+        blurredCount = write;
+    }
+
+    private void clearAllIconBlurs() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        for (int i = 0; i < blurredCount; i++) {
+            if (blurredViews[i] != null) {
+                blurredViews[i].setRenderEffect(null);
+                blurredViews[i] = null;
+            }
+            blurredRadii[i] = 0f;
+            blurredSeen[i] = false;
+        }
+        blurredCount = 0;
+        for (int i = 0; i < transientBlurHosts.length; i++) {
+            if (transientBlurHosts[i] != null) {
+                ((TransientIconBlurHost) transientBlurHosts[i]).discard();
+            }
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    private static final class TransientIconBlurHost {
+        private final RenderNode node = new RenderNode("HeaderMorphIconBlur");
+        private float lastBlur = -1f;
+
+        TransientIconBlurHost() {
+            node.setClipToBounds(false);
+        }
+
+        void draw(@NonNull Canvas canvas, @NonNull View iconView, float cx, float cy,
+                  int w, int h, float alpha, float scale, float blurPx) {
+            final int pad = (int) Math.ceil(blurPx * 2.5f) + AndroidUtilities.dp(4)
+                    + Math.max(0, (int) Math.ceil((scale - 1f) * Math.max(w, h)));
+            final int nodeW = Math.max(1, w + pad * 2);
+            final int nodeH = Math.max(1, h + pad * 2);
+            node.setPosition(0, 0, nodeW, nodeH);
+            node.setAlpha(alpha);
+            final float step = blurPx < 2f ? 0.05f : 0.2f;
+            if (Math.abs(lastBlur - blurPx) >= step) {
+                lastBlur = blurPx;
+                node.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.DECAL));
+            }
+            final Canvas c = node.beginRecording();
+            if (Math.abs(scale - 1f) > 0.0005f) {
+                c.scale(scale, scale, pad + w * 0.5f, pad + h * 0.5f);
+            }
+            c.translate(pad, pad);
+            iconView.draw(c);
+            node.endRecording();
+            canvas.save();
+            canvas.translate(cx - w * 0.5f - pad, cy - h * 0.5f - pad);
+            canvas.drawRenderNode(node);
+            canvas.restore();
+        }
+
+        void discard() {
+            node.setRenderEffect(null);
+            node.discardDisplayList();
+            lastBlur = -1f;
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Choreographer Frame Loop
     // -------------------------------------------------------------------------
@@ -1540,8 +1711,11 @@ public final class HeaderGlassMorphController {
                 }
                 if (stepResult.reachedOpen) {
                     clearActionModeSlotTranslations();
+                    clearAllIconBlurs();
                     applyNormalHeaderHiddenForOpen();
                     host.onActionModeMorphFinishedOpen();
+                } else {
+                    syncReplacedIconBlurs();
                 }
             }
             alive |= stepResult.alive;
@@ -1558,6 +1732,7 @@ public final class HeaderGlassMorphController {
         } else {
             lastFrameNanos = 0L;
             if (!am.fanActive && !am.isAnimating()) {
+                clearAllIconBlurs();
                 clearMergeDrawables();
                 invalidateActionModeContainer();
             }
