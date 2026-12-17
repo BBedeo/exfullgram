@@ -35,11 +35,16 @@ public final class HeaderGlassMorphLogic {
     public static final float SEARCH_FIELD_MAX_DELTA = 0.015f;
     /** Starting circular scale when materializing an anchor pill with no normal-mode counterpart. */
     public static final float ABSENT_ANCHOR_START_SCALE = 0.72f;
-    /** Dynamic single/pair Action Mode swap spring stiffness scale (crisp ~1.6x faster than full-bar fan). */
-    public static final float DYNAMIC_SWAP_STIFFNESS_SCALE = 0.72f;
-    /** Dynamic ghost retraction spring stiffness & damping calibrated 1:1 with emerge (~280-300 ms both ways). */
-    public static final float DYNAMIC_GHOST_STIFFNESS_SCALE = 0.54f;
+    /** Dynamic single/pair Action Mode swap spring stiffness scale (sandbox-matched ~350-370 ms liquid flow). */
+    public static final float DYNAMIC_SWAP_STIFFNESS_SCALE = 0.48f;
+    /** Dynamic ghost retraction spring stiffness & damping calibrated 1:1 with emerge (~350-367 ms both ways). */
+    public static final float DYNAMIC_GHOST_STIFFNESS_SCALE = 0.36f;
     public static final float DYNAMIC_GHOST_DAMPING = 0.88f;
+    /** Subtle radial glass breath impulse (~+2.2% swell) when swapping icons in place inside a solid pill. */
+    public static final float REPLACED_SWAP_RECOIL_KICK = 0.95f;
+    /** Opposing icon micro-scale floor and peak optical defocus (dp, API 31+) during in-place icon swaps. */
+    public static final float REPLACED_ICON_MIN_SCALE = 0.82f;
+    public static final float REPLACED_ICON_MAX_BLUR_DP = 3.5f;
     /** Minimum stabilized button count for Action Mode horizontal margin calculation (0 px jump on 1..5 swaps). */
     public static final int STABLE_ACTION_MODE_ITEMS = 5;
     /** Gentle radial breath impulse when normal menu pill width changes appreciably. */
@@ -136,14 +141,36 @@ public final class HeaderGlassMorphLogic {
                 : GlassMorphMath.clamp01((u - 0.25f) / 0.75f);
     }
 
-    /** Outgoing icon alpha during an in-place {@code replacedSwap} crossfade ({@code 1 -> 0} over {@code p in [0, 0.48]}). */
+    /** Outgoing icon alpha during an in-place {@code replacedSwap} crossfade ({@code 1 -> 0} over {@code p in [0, 0.44]}). */
     public static float replacedOutgoingIconAlpha(float p) {
-        return 1f - GlassMorphMath.smoothstep(0f, 0.48f, GlassMorphMath.clamp01(p));
+        return 1f - GlassMorphMath.smoothstep(0f, 0.44f, GlassMorphMath.clamp01(p));
     }
 
-    /** Incoming icon alpha during an in-place {@code replacedSwap} crossfade ({@code 0 -> 1} over {@code p in [0.08, 0.68]}). */
+    /** Incoming icon alpha during an in-place {@code replacedSwap} crossfade ({@code 0 -> 1} over {@code p in [0.04, 0.52]}). */
     public static float replacedIncomingIconAlpha(float p) {
-        return GlassMorphMath.smoothstep(0.08f, 0.68f, GlassMorphMath.clamp01(p));
+        return GlassMorphMath.smoothstep(0.04f, 0.52f, GlassMorphMath.clamp01(p));
+    }
+
+    /** Outgoing icon micro-scale during {@code replacedSwap} ({@code 1.0 -> 0.82} as it dissolves into glass). */
+    public static float replacedOutgoingIconScale(float p) {
+        return GlassMorphMath.lerp(1f, REPLACED_ICON_MIN_SCALE,
+                GlassMorphMath.smoothstep(0f, 0.44f, GlassMorphMath.clamp01(p)));
+    }
+
+    /** Incoming icon micro-scale during {@code replacedSwap} ({@code 0.82 -> 1.0} as it crystallizes out of glass). */
+    public static float replacedIncomingIconScale(float p) {
+        return GlassMorphMath.lerp(REPLACED_ICON_MIN_SCALE, 1f,
+                GlassMorphMath.smoothstep(0.04f, 0.58f, GlassMorphMath.clamp01(p)));
+    }
+
+    /** Outgoing icon optical defocus (dp, API 31+) during {@code replacedSwap} ({@code 0 -> 3.5 dp}). */
+    public static float replacedOutgoingIconBlurDp(float p) {
+        return REPLACED_ICON_MAX_BLUR_DP * GlassMorphMath.smoothstep(0f, 0.44f, GlassMorphMath.clamp01(p));
+    }
+
+    /** Incoming icon optical defocus (dp, API 31+) during {@code replacedSwap} ({@code 3.5 -> 0 dp}). */
+    public static float replacedIncomingIconBlurDp(float p) {
+        return REPLACED_ICON_MAX_BLUR_DP * (1f - GlassMorphMath.smoothstep(0.04f, 0.58f, GlassMorphMath.clamp01(p)));
     }
 
     /**
@@ -267,8 +294,8 @@ public final class HeaderGlassMorphLogic {
         final float reachHi = Math.max(effSmooth * 0.62f, cappedRestGap * 1.45f);
         final float reachLo = reachHi - effSmooth * 0.36f;
         final float rise = GlassMorphMath.smoothstep(0f, 0.08f, u);
-        final float relStart = GlassMorphMath.lerp(0.62f, 0.68f, tightRatio);
-        final float relEnd = GlassMorphMath.lerp(0.76f, 0.82f, tightRatio);
+        final float relStart = GlassMorphMath.lerp(0.65f, 0.71f, tightRatio);
+        final float relEnd = GlassMorphMath.lerp(0.79f, 0.835f, tightRatio);
         final float release = 1f - GlassMorphMath.smoothstep(relStart, relEnd, u);
         final float reach = GlassMorphMath.smoothstep(reachHi, reachLo, gapPx);
         return Math.max(0f, effSmooth * rise * release * reach);
@@ -514,24 +541,26 @@ public final class HeaderGlassMorphLogic {
         public Object emergeAnchorKey;
         /** Tracks active liquid neck during dynamic emerge so a subtle pinch-off recoil fires once on separation. */
         public boolean wasBridged;
-        /** Per-slot morph visual alpha/scale (applied strictly on Canvas in ActionBarMenu.drawChild). */
+        /** Per-slot morph visual alpha/scale/blur (applied strictly on Canvas / API 31+ RenderEffect). */
         public float drawAlpha = 1f;
         public float drawScale = 1f;
+        public float drawBlurDp;
         /** Set during merge packing when this slot is included in mergeGlassRight. */
         public boolean packedInMerge;
         /** True while materializing cleanly in place (stays on native Level A without dragging neighbors into merge). */
         public boolean inPlace;
         /**
          * True when this slot replaced a departing pill at the exact same position (e.g. {@code ✎ ↔ ❐/✔}):
-         * the circular glass backing stays continuous at full size & opacity from Frame 0 while the outgoing icon
-         * ({@link #replacedFromKey}) cross-fades cleanly into the incoming icon with zero empty frame, AND adjacent
-         * ghosts/emerging drops can merge directly into/out of this solid pill.
+         * the circular glass backing stays continuous at full size & opacity from Frame 0 with a subtle radial
+         * breath while the outgoing icon ({@link #replacedFromKey}) cross-fades & optically blurs into the incoming
+         * icon with zero empty frame, AND adjacent ghosts/emerging drops can merge directly into/out of this solid pill.
          */
         public boolean replacedSwap;
         /** Departing item key crossfading out inside this {@link #replacedSwap} pill (drawn strictly on Canvas). */
         public Object replacedFromKey;
         public float replacedOutStartAlpha;
         public float replacedOutAlpha;
+        public float replacedOutBlurDp;
         /** Optional emerging/absorbing neighbor key whose progress drives this displaced slot's slide synchronously. */
         public Object slideLeaderKey;
         public float slideStartCx;
@@ -560,12 +589,14 @@ public final class HeaderGlassMorphLogic {
             wasBridged = false;
             drawAlpha = 1f;
             drawScale = 1f;
+            drawBlurDp = 0f;
             packedInMerge = false;
             inPlace = false;
             replacedSwap = false;
             replacedFromKey = null;
             replacedOutStartAlpha = 0f;
             replacedOutAlpha = 0f;
+            replacedOutBlurDp = 0f;
             slideLeaderKey = null;
             slideStartCx = 0f;
             emergeFromSeed = false;
@@ -728,6 +759,8 @@ public final class HeaderGlassMorphLogic {
                     s.replacedFromKey = null;
                     s.replacedOutStartAlpha = 0f;
                     s.replacedOutAlpha = 0f;
+                    s.replacedOutBlurDp = 0f;
+                    s.drawBlurDp = 0f;
                     s.emergeFromSeed = false;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
@@ -775,12 +808,14 @@ public final class HeaderGlassMorphLogic {
                     s.replacedFromKey = null;
                     s.replacedOutStartAlpha = 0f;
                     s.replacedOutAlpha = 0f;
+                    s.replacedOutBlurDp = 0f;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
                     s.slideLeaderKey = null;
                     s.slideStartCx = s.restCx;
                     s.drawAlpha = 1f;
                     s.drawScale = 1f;
+                    s.drawBlurDp = 0f;
                     writeCircleRect(s.rect, s.restCx, s.restCy, s.restHalf);
                 }
             }
@@ -924,6 +959,8 @@ public final class HeaderGlassMorphLogic {
                         s.replacedFromKey = null;
                         s.replacedOutStartAlpha = 0f;
                         s.replacedOutAlpha = 0f;
+                        s.replacedOutBlurDp = 0f;
+                        s.drawBlurDp = 0f;
                         s.slideLeaderKey = null;
                         s.targetP = 1f;
                         s.landKicked = s.p[0] >= GlassMorphMath.FAN_LAND_TRIGGER_P;
@@ -962,12 +999,14 @@ public final class HeaderGlassMorphLogic {
                         s.replacedFromKey = null;
                         s.replacedOutStartAlpha = 0f;
                         s.replacedOutAlpha = 0f;
+                        s.replacedOutBlurDp = 0f;
                         s.emergeFromSeed = false;
                         s.emergeAnchorKey = null;
                         s.wasBridged = false;
                         s.slideLeaderKey = null;
                         s.drawAlpha = 1f;
                         s.drawScale = 1f;
+                        s.drawBlurDp = 0f;
                         writeCircleRect(s.rect, s.restCx, s.restCy, s.restHalf);
                     } else if (effectiveDynamicSwaps && !fanActive && s.p[0] >= 0.995f) {
                         // Keep settled surviving slots locked to current margin-adjusted half so drawScale never spikes > 1f.
@@ -1006,6 +1045,8 @@ public final class HeaderGlassMorphLogic {
                         handledPassBuf[k] = true;
                         final AmSlot goneSlot = slots[replacedGoneIdx];
                         final Object oldKey = goneSlot.key;
+                        final float prevRecPos = goneSlot.recoil[0];
+                        final float prevRecVel = goneSlot.recoil[1];
                         final Object crossfadeFromKey;
                         final float crossfadeStartAlpha;
                         if (goneSlot.replacedSwap && goneSlot.drawAlpha < 0.05f
@@ -1041,19 +1082,24 @@ public final class HeaderGlassMorphLogic {
                         s.restHalf = restHalf[k];
                         s.cx[0] = s.restCx;
                         s.cy[0] = s.restCy;
-                        // Continuous circular glass backing stays full size & full opacity from Frame 0 (zero empty hole).
+                        // Continuous circular glass backing stays full size & full opacity from Frame 0 with a subtle radial breath.
                         s.half[0] = s.restHalf;
                         s.p[0] = 0f;
                         s.targetP = 1f;
+                        s.recoil[0] = prevRecPos;
+                        s.recoil[1] = Math.min(MAX_RECOIL_VELOCITY * 0.7f,
+                                Math.max(0f, prevRecVel) + REPLACED_SWAP_RECOIL_KICK);
                         s.inPlace = true;
                         s.replacedSwap = true;
                         s.replacedFromKey = crossfadeFromKey;
                         s.replacedOutStartAlpha = crossfadeStartAlpha;
                         s.replacedOutAlpha = crossfadeStartAlpha;
+                        s.replacedOutBlurDp = 0f;
                         s.landKicked = false;
                         s.drawAlpha = 0f;
-                        s.drawScale = 1f;
-                        writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0]));
+                        s.drawScale = REPLACED_ICON_MIN_SCALE;
+                        s.drawBlurDp = REPLACED_ICON_MAX_BLUR_DP;
+                        writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0] * (1f + s.recoil[0])));
                         s.prevCx = s.restCx;
                         s.prevCy = s.restCy;
                         s.prevHalf = s.restHalf;
@@ -1162,6 +1208,8 @@ public final class HeaderGlassMorphLogic {
                     s.replacedFromKey = null;
                     s.replacedOutStartAlpha = 0f;
                     s.replacedOutAlpha = 0f;
+                    s.replacedOutBlurDp = 0f;
+                    s.drawBlurDp = 0f;
                     s.emergeFromSeed = false;
                     s.emergeAnchorKey = null;
                     s.wasBridged = false;
@@ -1272,6 +1320,7 @@ public final class HeaderGlassMorphLogic {
                     s.replacedFromKey = null;
                     s.replacedOutStartAlpha = 0f;
                     s.replacedOutAlpha = 0f;
+                    s.replacedOutBlurDp = 0f;
                 }
                 if (s.ghost) {
                     final int ai = findSlot(s.ghostAnchorKey);
@@ -1655,12 +1704,14 @@ public final class HeaderGlassMorphLogic {
                             s.replacedFromKey = null;
                             s.replacedOutStartAlpha = 0f;
                             s.replacedOutAlpha = 0f;
+                            s.replacedOutBlurDp = 0f;
                             s.emergeFromSeed = false;
                             s.emergeAnchorKey = null;
                             s.wasBridged = false;
                             s.slideLeaderKey = null;
                             s.drawAlpha = 1f;
                             s.drawScale = 1f;
+                            s.drawBlurDp = 0f;
                             writeCircleRect(s.rect, s.restCx, s.restCy, s.restHalf);
                         }
                     }
@@ -1734,6 +1785,8 @@ public final class HeaderGlassMorphLogic {
                         s.replacedFromKey = null;
                         s.replacedOutStartAlpha = 0f;
                         s.replacedOutAlpha = 0f;
+                        s.replacedOutBlurDp = 0f;
+                        s.drawBlurDp = 0f;
                         s.emergeAnchorKey = null;
                         s.wasBridged = false;
                         // Only snap cx/cy/half when finishing an emerge or in-place reveal; never snap displaced
@@ -1814,9 +1867,11 @@ public final class HeaderGlassMorphLogic {
                     if (curP >= 0.996f) {
                         s.drawAlpha = 1f;
                         s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
+                        s.drawBlurDp = 0f;
                         s.replacedFromKey = null;
                         s.replacedOutStartAlpha = 0f;
                         s.replacedOutAlpha = 0f;
+                        s.replacedOutBlurDp = 0f;
                     } else {
                         float clearance = 1f;
                         if (!s.inPlace) {
@@ -1837,22 +1892,34 @@ public final class HeaderGlassMorphLogic {
                         if (s.replacedSwap) {
                             s.replacedOutAlpha = s.replacedFromKey != null
                                     ? (s.replacedOutStartAlpha * replacedOutgoingIconAlpha(curP)) : 0f;
+                            s.replacedOutBlurDp = s.replacedFromKey != null
+                                    ? replacedOutgoingIconBlurDp(curP) : 0f;
                             if (s.replacedOutAlpha <= 0.004f) {
                                 s.replacedFromKey = null;
                                 s.replacedOutStartAlpha = 0f;
                                 s.replacedOutAlpha = 0f;
+                                s.replacedOutBlurDp = 0f;
                             }
                             iconRamp = replacedIncomingIconAlpha(curP);
+                            s.drawBlurDp = replacedIncomingIconBlurDp(curP);
                         } else if (s.inPlace) {
+                            s.drawBlurDp = 0f;
+                            s.replacedOutBlurDp = 0f;
                             iconRamp = GlassMorphMath.contentAlpha(curP, true, true);
                         } else if (s.emergeAnchorKey != null) {
+                            s.drawBlurDp = 0f;
+                            s.replacedOutBlurDp = 0f;
                             // Phase-1-matched smooth reveal: clearance already gates dist <= 0.55*diam to 0.
                             iconRamp = GlassMorphMath.smoothstep(0.22f, 0.90f, curP);
                         } else {
+                            s.drawBlurDp = 0f;
+                            s.replacedOutBlurDp = 0f;
                             iconRamp = GlassMorphMath.smoothstep(0.22f, 0.90f, curP);
                         }
                         s.drawAlpha = (posRest && curP >= 0.996f) ? 1f : (iconRamp * clearance);
-                        s.drawScale = s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f;
+                        s.drawScale = s.replacedSwap
+                                ? replacedIncomingIconScale(curP)
+                                : (s.restHalf > 0f ? Math.min(1f, s.half[0] / s.restHalf) : 1f);
                     }
                     final float recScale = 1f + s.recoil[0];
                     writeCircleRect(s.rect, s.cx[0], s.cy[0], Math.max(1f, s.half[0] * recScale));
