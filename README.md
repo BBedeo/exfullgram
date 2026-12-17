@@ -17,7 +17,7 @@ Open-source Android Telegram client with a permission-gated plugin runtime and a
 
 ## Overview & Why This Fork Exists
 
-ExFullGram is a fork of [NagramX](https://github.com/risin42/NagramX) built on top of Telegram for Android `13.2.1` (`com.exfullgram.app`, 64-bit `arm64-v8a` and `x86_64` only).
+ExFullGram is a fork of **exteraless** / [NagramX](https://github.com/risin42/NagramX) built on top of Telegram for Android `13.2.1` (`com.exfullgram.app`, 64-bit `arm64-v8a` and `x86_64` only).
 
 It reimplements exteraGram's plugin ecosystem and client customizations as fully open-source code, while adding two major architectural differences compared to upstream clients:
 
@@ -134,7 +134,14 @@ Configure two repository secrets and run the **Release Build** workflow:
 
 ExFullGram is licensed under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)).
 
-- **Base clients**: [Telegram for Android](https://github.com/DrKLO/Telegram), [NagramX](https://github.com/risin42/NagramX), [Nagram](https://github.com/NextAlone/Nagram)
+Pre-fork upstream git history is squashed at the fork point, while full attribution to the original projects and contributors whose work made this client possible lives here:
+
+- **Base clients & upstream contributors**:
+  - [Telegram for Android](https://github.com/DrKLO/Telegram) (`DrKLO` / Nikolai Kudashov, `xaxtix`, `dkaraush`, `thermatk`, `arm64v8a`, and contributors)
+  - **exteraless** (`w2ppx`, `Huecoder`, `PoZorKino`, `avjx2d6`, `0CYBER`, and contributors)
+  - [NagramX](https://github.com/risin42/NagramX) (`risin42`, `luvletter2333`, and contributors)
+  - [Nagram](https://github.com/NextAlone/Nagram) (`NextAlone` and contributors)
+  - [Nekogram](https://github.com/Nekogram/Nekogram) / NekoX (`nekohasekai`, `omg-xtao` / `xtaodada`, `NekoInverter`, `satouriko`, `tehcneko`, and contributors)
 - **Design credits**: icons and visual assets inherited from exteraGram were created by [@the8055u](https://t.me/the8055u) and [@BlueprintDsgn](https://t.me/BlueprintDsgn) (rights remain with their respective authors)
 - **Ecosystem inspiration & components**:
   - [exteraGram](https://github.com/exteraSquad/exteraGram)
