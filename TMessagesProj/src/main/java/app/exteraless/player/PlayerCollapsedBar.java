@@ -14,11 +14,15 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import app.exteraless.appearance.LiquidGlassTuning;
 import app.exteraless.appearance.glass.GlassSurfaceDrawable;
 import app.exteraless.appearance.glass.GlassTokens;
 import app.exteraless.appearance.glass.IosSliderThumb;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 
 /**
  * What the iOS player's control capsule shrinks into after a few idle seconds: a glass capsule with a
@@ -42,6 +46,18 @@ final class PlayerCollapsedBar extends View {
     private boolean scrubbing;
     private float downX;
     private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+    private final GlassPressDriver pressDriver = new GlassPressDriver(this, (level, elastic) -> {
+        final float s = HeaderGlassMorphLogic.scaleForPill(level, getWidth(), getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+        if (getWidth() > 0 && getHeight() > 0) {
+            setPivotX(getWidth() * 0.5f);
+            setPivotY(getHeight() * 0.5f);
+        }
+        setScaleX(s);
+        setScaleY(s);
+        if (getBackground() instanceof BlurredBackgroundDrawable) {
+            ((BlurredBackgroundDrawable) getBackground()).setElasticPressProgress(elastic);
+        }
+    });
 
     interface Seek {
         void onStart();
@@ -137,7 +153,23 @@ final class PlayerCollapsedBar extends View {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        pressDriver.settle();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) {
+            pressDriver.settle();
+        }
+    }
+
+    @Override
     public boolean onTouchEvent(MotionEvent event) {
+        final boolean eligible = GlassTokens.isActive() && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+        pressDriver.onTouchEvent(event, eligible, Math.max(slop, dp(10)));
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downOnButton = event.getX() < getHeight();

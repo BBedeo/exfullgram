@@ -24,6 +24,7 @@ import android.text.style.CharacterStyle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewOutlineProvider;
@@ -34,6 +35,9 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
@@ -52,6 +56,9 @@ import org.telegram.ui.Components.TypefaceSpan;
 import java.util.ArrayList;
 
 import app.exteraless.appearance.AppearanceConfig;
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 
 public class PlayerMiniView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
@@ -121,6 +128,10 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     private ValueAnimator dockAnimator;
     private ValueAnimator liftAnimator;
     private float lift;
+    private SpringAnimation showSpring;
+    private float pressLevel;
+    private GlassPressDriver cardPressDriver;
+    private int touchSlopPx;
 
     public PlayerMiniView(Context context, BaseFragment fragment, Theme.ResourcesProvider resourcesProvider) {
         this(context, fragment, resourcesProvider, false);
@@ -176,6 +187,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         dark = PlayerColors.isDark(resourcesProvider);
         seed = PlayerColors.fallbackSeed(resourcesProvider);
         colors = PlayerColors.fromSeed(seed, dark);
+        touchSlopPx = Math.max(ViewConfiguration.get(context).getScaledTouchSlop(), dp(10));
         setClipChildren(false);
         setClipToPadding(false);
 
@@ -199,6 +211,13 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         });
         card.setClipToOutline(true);
         card.setElevation(dp(6));
+        cardPressDriver = new GlassPressDriver(card, (level, elastic) -> {
+            pressLevel = level;
+            if (glassBg != null) {
+                glassBg.setElasticPressProgress(elastic);
+            }
+            applyCardScale();
+        });
         if (!preview) {
             card.setOnClickListener(v -> Md3Player.open(fragment, this));
             card.setOnLongClickListener(v -> startDrag());
@@ -608,12 +627,19 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
             copy.recycle();
         }
         lastTouchY = ev.getRawY();
+        if (!dragging && cardPressDriver != null) {
+            final boolean eligible = glassBg != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+            cardPressDriver.onTouchEvent(ev, eligible, touchSlopPx);
+        }
         if (!dragging) {
             return false;
         }
         if (action == MotionEvent.ACTION_MOVE) {
             setDragOffset(lastTouchY - dragStartY);
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (cardPressDriver != null) {
+                cardPressDriver.settle();
+            }
             float velocity = 0f;
             if (action == MotionEvent.ACTION_UP && velocityTracker != null) {
                 velocityTracker.computeCurrentVelocity(1000);
@@ -639,6 +665,9 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         dragStartY = lastTouchY;
         dragOffset = 0f;
         card.setPressed(false);
+        if (cardPressDriver != null) {
+            cardPressDriver.settle();
+        }
         if (card.getParent() != null) {
             card.getParent().requestDisallowInterceptTouchEvent(true);
         }
@@ -706,12 +735,27 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         liftAnimator.start();
     }
 
-    private void setLift(float value) {
-        lift = value;
-        float scale = 1f + 0.03f * value;
+    private void applyCardScale() {
+        final float liftScale = 1f + 0.03f * lift;
+        final float pressScale = glassBg != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()
+                ? HeaderGlassMorphLogic.scaleForPill(pressLevel, card.getWidth(), card.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA)
+                : 1f;
+        final float emergeScale = glassBg != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()
+                ? 0.90f + 0.10f * Utilities.clamp01(showProgress)
+                : 1f;
+        final float scale = liftScale * pressScale * emergeScale;
+        if (card.getWidth() > 0 && card.getHeight() > 0) {
+            card.setPivotX(card.getWidth() * 0.5f);
+            card.setPivotY(card.getHeight() * 0.5f);
+        }
         card.setScaleX(scale);
         card.setScaleY(scale);
-        card.setTranslationZ(dp(8) * value);
+        card.setTranslationZ(dp(8) * lift);
+    }
+
+    private void setLift(float value) {
+        lift = value;
+        applyCardScale();
     }
 
     public void setHostPosition(float translation, float factor) {
@@ -726,11 +770,12 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
 
     private void applyTransform() {
         boolean top = atTop();
-        float p = showProgress * visibility();
+        float p = Utilities.clamp01(showProgress) * visibility();
         float direction = top ? 1f - 2f * Utilities.clamp01(dockProgress) : 1f;
         setTranslationX(top ? topShift : 0f);
         setTranslationY((top ? dockTranslation() : baseTranslation) + dragOffset + dp(24) * (1f - p) * direction);
         setAlpha(p);
+        applyCardScale();
         setVisibility(p > 0f ? VISIBLE : GONE);
     }
 
@@ -775,6 +820,12 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         if (liftAnimator != null) {
             liftAnimator.cancel();
             liftAnimator = null;
+        }
+        if (showSpring != null) {
+            showSpring.cancel();
+        }
+        if (cardPressDriver != null) {
+            cardPressDriver.settle();
         }
         if (dragging) {
             dragging = false;
@@ -879,20 +930,54 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     }
 
     private void setShown(boolean value, boolean animated) {
-        if (shown == value && (showAnimator != null || showProgress == (value ? 1f : 0f))) {
+        final float target = value ? 1f : 0f;
+        if (shown == value && (showAnimator != null || (showSpring != null && showSpring.isRunning()) || Math.abs(showProgress - target) < 0.001f)) {
             return;
         }
         shown = value;
+        if (!value && cardPressDriver != null) {
+            cardPressDriver.settle();
+        }
         if (showAnimator != null) {
             showAnimator.cancel();
             showAnimator = null;
         }
-        float target = value ? 1f : 0f;
         if (!animated || !isAttachedToWindow()) {
+            if (showSpring != null) {
+                showSpring.cancel();
+            }
             showProgress = target;
             applyTransform();
             notifyOffset();
             return;
+        }
+        if (glassBg != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()) {
+            if (showSpring == null) {
+                final FloatValueHolder holder = new FloatValueHolder(showProgress);
+                showSpring = new SpringAnimation(holder);
+                showSpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
+                showSpring.addUpdateListener((animation, v, velocity) -> {
+                    showProgress = Math.max(0f, Math.min(1.06f, v));
+                    applyTransform();
+                    notifyOffset();
+                });
+                showSpring.addEndListener((animation, canceled, v, velocity) -> {
+                    if (!canceled) {
+                        showProgress = shown ? 1f : 0f;
+                        applyTransform();
+                        notifyOffset();
+                    }
+                });
+            }
+            showSpring.setStartValue(showProgress);
+            showSpring.setSpring(new SpringForce(target)
+                    .setStiffness(value ? 300f : 360f)
+                    .setDampingRatio(value ? 0.82f : 0.90f));
+            showSpring.animateToFinalPosition(target);
+            return;
+        }
+        if (showSpring != null) {
+            showSpring.cancel();
         }
         showAnimator = ValueAnimator.ofFloat(showProgress, target);
         showAnimator.addUpdateListener(a -> {

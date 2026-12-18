@@ -7,12 +7,19 @@ import android.content.Context;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
@@ -37,6 +44,8 @@ public class PlayerBarView extends FrameLayout implements NotificationCenter.Not
     private final PlayerIcon nextIcon = PlayerIcon.fill(PlayerIcon.NEXT, 22);
     private final PlayerIcon closeIcon = PlayerIcon.stroke(PlayerIcon.CLOSE, 20);
     private MessageObject current;
+    private final int touchSlopPx;
+    private final GlassPressDriver pressDriver;
 
     public PlayerBarView(Context context, Theme.ResourcesProvider resourcesProvider, Runnable onOpen, Runnable onClose) {
         super(context);
@@ -45,6 +54,16 @@ public class PlayerBarView extends FrameLayout implements NotificationCenter.Not
         setBackground(Theme.getSelectorDrawable(false));
         setOnClickListener(v -> onOpen.run());
         setContentDescription(getString(R.string.OEPlayerOpen));
+        touchSlopPx = Math.max(ViewConfiguration.get(context).getScaledTouchSlop(), dp(10));
+        pressDriver = new GlassPressDriver(this, (level, elastic) -> {
+            final float s = HeaderGlassMorphLogic.scaleForPill(level, getWidth(), getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+            if (getWidth() > 0 && getHeight() > 0) {
+                setPivotX(getWidth() * 0.5f);
+                setPivotY(getHeight() * 0.5f);
+            }
+            setScaleX(s);
+            setScaleY(s);
+        });
 
         cover = new CoverImage(context, 18);
         cover.setRadius(dp(10));
@@ -112,6 +131,25 @@ public class PlayerBarView extends FrameLayout implements NotificationCenter.Not
     }
 
     @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        final boolean eligible = LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+        pressDriver.onTouchEvent(ev, eligible, touchSlopPx);
+        final boolean handled = super.dispatchTouchEvent(ev);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            pressDriver.onTouchDispatchResult(handled);
+        }
+        return handled;
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull android.view.View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) {
+            pressDriver.settle();
+        }
+    }
+
+    @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -127,6 +165,7 @@ public class PlayerBarView extends FrameLayout implements NotificationCenter.Not
 
     @Override
     protected void onDetachedFromWindow() {
+        pressDriver.settle();
         super.onDetachedFromWindow();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             NotificationCenter nc = NotificationCenter.getInstance(a);

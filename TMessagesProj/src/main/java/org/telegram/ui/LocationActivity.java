@@ -51,6 +51,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
@@ -66,6 +67,9 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.view.NestedScrollingParent3;
 import androidx.core.view.NestedScrollingParentHelper;
 import androidx.core.view.ViewCompat;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -129,6 +133,9 @@ import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.chat.ChatInputViewsContainer;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
@@ -200,6 +207,11 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private FrameLayout mapBottomButtons;
     /** The list's sheet: frosted glass over the map, the map goes on under it. */
     private BlurredBackgroundDrawable sheetGlass;
+    private final ArrayList<GlassPressDriver> mapButtonPressDrivers = new ArrayList<>();
+    private SpringAnimation showAllSpring;
+    private float showAllProgress;
+    private float showAllPressLevel;
+    private GlassPressDriver showAllPressDriver;
     private final RectF sheetHandleRect = new RectF();
     /** The top of the sheet in the list and on the screen. */
     private int sheetTop;
@@ -339,6 +351,15 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public void onFragmentDestroy() {
+        for (int i = 0, n = mapButtonPressDrivers.size(); i < n; i++) {
+            mapButtonPressDrivers.get(i).settle();
+        }
+        mapButtonPressDrivers.clear();
+        if (showAllSpring != null) {
+            showAllSpring.cancel();
+            showAllSpring = null;
+        }
+        showAllPressDriver = null;
         super.onFragmentDestroy();
         if (mapSnapshot != null) {
             mapSnapshot.release();
@@ -579,8 +600,12 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         // the glass buttons under the header (their place is set with the insets) and over the bottom of the map
         final int mapButtonSize = MAP_BUTTON_DP + MAP_BUTTON_PADDING_DP * 2;
         mapTopButtons = new FrameLayout(context);
+        mapTopButtons.setClipChildren(false);
+        mapTopButtons.setClipToPadding(false);
         mapViewClip.addView(mapTopButtons, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
         mapBottomButtons = new FrameLayout(context);
+        mapBottomButtons.setClipChildren(false);
+        mapBottomButtons.setClipToPadding(false);
         final FrameLayout.LayoutParams bottomButtonsParams = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM);
         // 7dp between the glass and the top of the list's sheet
         bottomButtonsParams.bottomMargin = dp(SHEET_RADIUS_DP) + mapSheetTopOffset + dp(BaseFragmentSimpleGlass.PILLS_GAP_DP - MAP_BUTTON_PADDING_DP);
@@ -1323,8 +1348,66 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             .setPadding(dp(MAP_BUTTON_PADDING_DP))
             .setHeaderGlassLens(true);
         view.setBackground(glass);
-        ScaleStateListAnimator.apply(view);
+        if (LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()) {
+            view.setStateListAnimator(null);
+            final int slopPx = Math.max(ViewConfiguration.get(view.getContext()).getScaledTouchSlop(), dp(10));
+            final boolean isShowAll = view == showAllButton;
+            final GlassPressDriver driver = new GlassPressDriver(view, (level, elastic) -> {
+                glass.setElasticPressProgress(elastic);
+                if (isShowAll) {
+                    showAllPressLevel = level;
+                    applyShowAllTransform();
+                } else {
+                    if (view.getWidth() > 0 && view.getHeight() > 0) {
+                        view.setPivotX(view.getWidth() * 0.5f);
+                        view.setPivotY(view.getHeight() * 0.5f);
+                    }
+                    final float s = HeaderGlassMorphLogic.scaleForPill(level, view.getWidth(), view.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+                    view.setScaleX(s);
+                    view.setScaleY(s);
+                }
+            });
+            mapButtonPressDrivers.add(driver);
+            if (isShowAll) {
+                showAllPressDriver = driver;
+            }
+            view.setOnTouchListener((v, ev) -> {
+                driver.onTouchEvent(ev, LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled(), slopPx);
+                return false;
+            });
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    driver.settle();
+                }
+            });
+        } else {
+            ScaleStateListAnimator.apply(view);
+        }
         return glass;
+    }
+
+    private void applyShowAllTransform() {
+        if (showAllButton == null) return;
+        final float p = Math.max(0f, Math.min(1f, showAllProgress));
+        final float baseScale = 0.7f + 0.3f * p;
+        final float pressScale = LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()
+                ? HeaderGlassMorphLogic.scaleForPill(showAllPressLevel, showAllButton.getWidth(), showAllButton.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA)
+                : 1f;
+        final float scale = baseScale * pressScale;
+        if (showAllButton.getWidth() > 0 && showAllButton.getHeight() > 0) {
+            showAllButton.setPivotX(showAllButton.getWidth() * 0.5f);
+            showAllButton.setPivotY(showAllButton.getHeight() * 0.5f);
+        }
+        showAllButton.setAlpha(p);
+        showAllButton.setScaleX(scale);
+        showAllButton.setScaleY(scale);
+        if (p <= 0.001f && !Boolean.TRUE.equals(shownShowAllButton)) {
+            showAllButton.setVisibility(View.GONE);
+        }
     }
 
     /**
@@ -1613,12 +1696,45 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private void showShowAllButton(boolean show, boolean animated) {
         if (shownShowAllButton != null && shownShowAllButton == show) return;
         shownShowAllButton = show;
+        if (!show && showAllPressDriver != null) {
+            showAllPressDriver.settle();
+        }
+        final float target = show ? 1.0f : 0.0f;
         if (!animated) {
+            if (showAllSpring != null) {
+                showAllSpring.cancel();
+            }
+            showAllButton.animate().cancel();
+            showAllProgress = target;
             showAllButton.setVisibility(show ? View.VISIBLE : View.GONE);
-            showAllButton.setAlpha(show ? 1.0f : 0.0f);
-            showAllButton.setScaleX(show ? 1.0f : 0.7f);
-            showAllButton.setScaleY(show ? 1.0f : 0.7f);
+            applyShowAllTransform();
+        } else if (LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()) {
+            showAllButton.animate().cancel();
+            showAllButton.setVisibility(View.VISIBLE);
+            if (showAllSpring == null) {
+                final FloatValueHolder holder = new FloatValueHolder(showAllProgress);
+                showAllSpring = new SpringAnimation(holder);
+                showAllSpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
+                showAllSpring.addUpdateListener((animation, v, velocity) -> {
+                    showAllProgress = Math.max(0f, Math.min(1.06f, v));
+                    applyShowAllTransform();
+                });
+                showAllSpring.addEndListener((animation, canceled, v, velocity) -> {
+                    if (!canceled) {
+                        showAllProgress = Boolean.TRUE.equals(shownShowAllButton) ? 1f : 0f;
+                        applyShowAllTransform();
+                    }
+                });
+            }
+            showAllSpring.setStartValue(showAllProgress);
+            showAllSpring.setSpring(new SpringForce(target)
+                    .setStiffness(show ? 300f : 360f)
+                    .setDampingRatio(show ? 0.82f : 0.90f));
+            showAllSpring.animateToFinalPosition(target);
         } else {
+            if (showAllSpring != null) {
+                showAllSpring.cancel();
+            }
             showAllButton.setVisibility(View.VISIBLE);
             showAllButton.animate()
                 .alpha(show ? 1.0f : 0.0f)
@@ -1628,7 +1744,10 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 .setDuration(420)
                 .withEndAction(() -> {
                     if (!show) {
+                        showAllProgress = 0f;
                         showAllButton.setVisibility(View.GONE);
+                    } else {
+                        showAllProgress = 1f;
                     }
                 })
                 .start();
