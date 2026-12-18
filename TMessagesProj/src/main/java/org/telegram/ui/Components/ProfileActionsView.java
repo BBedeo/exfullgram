@@ -21,6 +21,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Layout;
 import android.view.HapticFeedbackConstants;
+import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
@@ -51,7 +52,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import app.exteraless.appearance.LiquidGlassTuning;
 import app.exteraless.appearance.glass.GlassTokens;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import tw.nekomimi.nekogram.NekoConfig;
 
 @SuppressLint("ViewConstructor")
@@ -155,7 +158,109 @@ public class ProfileActionsView extends View {
         invalidate();
     }
 
-    private void drawGlass(Canvas canvas, RectF rect, float radius, float alpha) {
+    private static final int MAX_PRESS_SLOTS = 8;
+    private final HeaderGlassMorphLogic.PressState glassPressState = new HeaderGlassMorphLogic.PressState(MAX_PRESS_SLOTS);
+    private final int[] pressSlotKeys = new int[MAX_PRESS_SLOTS];
+    private boolean pressFrameScheduled;
+    private long pressLastFrameNanos;
+    private final Choreographer.FrameCallback pressFrameCallback = this::onPressFrame;
+
+    {
+        java.util.Arrays.fill(pressSlotKeys, -1);
+    }
+
+    private boolean useSpringGlassPress() {
+        return glassFactory != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+    }
+
+    private int findOrAllocPressSlot(int key) {
+        int free = -1;
+        for (int i = 0; i < MAX_PRESS_SLOTS; i++) {
+            if (pressSlotKeys[i] == key) {
+                return i;
+            }
+            if (free < 0 && (pressSlotKeys[i] == -1 || (!glassPressState.isTargetPressed(i) && glassPressState.level(i) <= 0.0005f))) {
+                free = i;
+            }
+        }
+        if (free < 0) {
+            free = Math.floorMod(key, MAX_PRESS_SLOTS);
+        }
+        pressSlotKeys[free] = key;
+        return free;
+    }
+
+    private float getPressLevel(int key) {
+        for (int i = 0; i < MAX_PRESS_SLOTS; i++) {
+            if (pressSlotKeys[i] == key) {
+                return glassPressState.level(i);
+            }
+        }
+        return 0f;
+    }
+
+    private void setActionGlassPressed(int key, boolean pressed, boolean immediate) {
+        final int slot = findOrAllocPressSlot(key);
+        if (pressed) {
+            glassPressState.setPressed(slot, true);
+        } else if (immediate) {
+            glassPressState.releaseImmediate(slot);
+        } else {
+            glassPressState.setPressed(slot, false);
+        }
+        ensurePressFrame();
+    }
+
+    private void ensurePressFrame() {
+        if (pressFrameScheduled) {
+            return;
+        }
+        if (!isAttachedToWindow() || getVisibility() != VISIBLE || !useSpringGlassPress()) {
+            settleGlassPress();
+            return;
+        }
+        pressFrameScheduled = true;
+        pressLastFrameNanos = 0L;
+        Choreographer.getInstance().postFrameCallback(pressFrameCallback);
+    }
+
+    private void cancelPressFrame() {
+        if (pressFrameScheduled) {
+            pressFrameScheduled = false;
+            Choreographer.getInstance().removeFrameCallback(pressFrameCallback);
+        }
+        pressLastFrameNanos = 0L;
+    }
+
+    private void onPressFrame(long frameTimeNanos) {
+        pressFrameScheduled = false;
+        if (!isAttachedToWindow() || getVisibility() != VISIBLE || !useSpringGlassPress()) {
+            settleGlassPress();
+            return;
+        }
+        final float rawDt = pressLastFrameNanos == 0L ? (1f / 60f) : ((frameTimeNanos - pressLastFrameNanos) / 1_000_000_000f);
+        pressLastFrameNanos = frameTimeNanos;
+        final boolean alive = glassPressState.step(rawDt);
+        invalidate();
+        if (alive) {
+            pressFrameScheduled = true;
+            Choreographer.getInstance().postFrameCallback(pressFrameCallback);
+        } else {
+            pressLastFrameNanos = 0L;
+        }
+    }
+
+    private void settleGlassPress() {
+        cancelPressFrame();
+        final boolean hadLevel = glassPressState.isAnimating();
+        glassPressState.reset();
+        java.util.Arrays.fill(pressSlotKeys, -1);
+        if (hadLevel) {
+            invalidate();
+        }
+    }
+
+    private void drawGlass(Canvas canvas, RectF rect, float radius, float alpha, float elastic) {
         if (glassUsed == glass.size()) {
             glass.add(glassFactory.create(this, ProfileButtonsGlass.RIM_COLORS).setRadius(radius).setHeaderGlassLens(true));
             glassRadius.add(radius);
@@ -167,6 +272,7 @@ public class ProfileActionsView extends View {
         }
         glassUsed++;
         drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
+        drawable.setElasticPressProgress(elastic);
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
     }
@@ -352,9 +458,12 @@ public class ProfileActionsView extends View {
             }
             float rr = r;
             if (circles) {
-                // Liquid Glass: a circle at the top of the cell, the caption goes under it
-                final float dd = getCircleSize(action) * fraction * action.getScale();
-                AndroidUtilities.rectTmp.set(action.rect.centerX() - dd / 2f, action.rect.top, action.rect.centerX() + dd / 2f, action.rect.top + dd);
+                // Liquid Glass: a circle at the top of the cell, the caption goes under it.
+                // Scale press lift radially around the circle center so glass never drops into the caption.
+                final float baseDd = getCircleSize(action) * fraction;
+                final float dd = baseDd * action.getScale();
+                final float cy = useSpringGlassPress() ? (action.rect.top + baseDd * 0.5f) : (action.rect.top + dd * 0.5f);
+                AndroidUtilities.rectTmp.set(action.rect.centerX() - dd / 2f, cy - dd / 2f, action.rect.centerX() + dd / 2f, cy + dd / 2f);
                 rr = dd / 2f;
             } else {
                 AndroidUtilities.rectTmp.set(action.rect);
@@ -366,12 +475,14 @@ public class ProfileActionsView extends View {
             if (action.key == hiddenKey) {
                 // its menu's glass is drawn over it, grown out of the circle; the circle itself comes back under the closing menu
                 if (hiddenReveal > 0.001f && glassFactory != null) {
-                    drawGlass(canvas, AndroidUtilities.rectTmp, rr, action.getAlpha() * alphaFraction1 * hiddenReveal);
+                    drawGlass(canvas, AndroidUtilities.rectTmp, rr, action.getAlpha() * alphaFraction1 * hiddenReveal, 0f);
                 }
                 continue;
             }
             if (glassFactory != null) {
-                drawGlass(canvas, AndroidUtilities.rectTmp, rr, action.getAlpha() * alphaFraction1);
+                final float elastic = useSpringGlassPress()
+                        ? HeaderGlassMorphLogic.elasticPressProgress(getPressLevel(action.key)) : 0f;
+                drawGlass(canvas, AndroidUtilities.rectTmp, rr, action.getAlpha() * alphaFraction1, elastic);
                 continue;
             }
             int wasAlpha = paint.getAlpha();
@@ -496,11 +607,17 @@ public class ProfileActionsView extends View {
         alpha *= action.getAlpha();
         final float cx = action.rect.centerX();
         final boolean circles = GlassTokens.isActive();
+        final boolean radialCirclePress = circles && useSpringGlassPress();
         // the circles collapse towards their top edge
         final float cy = circles ? action.rect.top : action.rect.centerY();
-        fraction *= action.getScale();
-        canvas.scale(fraction, fraction, cx, cy);
-        canvas.clipRect(action.rect.left, action.rect.top, action.rect.right, action.rect.bottom + (circles ? ypadding : 0f));
+        final float pressScale = action.getScale();
+        final float outerScale = radialCirclePress ? fraction : (fraction * pressScale);
+        canvas.scale(outerScale, outerScale, cx, cy);
+        final float clipPad = radialCirclePress && pressScale > 1.0005f
+                ? Math.max(0f, getCircleSize(action) * (pressScale - 1f) * 0.5f + dp(2))
+                : 0f;
+        canvas.clipRect(action.rect.left - clipPad, action.rect.top - clipPad,
+                action.rect.right + clipPad, action.rect.bottom + (circles ? ypadding : 0f));
 
         updateBounds(action);
 
@@ -520,6 +637,9 @@ public class ProfileActionsView extends View {
             canvas.translate(0, action.iconTranslationY);
         }
 
+        if (radialCirclePress && pressScale > 1.0005f) {
+            canvas.scale(pressScale, pressScale, cx, action.rect.top + getCircleSize(action) * 0.5f);
+        }
         if (action.iconScale != 1f) {
             canvas.scale(action.iconScale, action.iconScale, action.bounds.centerX(), action.bounds.centerY());
         }
@@ -680,6 +800,7 @@ public class ProfileActionsView extends View {
         if (eventAction == MotionEvent.ACTION_DOWN) {
             hit = null;
             cancelDragOpen();
+            final boolean springPress = useSpringGlassPress();
             int c = actions.size();
             for (int i = 0; i < c; i++) {
                 Action a = actions.get(i);
@@ -688,7 +809,11 @@ public class ProfileActionsView extends View {
                     downX = x;
                     downY = y;
                     downTime = System.currentTimeMillis();
-                    hit.bounce.setPressed(true);
+                    if (springPress) {
+                        setActionGlassPressed(hit.key, true, false);
+                    } else {
+                        hit.bounce.setPressed(true);
+                    }
                     if (dragMenuHandler != null && dragMenuHandler.canDrag(a.key)) {
                         final Action held = a;
                         dragOpenRunnable = () -> {
@@ -698,7 +823,11 @@ public class ProfileActionsView extends View {
                             }
                             dragKey = held.key;
                             dragActive = true;
-                            held.bounce.setPressed(false);
+                            if (useSpringGlassPress()) {
+                                setActionGlassPressed(held.key, false, true);
+                            } else {
+                                held.bounce.setPressed(false);
+                            }
                             hit = null;
                             if (getParent() != null) {
                                 getParent().requestDisallowInterceptTouchEvent(true);
@@ -710,23 +839,29 @@ public class ProfileActionsView extends View {
                         };
                         AndroidUtilities.runOnUIThread(dragOpenRunnable, 200);
                     }
-//                    try {
-//                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
-//                    } catch (Exception ignore) {}
                     break;
                 }
             }
         } else if (eventAction == MotionEvent.ACTION_MOVE) {
             if (hit != null) {
-                if (Math.abs(x - downX) > 20 || Math.abs(y - downY) > 20) {
-                    hit.bounce.setPressed(false);
+                final float slop = dp(10);
+                if (Math.abs(x - downX) > slop || Math.abs(y - downY) > slop) {
+                    if (useSpringGlassPress()) {
+                        setActionGlassPressed(hit.key, false, true);
+                    } else {
+                        hit.bounce.setPressed(false);
+                    }
                     hit = null;
                 }
             }
         } else if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
             cancelDragOpen();
             if (hit != null) {
-                hit.bounce.setPressed(false);
+                if (useSpringGlassPress()) {
+                    setActionGlassPressed(hit.key, false, eventAction == MotionEvent.ACTION_CANCEL);
+                } else {
+                    hit.bounce.setPressed(false);
+                }
                 if (eventAction == MotionEvent.ACTION_UP && hit.rect.contains(x, y)) {
                     if (System.currentTimeMillis() - downTime > 250) {
                         try {
@@ -760,6 +895,23 @@ public class ProfileActionsView extends View {
             }
         }
         return hit != null;
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) {
+            cancelDragOpen();
+            settleGlassPress();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelDragOpen();
+        settleGlassPress();
+        hit = null;
     }
 
     @Override
@@ -1192,7 +1344,9 @@ public class ProfileActionsView extends View {
         final RectF prevRect = new RectF();
         final RectF rect = new RectF();
 
-        private final AnimatedFloat positionFraction = new AnimatedFloat(ProfileActionsView.this, 0, 250, CubicBezierInterpolator.DEFAULT);
+        private final AnimatedFloat positionFraction = new AnimatedFloat(ProfileActionsView.this, 0,
+                GlassTokens.isActive() && LiquidGlassTuning.motionEnabled() ? 300 : 250,
+                GlassTokens.isActive() && LiquidGlassTuning.motionEnabled() ? CubicBezierInterpolator.EASE_OUT_QUINT : CubicBezierInterpolator.DEFAULT);
         private final RectF to = new RectF();
         private final RectF from = new RectF();
 
@@ -1381,7 +1535,12 @@ public class ProfileActionsView extends View {
         }
 
         public float getScale() {
-            return bounce.getScale(app.exteraless.appearance.LiquidGlassTuning.motionEnabled() ? 0.085f : 0.04f);
+            if (useSpringGlassPress()) {
+                final float w = GlassTokens.isActive() ? getCircleSize(this) : rect.width();
+                final float h = GlassTokens.isActive() ? getCircleSize(this) : rect.height();
+                return HeaderGlassMorphLogic.scaleForPill(getPressLevel(key), w, h, HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+            }
+            return bounce.getScale(LiquidGlassTuning.motionEnabled() ? 0.085f : 0.04f);
         }
 
         public void update(ActionButton button) {

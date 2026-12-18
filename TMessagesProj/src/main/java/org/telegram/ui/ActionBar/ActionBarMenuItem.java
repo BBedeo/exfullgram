@@ -2136,11 +2136,13 @@ public class ActionBarMenuItem extends FrameLayout {
                     }
                     int width;
                     if (!LocaleController.isRTL) {
+                        final int pillInset = (parentMenu != null && parentMenu.parentActionBar != null
+                                && parentMenu.parentActionBar.isSearchPillHost()) ? AndroidUtilities.dp(12) : 0;
                         if (searchFieldCaption.getVisibility() == VISIBLE) {
                             measureChildWithMargins(searchFieldCaption, widthMeasureSpec, MeasureSpec.getSize(widthMeasureSpec) / 2, heightMeasureSpec, 0);
-                            width = searchFieldCaption.getMeasuredWidth() + AndroidUtilities.dp(4);
+                            width = pillInset + searchFieldCaption.getMeasuredWidth() + AndroidUtilities.dp(4);
                         } else {
-                            width = 0;
+                            width = pillInset;
                         }
                         int minWidth = MeasureSpec.getSize(widthMeasureSpec);
                         ignoreRequestLayout = true;
@@ -2181,10 +2183,16 @@ public class ActionBarMenuItem extends FrameLayout {
                     if (LocaleController.isRTL) {
                         x = 0;
                     } else {
+                        final int pillInset = (parentMenu != null && parentMenu.parentActionBar != null
+                                && parentMenu.parentActionBar.isSearchPillHost()) ? AndroidUtilities.dp(18) : 0;
                         if (searchFieldCaption.getVisibility() == VISIBLE) {
-                            x = searchFieldCaption.getMeasuredWidth() + AndroidUtilities.dp(4);
+                            if (pillInset > 0) {
+                                searchFieldCaption.layout(pillInset, searchFieldCaption.getTop(),
+                                        pillInset + searchFieldCaption.getMeasuredWidth(), searchFieldCaption.getBottom());
+                            }
+                            x = pillInset + searchFieldCaption.getMeasuredWidth() + AndroidUtilities.dp(4);
                         } else {
-                            x = 0;
+                            x = pillInset;
                         }
                     }
                     if (searchFilterLayout.getVisibility() == VISIBLE) {

@@ -13,6 +13,8 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
 import org.telegram.messenger.R;
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassMorphMath;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.RLottieDrawable;
 
@@ -36,6 +38,8 @@ public class SimpleActionBarMenu extends LinearLayout {
         this.isActionMode = isActionMode;
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        setClipChildren(false);
+        setClipToPadding(false);
     }
 
     public SimpleActionBarMenuItem addItem(int id, int icon) {
@@ -322,8 +326,11 @@ public class SimpleActionBarMenu extends LinearLayout {
             }
             visibilityFactor = factor;
             this.pillScale = pillScale;
-            view.setAlpha(baseAlpha * factor);
-            final float scale = Math.min(lerp(0.6f, 1f, factor), pillScale);
+            final boolean liquidMotion = LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+            final float drawAlpha = liquidMotion ? GlassMorphMath.smoothstep(0f, 0.78f, factor) : factor;
+            view.setAlpha(baseAlpha * drawAlpha);
+            final float minScale = liquidMotion ? 0.55f : 0.6f;
+            final float scale = Math.min(lerp(minScale, 1f, factor), pillScale);
             view.setScaleX(scale);
             view.setScaleY(scale);
         }

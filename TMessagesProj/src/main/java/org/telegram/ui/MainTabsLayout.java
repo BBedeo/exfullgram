@@ -634,9 +634,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         final float verticalPullSquish = Math.min(dp(4.2f), Math.abs(pullY) * .14f);
         final float pullShiftY = dp(2.2f) * (float) Math.tanh(pullY / dp(24f));
         final float glideLift = Math.min(1f, totalStretch / dp(7.0f));
-        // lifted, the pill leaves the bar by 4.5 dp above and below, but never its own view: the lens layer ends there
+        // lifted, the pill leaves the bar by 4.5 dp above and below without clamping its rounded cap flat
         final float raiseY = Math.max(0f,
-                Math.min(getHeight(), getHeight() - 2 * MainTabsUiHelper.getBackgroundInset() + dp(9)) - availableHeight);
+                getHeight() - 2 * MainTabsUiHelper.getBackgroundInset() + dp(9) - availableHeight);
         // as wide as iOS lifts it: a held label such as «Настройки» stays clear of the bending rim
         final float raiseX = dp(26);
         final float glideSwell = glideLift * dp(2.4f);
@@ -705,11 +705,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
         final float top = cy - height * .5f;
         final float bottom = cy + height * .5f;
-        selectorRect.set(
-                finalLeft,
-                Math.max(0f, top),
-                finalRight,
-                Math.min(getHeight(), bottom));
+        selectorRect.set(finalLeft, top, finalRight, bottom);
         final float motionDir = leftOverscroll > .1f ? -1f : (rightOverscroll > .1f ? 1f : direction);
         final float motionMag = Math.min(1f, Math.max(totalStretch / dp(16), edgeOverscroll / dp(11)));
         elasticGlassPill.draw(canvas, selectorRect, elasticPillGlass,
@@ -860,33 +856,39 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             }
             final int w = getWidth();
             final int h = getHeight();
-            tabsContentNode.setPosition(0, 0, w, h);
+            final int pad = dp(24);
+            final int nodeW = w + pad * 2;
+            final int nodeH = h + pad * 2;
+            tabsContentNode.setPosition(0, 0, nodeW, nodeH);
             final Canvas contentCanvas = tabsContentNode.beginRecording();
+            contentCanvas.translate(pad, pad);
             super.dispatchDraw(contentCanvas);
             tabsContentNode.endRecording();
 
             final float cx = selectorRect.centerX();
             final float cy = selectorRect.centerY();
+            final float scx = cx + pad;
+            final float scy = cy + pad;
             final float hw = selectorRect.width() * .5f;
             final float hh = selectorRect.height() * .5f;
             final float press = Math.max(elasticGlassPill.getOpticalPress(), elasticPressValue);
             final float motion = elasticGlassPill.getLightPhase();
             // the icons bend only while the pill is lifted or travels: at rest the labels stay straight
             final float lift = Math.min(1f, Math.max(press, Math.abs(motion) * 1.15f));
-            if (Math.abs(lastPillShaderCx - cx) > .15f
-                    || Math.abs(lastPillShaderCy - cy) > .15f
+            if (Math.abs(lastPillShaderCx - scx) > .15f
+                    || Math.abs(lastPillShaderCy - scy) > .15f
                     || Math.abs(lastPillShaderW - hw) > .15f
                     || Math.abs(lastPillShaderH - hh) > .15f
                     || Math.abs(lastPillShaderPress - press) > .01f
                     || Math.abs(lastPillShaderMotion - motion) > .01f
                     || Float.isNaN(lastPillShaderCx)) {
-                lastPillShaderCx = cx;
-                lastPillShaderCy = cy;
+                lastPillShaderCx = scx;
+                lastPillShaderCy = scy;
                 lastPillShaderW = hw;
                 lastPillShaderH = hh;
                 lastPillShaderPress = press;
                 lastPillShaderMotion = motion;
-                pillContentShader.setFloatUniform("center", cx, cy);
+                pillContentShader.setFloatUniform("center", scx, scy);
                 pillContentShader.setFloatUniform("size", hw, hh);
                 if (engine) {
                     // the iOS 26 lens, apart from the glass sliders: a narrow rim that reaches far inwards
@@ -906,8 +908,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             RenderNode lensContent = tabsContentNode;
             final float tabScale = engine ? 1f + .1f * lift : 1f;
             if (tabScale > 1.001f) {
-                pillTabsNode.setPosition(0, 0, w, h);
+                pillTabsNode.setPosition(0, 0, nodeW, nodeH);
                 final Canvas tabsCanvas = pillTabsNode.beginRecording();
+                tabsCanvas.translate(pad, pad);
                 lensTabScale = tabScale;
                 try {
                     super.dispatchDraw(tabsCanvas);
@@ -918,7 +921,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 lensContent = pillTabsNode;
             }
 
-            pillRefractNode.setPosition(0, 0, w, h);
+            pillRefractNode.setPosition(0, 0, nodeW, nodeH);
             final Canvas refractCanvas = pillRefractNode.beginRecording();
             refractCanvas.drawRenderNode(lensContent);
             pillRefractNode.endRecording();
@@ -929,11 +932,13 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
             canvas.save();
             canvas.clipOutPath(pillClipPath);
+            canvas.translate(-pad, -pad);
             canvas.drawRenderNode(tabsContentNode);
             canvas.restore();
 
             canvas.save();
             canvas.clipPath(pillClipPath);
+            canvas.translate(-pad, -pad);
             canvas.drawRenderNode(pillRefractNode);
             canvas.restore();
             return true;
@@ -1317,8 +1322,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     }
 
     private void checkLayerType() {
-        final int layerType = Math.abs(getScaleX() - 1f) < 0.0001f && Math.abs(getScaleY() - 1f) < 0.0001f ?
-            View.LAYER_TYPE_NONE : View.LAYER_TYPE_HARDWARE;
+        final int layerType = MainTabsUiHelper.isElasticTabPill()
+                || (Math.abs(getScaleX() - 1f) < 0.0001f && Math.abs(getScaleY() - 1f) < 0.0001f)
+                ? View.LAYER_TYPE_NONE : View.LAYER_TYPE_HARDWARE;
 
         if (getLayerType() != layerType) {
             setLayerType(layerType, null);

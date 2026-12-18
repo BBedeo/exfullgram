@@ -41,7 +41,10 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 
+import app.exteraless.appearance.LiquidGlassTuning;
 import app.exteraless.appearance.glass.GlassTokens;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import xyz.nextalone.nagram.NaConfig;
 
 public class ProfileMusicView extends View {
@@ -121,6 +124,11 @@ public class ProfileMusicView extends View {
     private final Path clipPath = new Path();
 
     private final ButtonBounce bounce = new ButtonBounce(this);
+    private boolean glassPressed;
+
+    private boolean useSpringGlassPress() {
+        return glass != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+    }
 
     public ProfileMusicView(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -290,6 +298,11 @@ public class ProfileMusicView extends View {
     @Nullable
     private BlurredBackgroundDrawable glass;
     private float glassRadius;
+    private final GlassPressDriver glassPressDriver = new GlassPressDriver(this, (level, elastic) -> {
+        if (glass != null) {
+            glass.setElasticPressProgress(elastic);
+        }
+    });
 
     /** The pill on glass, see {@link ProfileButtonsGlass#actionsFactory}. */
     public void setGlassFactory(@Nullable BlurredBackgroundDrawableViewFactory factory) {
@@ -318,41 +331,103 @@ public class ProfileMusicView extends View {
         invalidate();
     }
 
+    private void releaseGlassPress() {
+        final MotionEvent cancel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
+        try {
+            glassPressDriver.onTouchEvent(cancel, true, dp(6));
+        } finally {
+            cancel.recycle();
+        }
+    }
+
     private boolean longPressed;
     private final Runnable longPressRunnable = () -> {
-        if (bounce.isPressed()) {
+        if (glassPressed || bounce.isPressed()) {
             longPressed = true;
+            glassPressed = false;
             bounce.setPressed(false);
+            if (useSpringGlassPress()) {
+                releaseGlassPress();
+            }
             performLongClick();
         }
     };
 
     @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) {
+            removeCallbacks(longPressRunnable);
+            glassPressed = false;
+            glassPressDriver.settle();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(longPressRunnable);
+        glassPressed = false;
+        glassPressDriver.settle();
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         final float alpha = Utilities.clamp01((currentHeight) / dp(21));
-        if (alpha <= 0) return false;
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+        if (alpha <= 0) {
+            if (glassPressed || glassPressDriver.isAnimating()) {
+                glassPressed = false;
+                removeCallbacks(longPressRunnable);
+                glassPressDriver.settle();
+            }
+            return false;
+        }
+        final boolean springPress = useSpringGlassPress();
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
             longPressed = false;
-            bounce.setPressed(rect.contains(event.getX(), event.getY()));
-            if (bounce.isPressed() && isLongClickable()) {
+            final boolean inside = rect.contains(event.getX(), event.getY());
+            if (springPress) {
+                glassPressed = inside;
+                bounce.setPressed(false);
+                glassPressDriver.onTouchEvent(event, inside, dp(6));
+                glassPressDriver.onTouchDispatchResult(inside);
+            } else {
+                glassPressed = false;
+                bounce.setPressed(inside);
+            }
+            if ((springPress ? glassPressed : bounce.isPressed()) && isLongClickable()) {
                 postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout());
             }
-        } else if (event.getAction() == MotionEvent.ACTION_MOVE && bounce.isPressed()) {
+        } else if (action == MotionEvent.ACTION_MOVE && (springPress ? glassPressed : bounce.isPressed())) {
             if (!rect.contains(event.getX(), event.getY())) {
+                glassPressed = false;
                 bounce.setPressed(false);
                 removeCallbacks(longPressRunnable);
+                if (springPress) {
+                    releaseGlassPress();
+                }
             }
-        } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            glassPressed = false;
             bounce.setPressed(false);
             removeCallbacks(longPressRunnable);
-        } else if (event.getAction() == MotionEvent.ACTION_UP) {
+            if (springPress) {
+                glassPressDriver.onTouchEvent(event, true, dp(6));
+            }
+        } else if (action == MotionEvent.ACTION_UP) {
             removeCallbacks(longPressRunnable);
-            if (bounce.isPressed() && !longPressed) {
+            final boolean wasPressed = springPress ? glassPressed : bounce.isPressed();
+            if (wasPressed && !longPressed) {
                 performClick();
             }
+            glassPressed = false;
             bounce.setPressed(false);
+            if (springPress) {
+                glassPressDriver.onTouchEvent(event, true, dp(6));
+            }
         }
-        return bounce.isPressed() || longPressed;
+        return (springPress ? glassPressed : bounce.isPressed()) || longPressed;
     }
 
     protected float getContentWidth(float maxWidth) {
@@ -399,7 +474,12 @@ public class ProfileMusicView extends View {
         if (this.author == null || this.title == null) return;
 
         final float alpha = Utilities.clamp01((currentHeight) / dp(21));
-        final float scale = bounce.getScale(0.02f);
+        final float scale;
+        if (useSpringGlassPress()) {
+            scale = HeaderGlassMorphLogic.scaleForPill(glassPressDriver.getLevel(), rect.width(), rect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+        } else {
+            scale = bounce.getScale(0.02f);
+        }
         if (alpha <= 0) {
             if (glass != null) {
                 glass.setAlpha(0);

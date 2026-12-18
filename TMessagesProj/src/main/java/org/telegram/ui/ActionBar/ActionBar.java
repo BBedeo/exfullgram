@@ -745,14 +745,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (child == menu && openMenuItem != null && isMenuPillInOverlay()) {
             return true;
         }
-        if (child == menu && menuWidthSpring != null && menuWidthSpring.isRunning()
-                && isSearchPill() && !glassMenuRestRect.isEmpty() && hasSearchItemInMenu()) {
+        if (child == menu && !glassMenuRestRect.isEmpty() && hasSearchItemInMenu()
+                && ((menuWidthSpring != null && menuWidthSpring.isRunning() && isSearchPill())
+                        || (!isSearchFieldVisible && compactGlassTitlePill && glassDrawableMenu != null))) {
             // Поле поиска разложено на всю ширину сразу, а стеклянная пилюля дорастает до неё
-            // пружиной. Подрезаем меню по пилюле и подтягиваем его так, чтобы левый край поля
-            // шёл за левым краем стекла: поле раскрывается вместе с пилюлей, а не вылезает
-            // за неё на кадр раньше (как SimpleActionBar#drawChild для searchLayout).
-            final int fieldLeft = Math.round(child.getX() + menu.getSearchItemLeft());
-            final int shift = Math.max(0, glassMenuRestRect.left - fieldLeft);
+            // пружиной. Подрезаем меню по пилюле и (при раскрытии) подтягиваем его так, чтобы левый
+            // край поля шёл за левым краем стекла. При закрытии не сдвигаем меню, чтобы иконки
+            // оставались на месте, пока затухающий текст поиска скрывается за сжимающейся пилюлей.
+            final int shift = isSearchFieldVisible
+                    ? Math.max(0, glassMenuRestRect.left - Math.round(child.getX() + menu.getSearchItemLeft()))
+                    : 0;
             canvas.save();
             if (shouldClipChild(child)) {
                 canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0), getMeasuredWidth(), getMeasuredHeight());
@@ -3605,6 +3607,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
      * другие экраны BaseFragmentSimpleGlass). В чатах пилюля принадлежит аватару и заголовку,
      * поэтому поиск её не трогает.
      */
+    boolean isSearchPillHost() {
+        return glassMode && chatAvatarContainer == null && compactGlassTitlePill;
+    }
+
     private boolean isSearchPill() {
         return glassMode && isSearchFieldVisible && chatAvatarContainer == null
                 && compactGlassTitlePill && glassDrawableMenu != null;

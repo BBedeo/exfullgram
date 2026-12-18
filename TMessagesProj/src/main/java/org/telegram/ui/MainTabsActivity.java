@@ -345,8 +345,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 try {
                     canvas.drawColor(getEstBackgroundColor());
                     final int stripTop = tabsCapturePosition.bottom > tabsCapturePosition.top
-                            ? Math.max(0, (int) tabsCapturePosition.top - dp(24))
-                            : Math.max(0, height - dp(120));
+                            ? Math.max(0, (int) tabsCapturePosition.top - dp(36))
+                            : Math.max(0, height - dp(132));
                     // down to the screen edge: while a chat opens the bar slides down (tabsViewWrapper translationY)
                     // and the lens must not run off the strip onto the flat background colour
                     final int stripBottom = height;
@@ -383,6 +383,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     protected FrameLayout createContentView(Context context) {
         return new FrameLayout(context) {
+            {
+                // ViewPagerFixed keeps clipChildren=true; allow lifted glass pill & swell to extend past tabsView.
+                setClipChildren(false);
+                setClipToPadding(false);
+            }
+
             @RequiresApi(api = Build.VERSION_CODES.O)
             @Override
             public void onDescendantInvalidated(@NonNull View child, @NonNull View target) {

@@ -17,6 +17,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.Choreographer;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -44,6 +45,8 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import org.telegram.utils.glass.source.GlassSourceCrossfade;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
@@ -67,6 +70,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private static final int ANIMATOR_MENU_PRESSED = 4;
     private static final int ANIMATOR_DONE_PRESSED = 5;
     private static final int ANIMATOR_TITLE_PRESSED = 6;
+    private static final int PRESS_BACK = 0;
+    private static final int PRESS_MENU = 1;
+    private static final int PRESS_DONE = 2;
+    private static final int PRESS_TITLE = 3;
 
     final Theme.ResourcesProvider resourcesProvider;
 
@@ -105,6 +112,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private boolean menuPressActive;
     private boolean donePressActive;
     private boolean titlePressActive;
+    private final HeaderGlassMorphLogic.PressState glassPressState = new HeaderGlassMorphLogic.PressState(4);
+    private int pressActivePointerId = MotionEvent.INVALID_POINTER_ID;
+    private boolean pressFrameScheduled;
+    private long pressLastFrameNanos;
+    private final Choreographer.FrameCallback pressFrameCallback = this::onPressFrame;
     private BlurredBackgroundDrawableViewFactory glassFactory;
     private BlurredBackgroundColorProvider glassColorProvider;
     /** The glass of the buttons over a colored header (a profile); the menus stay on {@link #glassColorProvider}. */
@@ -331,6 +343,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     public void setMenuOverlay(@Nullable SimpleActionBarMenuOverlay overlay, @Nullable ActionBarMenuItem item) {
         openMenuOverlay = overlay;
         openMenuItem = item;
+        if (isMenuPillInOverlay()) {
+            menuPressActive = false;
+            glassPressState.releaseImmediate(PRESS_MENU);
+            menuPressAnimator.setValue(false, false);
+        }
         invalidate();
     }
 
@@ -392,15 +409,99 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 && y >= rect.top - slop && y <= rect.bottom + slop;
     }
 
-    private void clearGlassPress() {
+    private boolean useSpringGlassPress() {
+        return LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+    }
+
+    private float getPillPressLevel(int slot, BoolAnimator fallback) {
+        if (!LiquidGlassTuning.motionEnabled()) {
+            return 0f;
+        }
+        return LiquidGlassTuning.isActive() ? glassPressState.level(slot) : fallback.getFloatValue();
+    }
+
+    private void ensurePressFrame() {
+        if (pressFrameScheduled) {
+            return;
+        }
+        if (!attached || getVisibility() != VISIBLE || !useSpringGlassPress()) {
+            settleGlassPress();
+            return;
+        }
+        pressFrameScheduled = true;
+        pressLastFrameNanos = 0L;
+        Choreographer.getInstance().postFrameCallback(pressFrameCallback);
+    }
+
+    private void cancelPressFrame() {
+        if (pressFrameScheduled) {
+            pressFrameScheduled = false;
+            Choreographer.getInstance().removeFrameCallback(pressFrameCallback);
+        }
+        pressLastFrameNanos = 0L;
+    }
+
+    private void onPressFrame(long frameTimeNanos) {
+        pressFrameScheduled = false;
+        if (!attached || getVisibility() != VISIBLE || !useSpringGlassPress()) {
+            settleGlassPress();
+            return;
+        }
+        final float rawDt = pressLastFrameNanos == 0L ? (1f / 60f) : ((frameTimeNanos - pressLastFrameNanos) / 1_000_000_000f);
+        pressLastFrameNanos = frameTimeNanos;
+        final boolean alive = glassPressState.step(rawDt);
+        invalidate();
+        if (alive) {
+            pressFrameScheduled = true;
+            Choreographer.getInstance().postFrameCallback(pressFrameCallback);
+        } else {
+            pressLastFrameNanos = 0L;
+        }
+    }
+
+    private void clearGlassPress(boolean immediate) {
         backPressActive = false;
         menuPressActive = false;
         donePressActive = false;
         titlePressActive = false;
-        backPressAnimator.setValue(false, true);
-        menuPressAnimator.setValue(false, true);
-        donePressAnimator.setValue(false, true);
-        titlePressAnimator.setValue(false, true);
+        pressActivePointerId = MotionEvent.INVALID_POINTER_ID;
+        if (useSpringGlassPress()) {
+            glassPressState.releaseAll(immediate);
+            if (glassPressState.isAnimating()) {
+                ensurePressFrame();
+            }
+        } else {
+            backPressAnimator.setValue(false, true);
+            menuPressAnimator.setValue(false, true);
+            donePressAnimator.setValue(false, true);
+            titlePressAnimator.setValue(false, true);
+        }
+    }
+
+    private void clearGlassPress() {
+        clearGlassPress(false);
+    }
+
+    private void settleGlassPress() {
+        cancelPressFrame();
+        backPressActive = false;
+        menuPressActive = false;
+        donePressActive = false;
+        titlePressActive = false;
+        pressActivePointerId = MotionEvent.INVALID_POINTER_ID;
+        final boolean hadLevel = glassPressState.isAnimating()
+                || glassPressState.level(PRESS_BACK) > 0f
+                || glassPressState.level(PRESS_MENU) > 0f
+                || glassPressState.level(PRESS_DONE) > 0f
+                || glassPressState.level(PRESS_TITLE) > 0f;
+        glassPressState.reset();
+        backPressAnimator.setValue(false, false);
+        menuPressAnimator.setValue(false, false);
+        donePressAnimator.setValue(false, false);
+        titlePressAnimator.setValue(false, false);
+        if (hadLevel) {
+            invalidate();
+        }
     }
 
     @Override
@@ -427,11 +528,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBackRect.set(cx - hw, cy - hh, cx + hw, cy + hh);
-            final float press = motionEnabled ? backPressAnimator.getFloatValue() : 0f;
-            final float swell = dp(2.4f) * press;
-            glassBack.setBounds((int) (glassBackRect.left - swell) - p, (int) (glassBackRect.top - swell) - p,
-                    (int) (glassBackRect.right + swell) + p, (int) (glassBackRect.bottom + swell) + p);
-            glassBack.setElasticPressProgress(press * 0.88f);
+            final float press = getPillPressLevel(PRESS_BACK, backPressAnimator);
+            final float pressScale = HeaderGlassMorphLogic.scaleForPill(press, glassBackRect.width(), glassBackRect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+            final float swellX = glassBackRect.width() * 0.5f * (pressScale - 1f);
+            final float swellY = glassBackRect.height() * 0.5f * (pressScale - 1f);
+            glassBack.setBounds((int) (glassBackRect.left - swellX) - p, (int) (glassBackRect.top - swellY) - p,
+                    (int) (glassBackRect.right + swellX) + p, (int) (glassBackRect.bottom + swellY) + p);
+            glassBack.setElasticPressProgress(HeaderGlassMorphLogic.elasticPressProgress(press));
             glassBack.setAlpha((int) (255 * backButton.getAlpha()));
             glassBack.draw(canvas);
         } else {
@@ -442,11 +545,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float cx = doneButton.getX() + doneButton.getWidth() / 2f, cy = doneButton.getY() + doneButton.getHeight() / 2f;
             final float hw = doneButton.getWidth() / 2f * doneButton.getScaleX(), hh = doneButton.getHeight() / 2f * doneButton.getScaleY();
             glassDoneRect.set(cx - hw, cy - hh, cx + hw, cy + hh);
-            final float press = motionEnabled ? donePressAnimator.getFloatValue() : 0f;
-            final float swell = dp(2.4f) * press;
-            glassDone.setBounds((int) (glassDoneRect.left - swell) - p, (int) (glassDoneRect.top - swell) - p,
-                    (int) (glassDoneRect.right + swell) + p, (int) (glassDoneRect.bottom + swell) + p);
-            glassDone.setElasticPressProgress(press * 0.88f);
+            final float press = getPillPressLevel(PRESS_DONE, donePressAnimator);
+            final float pressScale = HeaderGlassMorphLogic.scaleForPill(press, glassDoneRect.width(), glassDoneRect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+            final float swellX = glassDoneRect.width() * 0.5f * (pressScale - 1f);
+            final float swellY = glassDoneRect.height() * 0.5f * (pressScale - 1f);
+            glassDone.setBounds((int) (glassDoneRect.left - swellX) - p, (int) (glassDoneRect.top - swellY) - p,
+                    (int) (glassDoneRect.right + swellX) + p, (int) (glassDoneRect.bottom + swellY) + p);
+            glassDone.setElasticPressProgress(HeaderGlassMorphLogic.elasticPressProgress(press));
             glassDone.setAlpha((int) (255 * doneButton.getAlpha()));
             glassDone.draw(canvas);
         } else {
@@ -458,11 +563,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             if (titleAlpha > 0 && !titlePillRect.isEmpty()) {
                 final float radius = Math.min(dp(23), titlePillRect.height() / 2f);
                 glassTitle.setRadius(radius);
-                final float press = motionEnabled ? titlePressAnimator.getFloatValue() : 0f;
-                final float swell = dp(2.2f) * press;
-                glassTitle.setBounds((int) (titlePillRect.left - swell) - p, (int) (titlePillRect.top - swell) - p,
-                        (int) (titlePillRect.right + swell) + p, (int) (titlePillRect.bottom + swell) + p);
-                glassTitle.setElasticPressProgress(press * 0.85f);
+                final float press = getPillPressLevel(PRESS_TITLE, titlePressAnimator);
+                final float pressScale = HeaderGlassMorphLogic.scaleForPill(press, titlePillRect.width(), titlePillRect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+                final float swellX = titlePillRect.width() * 0.5f * (pressScale - 1f);
+                final float swellY = titlePillRect.height() * 0.5f * (pressScale - 1f);
+                glassTitle.setBounds((int) (titlePillRect.left - swellX) - p, (int) (titlePillRect.top - swellY) - p,
+                        (int) (titlePillRect.right + swellX) + p, (int) (titlePillRect.bottom + swellY) + p);
+                glassTitle.setElasticPressProgress(HeaderGlassMorphLogic.elasticPressProgress(press));
                 glassTitle.setAlpha((int) (255 * titleAlpha));
                 glassTitle.draw(canvas);
             }
@@ -480,14 +587,16 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                     glassMenuRadius = radius;
                     glassMenu.setRadius(radius);
                 }
-                final float press = motionEnabled ? menuPressAnimator.getFloatValue() : 0f;
+                final float press = getPillPressLevel(PRESS_MENU, menuPressAnimator);
                 final float j = motionEnabled ? menuPillJellyHolder.getValue() : 0f;
-                final float swell = dp(2.4f) * press;
+                final float pressScale = HeaderGlassMorphLogic.scaleForPill(press, menuPillRect.width(), menuPillRect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+                final float swellX = menuPillRect.width() * 0.5f * (pressScale - 1f);
+                final float swellY = menuPillRect.height() * 0.5f * (pressScale - 1f);
                 final float jellyX = menuPillRect.width() * 0.045f * j;
                 final float jellyY = -menuPillRect.height() * 0.055f * j;
-                glassMenu.setBounds((int) (menuPillRect.left - swell - jellyX) - p, (int) (menuPillRect.top - swell - jellyY) - p,
-                        (int) (menuPillRect.right + swell + jellyX) + p, (int) (menuPillRect.bottom + swell + jellyY) + p);
-                glassMenu.setElasticPressProgress(press * 0.88f);
+                glassMenu.setBounds((int) (menuPillRect.left - swellX - jellyX) - p, (int) (menuPillRect.top - swellY - jellyY) - p,
+                        (int) (menuPillRect.right + swellX + jellyX) + p, (int) (menuPillRect.bottom + swellY + jellyY) + p);
+                glassMenu.setElasticPressProgress(HeaderGlassMorphLogic.elasticPressProgress(press));
                 glassMenu.setAlpha((int) (255 * alpha));
                 glassMenu.draw(canvas);
             }
@@ -748,30 +857,30 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         float pivotY = 0f;
         if (app.exteraless.appearance.LiquidGlassTuning.motionEnabled()) {
             if (child == backButton) {
-                final float f = backPressAnimator.getFloatValue();
+                final float f = getPillPressLevel(PRESS_BACK, backPressAnimator);
                 if (f > 0.001f) {
-                    pressScale = 1f + 0.045f * f;
+                    pressScale = HeaderGlassMorphLogic.scaleForPill(f, child.getWidth(), child.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
                     pivotX = child.getX() + child.getWidth() * 0.5f;
                     pivotY = child.getY() + child.getHeight() * 0.5f;
                 }
             } else if (child == doneButton) {
-                final float f = donePressAnimator.getFloatValue();
+                final float f = getPillPressLevel(PRESS_DONE, donePressAnimator);
                 if (f > 0.001f) {
-                    pressScale = 1f + 0.045f * f;
+                    pressScale = HeaderGlassMorphLogic.scaleForPill(f, child.getWidth(), child.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
                     pivotX = child.getX() + child.getWidth() * 0.5f;
                     pivotY = child.getY() + child.getHeight() * 0.5f;
                 }
             } else if (child == menu && !menuPillRect.isEmpty()) {
-                final float f = menuPressAnimator.getFloatValue();
+                final float f = getPillPressLevel(PRESS_MENU, menuPressAnimator);
                 if (f > 0.001f) {
-                    pressScale = 1f + 0.032f * f;
+                    pressScale = HeaderGlassMorphLogic.scaleForPill(f, menuPillRect.width(), menuPillRect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
                     pivotX = menuPillRect.centerX();
                     pivotY = menuPillRect.centerY();
                 }
             } else if (child == titleLayout && !titlePillRect.isEmpty()) {
-                final float f = titlePressAnimator.getFloatValue();
+                final float f = getPillPressLevel(PRESS_TITLE, titlePressAnimator);
                 if (f > 0.001f) {
-                    pressScale = 1f + 0.028f * f;
+                    pressScale = HeaderGlassMorphLogic.scaleForPill(f, titlePillRect.width(), titlePillRect.height(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
                     pivotX = titlePillRect.centerX();
                     pivotY = titlePillRect.centerY();
                 }
@@ -937,18 +1046,23 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         final boolean motion = app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
+        final boolean springPress = useSpringGlassPress();
         final int action = ev.getActionMasked();
         if (!motion) {
-            if (backPressActive || menuPressActive || donePressActive || titlePressActive) {
-                clearGlassPress();
+            if (backPressActive || menuPressActive || donePressActive || titlePressActive || glassPressState.isAnimating()) {
+                settleGlassPress();
             }
         } else if (action == MotionEvent.ACTION_DOWN) {
+            pressActivePointerId = ev.getPointerId(0);
             final float x = ev.getX();
             final float y = ev.getY();
             final float touchPad = dp(4);
             if (glassBackRect.isEmpty() && backButton.getVisibility() == VISIBLE && backButton.getWidth() > 0) {
                 glassBackRect.set(backButton.getX(), backButton.getY(),
                         backButton.getX() + backButton.getWidth(), backButton.getY() + backButton.getHeight());
+            }
+            if (glassMenu != null && menuPillRect.isEmpty()) {
+                computeMenuPill(menuPillRect);
             }
             if (glassTitle != null && titlePillRect.isEmpty()) {
                 computeTitlePill(titlePillRect);
@@ -963,32 +1077,61 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             titlePressActive = !backPressActive && !menuPressActive && !donePressActive
                     && glassTitle != null && !titlePillRect.isEmpty()
                     && containsExpanded(titlePillRect, x, y, touchPad);
-            backPressAnimator.setValue(backPressActive, true);
-            menuPressAnimator.setValue(menuPressActive, true);
-            donePressAnimator.setValue(donePressActive, true);
-            titlePressAnimator.setValue(titlePressActive, true);
+            if (springPress) {
+                glassPressState.setPressed(PRESS_BACK, backPressActive);
+                glassPressState.setPressed(PRESS_MENU, menuPressActive);
+                glassPressState.setPressed(PRESS_DONE, donePressActive);
+                glassPressState.setPressed(PRESS_TITLE, titlePressActive);
+                if (backPressActive || menuPressActive || donePressActive || titlePressActive) {
+                    ensurePressFrame();
+                }
+            } else {
+                backPressAnimator.setValue(backPressActive, true);
+                menuPressAnimator.setValue(menuPressActive, true);
+                donePressAnimator.setValue(donePressActive, true);
+                titlePressAnimator.setValue(titlePressActive, true);
+            }
+            final boolean handled = super.dispatchTouchEvent(ev);
+            if (!handled && springPress) {
+                clearGlassPress(true);
+            }
+            return handled;
         } else if (action == MotionEvent.ACTION_MOVE) {
-            final float x = ev.getX();
-            final float y = ev.getY();
-            final float moveSlop = dp(10);
-            if (backPressActive && !containsExpanded(glassBackRect, x, y, moveSlop)) {
-                backPressActive = false;
-                backPressAnimator.setValue(false, true);
+            final int idx = pressActivePointerId != MotionEvent.INVALID_POINTER_ID
+                    ? ev.findPointerIndex(pressActivePointerId) : 0;
+            if (idx < 0) {
+                clearGlassPress(true);
+            } else {
+                final float x = ev.getX(idx);
+                final float y = ev.getY(idx);
+                final float moveSlop = dp(10);
+                if (backPressActive && !containsExpanded(glassBackRect, x, y, moveSlop)) {
+                    backPressActive = false;
+                    if (springPress) glassPressState.releaseImmediate(PRESS_BACK); else backPressAnimator.setValue(false, true);
+                }
+                if (menuPressActive && (isMenuPillInOverlay() || !containsExpanded(menuPillRect, x, y, moveSlop))) {
+                    menuPressActive = false;
+                    if (springPress) glassPressState.releaseImmediate(PRESS_MENU); else menuPressAnimator.setValue(false, true);
+                }
+                if (donePressActive && !containsExpanded(glassDoneRect, x, y, moveSlop)) {
+                    donePressActive = false;
+                    if (springPress) glassPressState.releaseImmediate(PRESS_DONE); else donePressAnimator.setValue(false, true);
+                }
+                if (titlePressActive && !containsExpanded(titlePillRect, x, y, moveSlop)) {
+                    titlePressActive = false;
+                    if (springPress) glassPressState.releaseImmediate(PRESS_TITLE); else titlePressAnimator.setValue(false, true);
+                }
+                if (springPress && glassPressState.isAnimating()) {
+                    ensurePressFrame();
+                }
             }
-            if (menuPressActive && (isMenuPillInOverlay() || !containsExpanded(menuPillRect, x, y, moveSlop))) {
-                menuPressActive = false;
-                menuPressAnimator.setValue(false, true);
-            }
-            if (donePressActive && !containsExpanded(glassDoneRect, x, y, moveSlop)) {
-                donePressActive = false;
-                donePressAnimator.setValue(false, true);
-            }
-            if (titlePressActive && !containsExpanded(titlePillRect, x, y, moveSlop)) {
-                titlePressActive = false;
-                titlePressAnimator.setValue(false, true);
+        } else if (action == MotionEvent.ACTION_POINTER_UP) {
+            final int liftedId = ev.getPointerId(ev.getActionIndex());
+            if (liftedId == pressActivePointerId) {
+                clearGlassPress(false);
             }
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            clearGlassPress();
+            clearGlassPress(action == MotionEvent.ACTION_CANCEL);
         }
         return super.dispatchTouchEvent(ev);
     }
@@ -1103,10 +1246,26 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) {
+            settleGlassPress();
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         attached = false;
         animationsAllowed = false;
+        settleGlassPress();
+        if (titleRevealSpring != null) {
+            titleRevealSpring.cancel();
+        }
+        if (simpleTitleWidthSpring != null) {
+            simpleTitleWidthSpring.cancel();
+        }
+        cancelMenuPillJelly();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
     }
 

@@ -13,6 +13,8 @@ public class VoIPButtonsLayout extends FrameLayout {
 
     public VoIPButtonsLayout(@NonNull Context context) {
         super(context);
+        setClipChildren(false);
+        setClipToPadding(false);
     }
 
     int visibleChildCount;

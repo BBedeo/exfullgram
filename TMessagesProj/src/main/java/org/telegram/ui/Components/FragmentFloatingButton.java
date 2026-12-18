@@ -10,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -18,9 +19,15 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RawRes;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.Utilities;
 import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
@@ -45,6 +52,19 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
     private final BoolAnimator animatorProgressVisible = new BoolAnimator(ANIMATOR_ID_PROGRESS_VISIBLE, this,
         CubicBezierInterpolator.EASE_OUT_QUINT, 380);
+
+    private boolean buttonVisibleTarget = true;
+    private float buttonVisibilityScale = 1f;
+    private boolean usingGlassPressAnimator;
+    private final FloatValueHolder buttonVisibleHolder = new FloatValueHolder(1f);
+    private @Nullable SpringAnimation buttonVisibleSpring;
+    private @Nullable BlurredBackgroundDrawable fabGlassDrawable;
+    private final GlassPressDriver glassPressDriver = new GlassPressDriver(this, (level, elastic) -> {
+        if (fabGlassDrawable != null) {
+            fabGlassDrawable.setElasticPressProgress(elastic);
+        }
+        applyCombinedScale();
+    });
 
 
     public final RLottieImageView imageView;
@@ -114,12 +134,94 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         animatorProgressVisible.setValue(visible, animated);
     }
 
+    private boolean isLiquidGlassMotionActive() {
+        return fabGlassDrawable != null && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
+    }
+
+    private void syncPressAnimator() {
+        final boolean wantGlassPress = isLiquidGlassMotionActive();
+        if (usingGlassPressAnimator == wantGlassPress) {
+            return;
+        }
+        usingGlassPressAnimator = wantGlassPress;
+        if (wantGlassPress) {
+            setStateListAnimator(null);
+        } else {
+            glassPressDriver.settle();
+            if (fabGlassDrawable != null) {
+                fabGlassDrawable.setElasticPressProgress(0f);
+            }
+            ScaleStateListAnimator.apply(this);
+        }
+        applyCombinedScale();
+    }
+
+    private void applyCombinedScale() {
+        final float pressScale = isLiquidGlassMotionActive()
+                ? HeaderGlassMorphLogic.scaleForPill(glassPressDriver.getLevel(), getWidth(), getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA)
+                : 1f;
+        final float combined = buttonVisibilityScale * pressScale;
+        setScaleX(combined);
+        setScaleY(combined);
+    }
+
+    private void applySpringButtonVisibility(float p) {
+        final float clamped = Utilities.clamp01(p);
+        final float alpha = Utilities.clamp01(clamped * 1.15f);
+        buttonVisibilityScale = lerp(0.58f, 1f, Math.max(0f, p));
+        setAlpha(alpha);
+        applyCombinedScale();
+        setVisibility(clamped > 0.005f ? VISIBLE : GONE);
+        setClickable(buttonVisibleTarget && clamped >= 0.65f);
+        setAdditionalTranslationY(dp(isSubButton ? 36 : 24) * (1f - clamped));
+    }
+
+    private void ensureButtonVisibleSpring() {
+        if (buttonVisibleSpring != null) {
+            return;
+        }
+        buttonVisibleSpring = new SpringAnimation(buttonVisibleHolder, buttonVisibleTarget ? 1f : 0f);
+        buttonVisibleSpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
+        buttonVisibleSpring.setSpring(new SpringForce(buttonVisibleTarget ? 1f : 0f)
+                .setStiffness(300f)
+                .setDampingRatio(0.82f));
+        buttonVisibleSpring.addUpdateListener((animation, value, velocity) -> applySpringButtonVisibility(value));
+    }
+
     public void setButtonVisible(boolean visible, boolean animated) {
-        animatorButtonVisible.setValue(visible, animated);
+        if (!isLiquidGlassMotionActive()) {
+            buttonVisibleTarget = visible;
+            if (buttonVisibleSpring != null && buttonVisibleSpring.isRunning()) {
+                buttonVisibleSpring.cancel();
+            }
+            buttonVisibleHolder.setValue(visible ? 1f : 0f);
+            animatorButtonVisible.setValue(visible, animated);
+            return;
+        }
+        if (buttonVisibleTarget == visible && animated) {
+            return;
+        }
+        buttonVisibleTarget = visible;
+        animatorButtonVisible.setValue(visible, false);
+        ensureButtonVisibleSpring();
+        if (!animated || !isAttachedToWindow()) {
+            buttonVisibleSpring.cancel();
+            final float target = visible ? 1f : 0f;
+            buttonVisibleHolder.setValue(target);
+            applySpringButtonVisibility(target);
+            if (!visible) {
+                glassPressDriver.settle();
+            }
+            return;
+        }
+        buttonVisibleSpring.getSpring()
+                .setStiffness(visible ? 300f : 360f)
+                .setDampingRatio(visible ? 0.82f : 0.90f);
+        buttonVisibleSpring.animateToFinalPosition(visible ? 1f : 0f);
     }
 
     public boolean getButtonVisible() {
-        return animatorButtonVisible.getValue();
+        return buttonVisibleTarget;
     }
 
     public boolean getProgressVisible() {
@@ -129,7 +231,10 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     @Override
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_BUTTON_VISIBLE) {
-            setAnimatedVisibility(this, factor);
+            buttonVisibilityScale = lerp(0.4f, 1f, factor);
+            setAlpha(factor);
+            applyCombinedScale();
+            setVisibility(factor > 0 ? VISIBLE : GONE);
             setClickable(factor >= 0.99f);
             setAdditionalTranslationY(dp(isSubButton ? 64 : 40) * (1f - factor));
         } else if (id == ANIMATOR_ID_PROGRESS_VISIBLE) {
@@ -154,7 +259,6 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private GlassSourceColor iBlur3SourceColor;
     private BlurredBackgroundDrawable iBlur3Background;
     private BlurredBackgroundColorProviderThemed iBlur3ColorProviderTabs;
-    private @Nullable BlurredBackgroundDrawable fabGlassDrawable;
 
     private Drawable themedBackground;
     private int themedIconColor;
@@ -188,6 +292,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             fabGlassDrawable.setBounds(0, 0, getWidth(), getHeight());
         }
         updateColors();
+        syncPressAnimator();
         invalidate();
     }
 
@@ -273,6 +378,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 setBackground(themedBackground = app.exteraless.utils.UIUtil.createFabSelectorDrawable(48, color, pressedColor));
             }
         }
+        syncPressAnimator();
     }
 
     public static final int SIZE = 48;
@@ -326,6 +432,35 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         super.drawableStateChanged();
         if (fabGlassDrawable != null && isSubButton) {
             fabGlassDrawable.setState(getDrawableState());
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        syncPressAnimator();
+        final boolean eligible = isLiquidGlassMotionActive() && buttonVisibleTarget && getVisibility() == VISIBLE && getAlpha() > 0.05f;
+        glassPressDriver.onTouchEvent(ev, eligible, dp(6));
+        final boolean handled = super.dispatchTouchEvent(ev);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            glassPressDriver.onTouchDispatchResult(handled);
+        }
+        return handled;
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (changedView == this && visibility != VISIBLE) {
+            glassPressDriver.settle();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        glassPressDriver.settle();
+        if (buttonVisibleSpring != null) {
+            buttonVisibleSpring.cancel();
         }
     }
 

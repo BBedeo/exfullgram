@@ -32,9 +32,13 @@ public class GlassTabsView extends FrameLayout {
     public GlassTabsView(@NonNull Context context) {
         super(context);
         setPadding(dp(8), dp(8), dp(8), dp(8));
+        setClipChildren(false);
+        setClipToPadding(false);
 
         linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.HORIZONTAL);
+        linearLayout.setClipChildren(false);
+        linearLayout.setClipToPadding(false);
         addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
     }
 
