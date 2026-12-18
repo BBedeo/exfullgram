@@ -140,6 +140,18 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (subtextMultiline && subtextView != null && subtextView.getVisibility() == VISIBLE) {
+            syncSubtextMultilineLayout();
+            final int w = MeasureSpec.getSize(widthMeasureSpec);
+            final int availW = Math.max(0, w - getPaddingLeft() - getPaddingRight());
+            textView.measure(MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            final int textH = textView.getMeasuredHeight();
+            ((FrameLayout.LayoutParams) subtextView.getLayoutParams()).topMargin = dp(10) + textH + dp(2);
+            subtextView.measure(MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            final int totalH = Math.max(dp(itemHeight), dp(10) + textH + dp(2) + subtextView.getMeasuredHeight() + dp(10));
+            super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(totalH, View.MeasureSpec.EXACTLY));
+            return;
+        }
         super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(dp(itemHeight), View.MeasureSpec.EXACTLY));
         if (expandIfMultiline && textView.getLayout().getLineCount() > 1) {
             super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(dp(itemHeight + 8), View.MeasureSpec.EXACTLY));
@@ -417,6 +429,43 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
             textView.setLayoutParams(layoutParams);
         }
         subtextView.setText(text);
+    }
+
+    private boolean subtextMultiline;
+
+    /** Allows a two-line/multi-line subtitle below the title without clipping or colliding with check/action icons. */
+    public void setSubtextMultiline(boolean multiline) {
+        subtextMultiline = multiline;
+        if (subtextView != null) {
+            subtextView.setSingleLine(!multiline);
+            subtextView.setLines(multiline ? 2 : 1);
+            subtextView.setMaxLines(multiline ? 4 : 1);
+            subtextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+            syncSubtextMultilineLayout();
+        }
+        requestLayout();
+    }
+
+    private void syncSubtextMultilineLayout() {
+        if (!subtextMultiline || subtextView == null) {
+            return;
+        }
+        final int leftExtra = (imageView != null && imageView.getVisibility() == VISIBLE)
+                ? dp(43) : (checkView != null && checkViewLeft ? dp(34) : 0);
+        final int rightExtra = (checkView != null && !checkViewLeft ? dp(34) : 0)
+                + (rightIcon != null && rightIcon.getVisibility() == VISIBLE ? dp(32) : 0);
+        final int l = LocaleController.isRTL ? rightExtra : leftExtra;
+        final int r = LocaleController.isRTL ? leftExtra : rightExtra;
+        textView.setPadding(l, 0, r, 0);
+        subtextView.setPadding(l, 0, r, 0);
+        final FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) textView.getLayoutParams();
+        tp.gravity = (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP;
+        tp.topMargin = dp(10);
+        tp.bottomMargin = 0;
+        tp.rightMargin = 0;
+        tp.leftMargin = 0;
+        final FrameLayout.LayoutParams sp = (FrameLayout.LayoutParams) subtextView.getLayoutParams();
+        sp.gravity = (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP;
     }
 
     public AnimatedEmojiSpan.TextViewEmojis getTextView() {

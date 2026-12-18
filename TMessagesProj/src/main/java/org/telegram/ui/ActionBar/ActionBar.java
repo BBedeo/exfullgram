@@ -2129,6 +2129,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return isCentered() && menu != null && menu.getVisibleItemsCount() > 2;
     }
 
+    private boolean isCompactCenteredTitle() {
+        return centerTitleAndGlass || (compactGlassTitlePill && isCentered());
+    }
+
     private int centeredTitleAvailableWidth(int width) {
         final int titleLeft = centerTitleLeft();
         final int rightBound = Math.max(titleLeft, centerTitleRightBound(width));
@@ -2206,13 +2210,22 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (titleTextView[0] != null && titleTextView[0].getVisibility() != GONE || subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                 int menuWidth = menu != null && menu.getVisibility() != GONE && !menu.searchFieldVisible() ? menu.getMeasuredWidth() : 0;
                 int availableWidth;
-                if (centerTitleAndGlass) {
+                final boolean compactCentered = isCompactCenteredTitle();
+                if (compactCentered) {
                     if (compactGlassTitlePill) {
                         final int safeLeft = getCompactSafeLeft(false);
                         final int menuReserve = menuWidth > 0 ? Math.max(dp(46), menuWidth + dp(10)) : 0;
                         final int safeRight = getCompactSafeRightForMenuWidth(width, menuReserve, titleRightMargin);
+                        int pillMaxW = safeRight - safeLeft;
+                        if (!centerTitleAndGlass && isCentered() && width > 0) {
+                            final int half = width / 2;
+                            final int symmetricMaxW = Math.min(half - safeLeft, safeRight - half) * 2;
+                            if (symmetricMaxW >= dp(148)) {
+                                pillMaxW = Math.min(pillMaxW, symmetricMaxW);
+                            }
+                        }
                         availableWidth = Math.min(width - textLeft - menuWidth - dp(24) - titleRightMargin,
-                                safeRight - safeLeft - dp(12) - dp(36));
+                                pillMaxW - dp(12) - dp(28));
                     } else {
                         int sideInset = Math.max(textLeft, menuWidth + dp(16) + titleRightMargin);
                         availableWidth = width - sideInset * 2;
@@ -2318,8 +2331,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         final int menuW = menu != null && menu.getVisibility() != GONE && !menu.searchFieldVisible() ? menu.getMeasuredWidth() : 0;
+        final boolean compactCentered = isCompactCenteredTitle();
         final int compactCenterX;
-        if (centerTitleAndGlass && compactGlassTitlePill) {
+        if (compactCentered && compactGlassTitlePill) {
             final SimpleTextView tv0 = titleTextView[0] != null && titleTextView[0].getVisibility() != GONE ? titleTextView[0]
                     : (titleTextView[1] != null && titleTextView[1].getVisibility() != GONE ? titleTextView[1] : null);
             int contentWidth = tv0 != null ? tv0.getFullContentWidth() : 0;
@@ -2340,7 +2354,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int safeRight = getCompactSafeRightForMenuWidth(getMeasuredWidth(), menuPillW, titleRightMargin);
             final int minPillWidth = dp(46) + dp(12);
             final int maxAllowedWidth = Math.max(minPillWidth, safeRight - safeLeft);
-            final int pillWidth = Math.min(maxAllowedWidth, Math.max(minPillWidth, contentWidth + dp(12) + dp(36)));
+            final int pillWidth = Math.min(maxAllowedWidth, Math.max(minPillWidth, contentWidth + dp(12) + dp(28)));
             final int halfPill = pillWidth / 2;
             final int minCenter = safeLeft + halfPill;
             final int maxCenter = safeRight - (pillWidth - halfPill);
@@ -2364,11 +2378,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
-                if (isCentered() && !centerTitleAndGlass) {
+                if (isCentered() && !compactCentered) {
                     titleTextView[i].layout(titleCenterX - titleTextView[i].getMeasuredWidth() / 2, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleCenterX + titleTextView[i].getMeasuredWidth() / 2, additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
                 } else {
-                    final int rightExtra = centerTitleAndGlass ? Math.round(Math.max(0, titleTextView[i].getFullContentWidth() - titleTextView[i].getTextWidth()) * 0.5f) : 0;
-                    int titleLeft = centerTitleAndGlass ? (compactCenterX - titleTextView[i].getMeasuredWidth() / 2 - rightExtra) : textLeft;
+                    final int rightExtra = compactCentered ? Math.round(Math.max(0, titleTextView[i].getFullContentWidth() - titleTextView[i].getTextWidth()) * 0.5f) : 0;
+                    int titleLeft = compactCentered ? (compactCenterX - titleTextView[i].getMeasuredWidth() / 2 - rightExtra) : textLeft;
                     titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
                 }
 
@@ -2385,11 +2399,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
 
-            if (isCentered() && !centerTitleAndGlass) {
+            if (isCentered() && !compactCentered) {
                 subtitleTextView.layout(titleCenterX - subtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop, titleCenterX + subtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop + subtitleTextView.getTextHeight());
             } else {
-                final int rightExtra = centerTitleAndGlass ? Math.round(Math.max(0, subtitleTextView.getFullContentWidth() - subtitleTextView.getTextWidth()) * 0.5f) : 0;
-                int titleLeft = centerTitleAndGlass ? (compactCenterX - subtitleTextView.getMeasuredWidth() / 2 - rightExtra) : textLeft;
+                final int rightExtra = compactCentered ? Math.round(Math.max(0, subtitleTextView.getFullContentWidth() - subtitleTextView.getTextWidth()) * 0.5f) : 0;
+                int titleLeft = compactCentered ? (compactCenterX - subtitleTextView.getMeasuredWidth() / 2 - rightExtra) : textLeft;
                 subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
             }
 
@@ -3432,7 +3446,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 || (tv.getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.CENTER_HORIZONTAL;
         final float hostOffsetX = container != null ? (container.getLeft() + container.getTranslationX()) : 0f;
         final float tx = hostOffsetX + tv.getLeft() + tv.getTranslationX();
-        final int hPad = dp(18);
+        final int hPad = dp(14);
 
         int rawTargetWidth;
         if (centered) {
@@ -3483,7 +3497,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int pillLeft;
         int pillRight;
         if (centered) {
-            final float rightExtraShift = Math.max(0, contentWidth - tv.getTextWidth()) * 0.5f;
+            final float rightExtraShift = Math.max(0, tv.getFullContentWidth() - tv.getTextWidth()) * 0.5f;
             final float textCenterX = tx + tv.getWidth() / 2f + rightExtraShift;
             pillLeft = Math.round(textCenterX - animatedPillWidth / 2f);
             if (pillLeft + animatedPillWidth > safeRight) {

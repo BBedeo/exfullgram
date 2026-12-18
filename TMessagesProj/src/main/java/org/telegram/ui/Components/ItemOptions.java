@@ -591,6 +591,27 @@ public class ItemOptions {
         return this;
     }
 
+    /** Returns the most recently added sub-item view, if any. */
+    @Nullable
+    public ActionBarMenuSubItem getLastSubItem() {
+        if (lastLayout == null || lastLayout.getItemsCount() <= 0) {
+            return null;
+        }
+        final View view = lastLayout.getItemAt(lastLayout.getItemsCount() - 1);
+        return view instanceof ActionBarMenuSubItem ? (ActionBarMenuSubItem) view : null;
+    }
+
+    /** Adds a checked item with a wrapping multi-line subtitle below its title. */
+    public ItemOptions addChecked(boolean checked, CharSequence text, CharSequence subtext, Runnable onClickListener, Runnable onLongClickRunnable) {
+        addChecked(checked, text, onClickListener, onLongClickRunnable);
+        final ActionBarMenuSubItem item = getLastSubItem();
+        if (item != null && !TextUtils.isEmpty(subtext)) {
+            item.setSubtext(subtext);
+            item.setSubtextMultiline(true);
+        }
+        return this;
+    }
+
     public ActionBarMenuSubItem addChecked() {
 
         final int textColorKey = Theme.key_actionBarDefaultSubmenuItem;

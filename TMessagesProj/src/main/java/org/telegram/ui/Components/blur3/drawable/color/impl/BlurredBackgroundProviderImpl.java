@@ -424,6 +424,31 @@ public class BlurredBackgroundProviderImpl {
                 .build();
     }
 
+    /** Accent crystal Liquid Glass for primary circular/squircle floating action buttons over scrolling lists. */
+    public static BlurredBackgroundProvider floatingActionButtonGlass(Theme.ResourcesProvider resourcesProvider) {
+        return new BlurredBackgroundProviderBuilder(resourcesProvider)
+            .setBackgroundColor((r, isDark) -> {
+                final int accent = Theme.getColor(Theme.key_featuredStickers_addButton, r);
+                if (!checkBlurEnabled(r)) {
+                    return ColorUtils.setAlphaComponent(accent, 255);
+                }
+                if (isHeaderLiquidShaderActive(r)) {
+                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, isDark ? 0.56f : 0.64f);
+                    final int a = MathUtils.clamp(Math.round(255f * alpha), isDark ? 105 : 125, isDark ? 178 : 195);
+                    return ColorUtils.setAlphaComponent(accent, a);
+                }
+                final float alpha = LiquidGlassTuning.tintAlpha(isDark, isDark ? 0.72f : 0.76f);
+                return Theme.multAlpha(accent, alpha);
+            })
+            .setStrokeColorTop((r, isDark) -> isHeaderLiquidShaderActive(r) ? (isDark ? 0 : 0x26FFFFFF) : 0x33FFFFFF)
+            .setStrokeColorBottom((r, isDark) -> isHeaderLiquidShaderActive(r) ? (isDark ? 0 : 0x18000000) : 0x18000000)
+            .setStrokeColorFull(BlurredBackgroundProviderImpl::m3OutlineVariant)
+            .setShadowColor((r, isDark) -> isDark ? 0x32000000 : 0x26000000)
+            .setShadowLayer(dpf2(4.0f), 0, dpf2(1.5f))
+            .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
+            .build();
+    }
+
     // with the design's outline there is no white highlight on the glass
     private static int compactGlassStroke(int color, Theme.ResourcesProvider resourcesProvider) {
         if (!Theme.isCompactMode(resourcesProvider)) return color;

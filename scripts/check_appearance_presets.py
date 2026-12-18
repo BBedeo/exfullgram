@@ -132,10 +132,10 @@ checks = {
         and "Theme.applyCommonTheme()" in presets
         and "syncDrawerContainerEnabled()" in presets
     ),
-    "OpenExteraAppearanceActivity exposes Design Presets section, Max iOS switch, dialog, and live sync": (
+    "OpenExteraAppearanceActivity exposes Design Presets section without duplicate Max iOS switch, dialog, and live sync": (
         'addRow("presetsHeader")' in appearance
         and 'addRow("designPreset")' in appearance
-        and 'addRow("maxIosGlassPreset")' in appearance
+        and 'addRow("maxIosGlassPreset")' not in appearance
         and "showDesignPresetDialog()" in appearance
         and "applyDesignPreset(" in appearance
         and "notifyPresetRows()" in appearance
@@ -145,9 +145,9 @@ checks = {
         "public static void reloadBottomNavigationMode()" in tabs
         and "MainTabsLayout.reloadBottomNavigationMode();" in profiles
     ),
-    "Global settings search indexes Design Preset and Max iOS Glass rows": (
+    "Global settings search indexes Design Preset row": (
         'SEARCH_TITLE_ALIASES.put("OEAppearance:designPreset", "OEAppearancePreset");' in settings_helper
-        and 'SEARCH_TITLE_ALIASES.put("OEAppearance:maxIosGlassPreset", "OEAppearancePresetMaxIosGlass");' in settings_helper
+        and 'OEAppearance:maxIosGlassPreset' not in settings_helper
     ),
     "Valid localized strings exist in values, values-ru, and values-uk": (
         has_valid_strings("values/strings_oe_appearance.xml")

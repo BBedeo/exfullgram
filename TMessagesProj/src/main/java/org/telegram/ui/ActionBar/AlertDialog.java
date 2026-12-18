@@ -405,12 +405,20 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     }
 
     private long shownAt;
+    private boolean glassCardAttempted;
     private android.animation.ValueAnimator enterSpringAnimator;
 
     @Override
     public void show() {
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         dismissed = false;
+        if (!askedAsCard && !glassCardAttempted) {
+            glassCardAttempted = true;
+            if (app.exteraless.appearance.glass.GlassQuestionCard.show(this)) {
+                shownAt = System.currentTimeMillis();
+                return;
+            }
+        }
         super.show();
         final boolean morphed = glassLensWanted && startGlassMorph();
         if (glassLensWanted && !morphed) {
@@ -428,29 +436,21 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             if (enterSpringAnimator != null) {
                 enterSpringAnimator.cancel();
             }
-            containerView.setScaleX(0.86f);
-            containerView.setScaleY(0.86f);
+            containerView.setScaleX(0.96f);
+            containerView.setScaleY(0.96f);
             containerView.setAlpha(0f);
             enterSpringAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f);
-            enterSpringAnimator.setDuration(340);
-            enterSpringAnimator.setInterpolator(new android.view.animation.LinearInterpolator());
+            enterSpringAnimator.setDuration(220);
+            enterSpringAnimator.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
             enterSpringAnimator.addUpdateListener(a -> {
                 if (containerView == null || dismissed) {
                     return;
                 }
                 float t = (float) a.getAnimatedValue();
-                float s = 1f - (float) (Math.exp(-6.2 * t) * (Math.cos(5.8 * t) + 0.18 * Math.sin(5.8 * t)));
-                float scale = 0.86f + 0.14f * s;
+                float scale = 0.96f + 0.04f * t;
                 containerView.setScaleX(scale);
                 containerView.setScaleY(scale);
-                containerView.setAlpha(Math.min(1f, t * 2.2f));
-                if (Build.VERSION.SDK_INT >= 31) {
-                    float bp = Math.min(1f, t * 1.6f);
-                    float r = dp(8) * (1f - bp) * (1f - bp);
-                    containerView.setRenderEffect(r > 0.5f
-                            ? android.graphics.RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
-                            : null);
-                }
+                containerView.setAlpha(Math.min(1f, t * 2.0f));
             });
             enterSpringAnimator.addListener(new AnimatorListenerAdapter() {
                 private void cleanup() {
@@ -459,9 +459,6 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                         containerView.setScaleX(1f);
                         containerView.setScaleY(1f);
                         containerView.setAlpha(1f);
-                        if (Build.VERSION.SDK_INT >= 31) {
-                            containerView.setRenderEffect(null);
-                        }
                     }
                 }
 
@@ -2050,7 +2047,16 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         neutralButtonListener = listener;
     }
 
+    private android.util.SparseIntArray glassItemTextColors;
+    private android.util.SparseIntArray glassItemIconColors;
+
     public void setItemColor(int item, int color, int icon) {
+        if (glassItemTextColors == null) {
+            glassItemTextColors = new android.util.SparseIntArray();
+            glassItemIconColors = new android.util.SparseIntArray();
+        }
+        glassItemTextColors.put(item, color);
+        glassItemIconColors.put(item, icon);
         if (item < 0 || item >= itemViews.size()) {
             return;
         }
@@ -2223,6 +2229,57 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 && !(message instanceof Spanned && ((Spanned) message).getSpans(0, message.length(), ClickableSpan.class).length > 0)
                 && (positiveButtonText != null || neutralButtonText != null)
                 && (title != null || message != null || customView != null);
+    }
+
+    /** A choice-list alert suitable for a morphing Liquid Glass card instead of a centered dialog. */
+    public boolean isItemSelector() {
+        return items != null && items.length > 0 && progressViewStyle == 0 && topView == null
+                && topResId == 0 && topAnimationId == 0 && topDrawable == null && bottomView == null
+                && aboveMessageView == null && secondTitle == null && subtitle == null && customView == null
+                && negative2ButtonText == null && positiveButtonText == null
+                && dismissDialogByButtons && overridenDissmissListener == null
+                && !hasShowListener && cancelable && onClickListener != null
+                && !(message instanceof Spanned && ((Spanned) message).getSpans(0, message.length(), ClickableSpan.class).length > 0);
+    }
+
+    /** A custom-view choice alert (e.g. radio options in PopupHelper) without text input or complex chrome. */
+    public boolean isChoiceCustomQuestion() {
+        return items == null && progressViewStyle == 0 && topView == null && topResId == 0
+                && topAnimationId == 0 && topDrawable == null && bottomView == null
+                && aboveMessageView == null && secondTitle == null && subtitle == null
+                && negative2ButtonText == null && positiveButtonText == null && neutralButtonText == null
+                && customView != null && dismissDialogByButtons && overridenDissmissListener == null
+                && !hasShowListener && cancelable
+                && !(message instanceof Spanned && ((Spanned) message).getSpans(0, message.length(), ClickableSpan.class).length > 0);
+    }
+
+    public Theme.ResourcesProvider getResourcesProvider() {
+        return resourcesProvider;
+    }
+
+    public CharSequence[] getItems() {
+        return items;
+    }
+
+    public int[] getItemIcons() {
+        return itemIcons;
+    }
+
+    public int getItemTextColor(int index) {
+        return glassItemTextColors != null ? glassItemTextColors.get(index, 0) : 0;
+    }
+
+    public int getItemIconColor(int index) {
+        return glassItemIconColors != null ? glassItemIconColors.get(index, 0) : 0;
+    }
+
+    public void clickItem(int which) {
+        if (onClickListener != null) {
+            onClickListener.onClick(this, which);
+        }
+        if (dismissDialogByButtons) {
+            dismiss();
+        }
     }
 
     public CharSequence getQuestionTitle() {

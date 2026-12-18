@@ -12,7 +12,6 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -22,19 +21,20 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.LiteMode;
+import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Cells.RadioColorCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.LiteModeSettingsActivity;
 import org.telegram.ui.Components.EditTextBoldCursor;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.LiteModeSettingsActivity;
 import org.telegram.ui.MainTabsLayout;
 
 import app.exteraless.appearance.AppearanceConfig;
@@ -93,7 +93,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int designPresetRow;
     private int saveUserPresetRow;
     private int importUserPresetRow;
-    private int maxIosGlassPresetRow;
     private int presetsDividerRow;
     private boolean applyingPreset;
 
@@ -244,7 +243,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         designPresetRow = addRow("designPreset");
         saveUserPresetRow = addRow("saveUserPreset");
         importUserPresetRow = addRow("importUserPreset");
-        maxIosGlassPresetRow = addRow("maxIosGlassPreset");
         presetsDividerRow = addRow();
 
         avatarCornersPreviewRow = addRow("avatarCorners");
@@ -426,7 +424,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         }
         notifyRow(designPresetRow);
-        notifyRow(maxIosGlassPresetRow);
     }
 
     private CharSequence presetTitle(int presetId) {
@@ -445,6 +442,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     }
 
     private void showDesignPresetDialog() {
+        RecyclerView.ViewHolder holder = listView != null
+                ? listView.findViewHolderForAdapterPosition(designPresetRow)
+                : null;
+        showDesignPresetDialog(holder != null ? holder.itemView : fragmentView);
+    }
+
+    private void showDesignPresetDialog(View anchorView) {
         Activity activity = getParentActivity();
         if (activity == null) {
             return;
@@ -469,49 +473,45 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         };
         final int current = AppearancePresets.currentPreset();
         final String currentUser = current == AppearancePresets.PRESET_CUSTOM ? UserAppearancePresets.currentName() : null;
-        LinearLayout container = new LinearLayout(activity);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
-        AlertDialog[] holder = new AlertDialog[1];
+        final View anchor = anchorView != null ? anchorView : fragmentView;
+        if (anchor == null) {
+            return;
+        }
+        final java.util.List<UserAppearancePresets.UserPreset> userPresets = UserAppearancePresets.list();
+        final ItemOptions options = ItemOptions.makeOptions(this, anchor, !userPresets.isEmpty(), false)
+                .growFrom(anchor)
+                .setMinWidth(300)
+                .setMaxHeight((int) (AndroidUtilities.displaySize.y * 0.65f));
+        options.addText(getString(R.string.OEAppearancePreset), 16, AndroidUtilities.bold(), AndroidUtilities.dp(300));
+        options.addGap();
         for (int i = 0; i < ids.length; i++) {
             final int presetId = ids[i];
-            RadioColorCell cell = new RadioColorCell(activity, resourcesProvider);
-            cell.setTextAndText2AndValue(titles[i], infos[i], presetId == current);
-            cell.setOnClickListener(v -> {
-                if (holder[0] != null) {
-                    holder[0].dismiss();
-                }
-                applyDesignPreset(presetId);
-            });
-            container.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            options.addChecked(presetId == current, titles[i], infos[i], () -> applyDesignPreset(presetId), null);
         }
-        for (UserAppearancePresets.UserPreset preset : UserAppearancePresets.list()) {
-            RadioColorCell cell = new RadioColorCell(activity, resourcesProvider);
-            cell.setTextAndText2AndValue(preset.getName(), getString(R.string.OEAppearanceUserPresetInfo),
-                    preset.getName().equals(currentUser));
-            cell.setOnClickListener(v -> {
-                if (holder[0] != null) {
-                    holder[0].dismiss();
-                }
-                applyUserPreset(preset);
-            });
-            cell.setOnLongClickListener(v -> {
-                if (holder[0] != null) {
-                    holder[0].dismiss();
-                }
-                showUserPresetActions(preset);
-                return true;
-            });
-            container.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        for (UserAppearancePresets.UserPreset preset : userPresets) {
+            final ItemOptions actions = options.makeSwipeback();
+            actions.add(R.drawable.msg_arrow_back, getString(R.string.Back), () -> options.closeSwipeback());
+            actions.addGap();
+            actions.add(R.drawable.msg_edit, getString(R.string.Rename), () -> showPresetNameDialog(
+                    getString(R.string.Rename), preset.getName(), name -> {
+                        if (UserAppearancePresets.rename(preset.getName(), name) != null) {
+                            notifyPresetRows();
+                        }
+                    }));
+            actions.add(R.drawable.msg_share, getString(R.string.ShareFile),
+                    () -> UserAppearancePresets.share(activity, preset));
+            actions.add(R.drawable.msg_delete, getString(R.string.Delete), true,
+                    () -> confirmDeleteUserPreset(preset));
+            options.addChecked(preset.getName().equals(currentUser), preset.getName(),
+                    getString(R.string.OEAppearanceUserPresetInfo),
+                    () -> applyUserPreset(preset),
+                    () -> options.openSwipeback(actions));
+            final ActionBarMenuSubItem rowItem = options.getLastSubItem();
+            if (rowItem != null) {
+                rowItem.setRightIcon(R.drawable.msg_arrowright, v -> rowItem.performLongClick());
+            }
         }
-        ScrollView scrollView = new ScrollView(activity);
-        scrollView.addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity, resourcesProvider);
-        builder.setTitle(getString(R.string.OEAppearancePreset));
-        builder.setView(scrollView);
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        holder[0] = builder.create();
-        showDialog(holder[0]);
+        options.show();
     }
 
     private void applyDesignPreset(int presetId) {
@@ -537,35 +537,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (UserAppearancePresets.apply(preset, getParentActivity())) {
             afterPresetApplied(preset.getName());
         }
-    }
-
-    private void showUserPresetActions(UserAppearancePresets.UserPreset preset) {
-        Activity activity = getParentActivity();
-        if (activity == null) {
-            return;
-        }
-        CharSequence[] items = {
-                getString(R.string.Rename),
-                getString(R.string.ShareFile),
-                getString(R.string.Delete)
-        };
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity, resourcesProvider);
-        builder.setTitle(preset.getName());
-        builder.setItems(items, (d, which) -> {
-            if (which == 0) {
-                showPresetNameDialog(getString(R.string.Rename), preset.getName(), name -> {
-                    if (UserAppearancePresets.rename(preset.getName(), name) != null) {
-                        notifyPresetRows();
-                    }
-                });
-            } else if (which == 1) {
-                UserAppearancePresets.share(activity, preset);
-            } else {
-                confirmDeleteUserPreset(preset);
-            }
-        });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(builder.create());
     }
 
     private void confirmDeleteUserPreset(UserAppearancePresets.UserPreset preset) {
@@ -1129,19 +1100,13 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == designPresetRow) {
-            showDesignPresetDialog();
+            showDesignPresetDialog(view);
             return;
         } else if (position == saveUserPresetRow) {
             showSaveUserPresetDialog();
             return;
         } else if (position == importUserPresetRow) {
             pickUserPresetFile();
-            return;
-        } else if (position == maxIosGlassPresetRow) {
-            final int target = AppearancePresets.isMaxIosGlassActive()
-                    ? AppearancePresets.PRESET_CLASSIC
-                    : AppearancePresets.PRESET_MAX_IOS_GLASS;
-            applyDesignPreset(target);
             return;
         } else if (position == iconPacksRow) {
             presentFragment(new IconPacksActivity());
@@ -1783,12 +1748,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     // иначе строка, побывавшая заблокированной, останется полупрозрачной.
                     cell.setEnabled(position != separateHeadersRow
                             || !AppearanceConfig.sectionsSeparatedHeadersForced(), null);
-                    if (position == maxIosGlassPresetRow) {
-                        cell.setTextAndValueAndCheck(
-                                getString(R.string.OEAppearancePresetMaxIosGlass),
-                                getString(R.string.OEAppearancePresetMaxIosGlassInfo),
-                                AppearancePresets.isMaxIosGlassActive(), true, false);
-                    } else if (position == centerTitleRow) {
+                    if (position == centerTitleRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceCenterTitle),
                                 AppearanceConfig.INSTANCE.centerTitle(), true);
                     } else if (position == useSystemFontsRow) {

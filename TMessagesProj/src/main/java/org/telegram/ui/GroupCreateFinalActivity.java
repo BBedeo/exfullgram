@@ -668,6 +668,12 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         floatingButton = new FragmentFloatingButton(context, resourceProvider);
         VerticalPositionAutoAnimator.attach(floatingButton);
         sizeNotifierFrameLayout.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+        final org.telegram.utils.glass.BaseFragmentSimpleGlass fabGlass = getBaseSimpleGlass();
+        fabGlass.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        fabGlass.setContentCapture(sizeNotifierFrameLayout, listView, (canvas, position) ->
+                org.telegram.ui.Components.blur3.utils.Blur3Utils.captureRelativeParent(listView, canvas, position, listView, sizeNotifierFrameLayout));
+        glassEngine.addScrolledView(listView);
+        floatingButton.setupGlass(fabGlass.factory);
         floatingButton.setOnClickListener(view -> {
             if (donePressed) {
                 return;
@@ -1125,6 +1131,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
     }
 
     private void cellDelegateThemeColors() {
+        getBaseSimpleGlass().setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         if (floatingButton != null) {
             floatingButton.updateColors();
         }

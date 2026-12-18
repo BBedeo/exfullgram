@@ -757,6 +757,12 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             blur3_InvalidateBlur();
         }));
 
+        final org.telegram.utils.glass.BaseFragmentSimpleGlass fabGlass = getBaseSimpleGlass();
+        fabGlass.setContentCapture(contentView, listView, (canvas, position) ->
+                org.telegram.ui.Components.blur3.utils.Blur3Utils.captureRelativeParent(listView, canvas, position, listView, contentView));
+        glassEngine.addScrolledView(listView);
+        floatingButton.setupGlass(fabGlass.factory);
+
         headerShadowView = new HeaderShadowView(context, parentLayout);
         headerShadowView.setShadowVisible(false, false);
         contentView.addView(headerShadowView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 5, Gravity.TOP));

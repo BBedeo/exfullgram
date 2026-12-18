@@ -337,6 +337,13 @@ public class BaseFragmentSimpleGlass {
         this.capture = capture;
     }
 
+    /** Wires backdrop capture for embedded glass controls (e.g. FAB) on fragments keeping a custom header. */
+    public void setContentCapture(View contentView, @Nullable View clipView, IBlur3Capture capture) {
+        this.contentView = contentView;
+        this.clipView = clipView;
+        this.capture = capture;
+    }
+
     private void invalidate(int flags) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || glassCaptureSourceCanvas == null || !captureIgnoresBlurSetting && !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
             return;
