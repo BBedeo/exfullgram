@@ -834,6 +834,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		floatingButton.setContentDescription(getString(R.string.Call));
 		floatingButton.setOnClickListener(v -> openCreateCall());
 		contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+		floatingButton.setupGlass(getBaseSimpleGlass().factory);
 
 		topPanelLayout = new DialogsActivityTopPanelLayout(context);
 		// the content exactly in the glass: the layout's background starts 14dp in and is inset by 7dp

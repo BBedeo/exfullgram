@@ -1904,4 +1904,92 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("open-daylight concave neck must remain legible >= 90 ms on 6dp row, got " + daylightNeckMs + " ms",
                 daylightNeckMs >= 90f);
     }
+
+    @Test
+    public void simultaneousMiddleSlotHideAndOuterAddKeepsMonotonicOrderWithoutCrossOrWobble() {
+        final float density = 3f, half = 23f * density, cy = 28f * density;
+        final float pitch = 54f * density;
+        final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density;
+        final float[] x5 = {120f * density, 120f * density + pitch, 120f * density + 2f * pitch,
+                120f * density + 3f * pitch, 120f * density + 4f * pitch};
+        final float[] y5 = {cy, cy, cy, cy, cy};
+        final float[] h5 = {half, half, half, half, half};
+
+        final Object[] onePhoto = {"copy", "snapshot", "forward", "delete", "translate"};
+        final Object[] twoMsgs = {"selectBetween", "copy", "forward", "delete", "translate"};
+
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
+                new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(onePhoto, x5, y5, h5, 5, false, LiquidGlassPreset.IOS_EXACT.matchScale);
+
+        // Case A (1 -> 2): snapshot hides between copy and forward while selectBetween emerges on the left
+        assertTrue(eng.syncRightItems(twoMsgs, x5, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot sel = eng.slots[eng.findSlot("selectBetween")];
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        final HeaderGlassMorphLogic.AmSlot snap = eng.slots[eng.findSlot("snapshot")];
+        final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
+        assertTrue("snapshot must become absorbing ghost", snap.ghost);
+        assertEquals("copy must hold exact pre-layout x0 on Frame 0", x5[0], copy.cx[0], 1e-2f);
+        assertEquals("selectBetween must seed at live copy x0, NOT inside snapshot x1", x5[0], sel.cx[0], 1e-2f);
+        assertEquals("snapshot", copy.slideLeaderKey);
+        assertEquals("copy", sel.emergeAnchorKey);
+
+        float prevCopyCx = copy.cx[0];
+        for (int f = 1; f <= 240; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            assertTrue("copy must glide monotonically rightward (f=" + f + ")", copy.cx[0] >= prevCopyCx - 1e-2f);
+            assertTrue("selectBetween must never cross right of copy (f=" + f + ": sel=" + sel.cx[0]
+                    + ", copy=" + copy.cx[0] + ")", sel.cx[0] <= copy.cx[0] + 0.5f);
+            if (snap.active && snap.ghost) {
+                assertTrue("copy must stay left of absorbing snapshot ghost (f=" + f + ")",
+                        copy.cx[0] < snap.cx[0]);
+            }
+            assertTrue("selectBetween must stay left of forward", sel.cx[0] < fwd.cx[0]);
+            prevCopyCx = copy.cx[0];
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(x5[0], sel.cx[0], 1e-2f);
+        assertEquals(x5[1], copy.cx[0], 1e-2f);
+        assertEquals(-1, eng.findSlot("snapshot"));
+        assertFalse(eng.isAnimating());
+
+        // Case B (2 -> 1): selectBetween hides while snapshot re-emerges between copy and forward
+        assertTrue(eng.syncRightItems(onePhoto, x5, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale));
+        eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+
+        final HeaderGlassMorphLogic.AmSlot selGhost = eng.slots[eng.findSlot("selectBetween")];
+        final HeaderGlassMorphLogic.AmSlot snapNew = eng.slots[eng.findSlot("snapshot")];
+        assertTrue("selectBetween must become absorbing ghost", selGhost.ghost);
+        assertEquals("copy must hold exact pre-layout x1 on Frame 0", x5[1], copy.cx[0], 1e-2f);
+        assertEquals("selectBetween ghost must start at x0", x5[0], selGhost.cx[0], 1e-2f);
+        assertEquals("snapshot", copy.slideLeaderKey);
+
+        prevCopyCx = copy.cx[0];
+        for (int f = 1; f <= 240; f++) {
+            eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
+            assertTrue("copy must glide monotonically leftward (f=" + f + ")", copy.cx[0] <= prevCopyCx + 1e-2f);
+            if (selGhost.active && selGhost.ghost) {
+                assertEquals("ghost shrinking under sliding copy must stay at x0 (zero lateral wobble)",
+                        x5[0], selGhost.cx[0], 0.5f);
+            }
+            assertTrue("snapshot must stay between copy and forward",
+                    snapNew.cx[0] >= copy.cx[0] - 1f && snapNew.cx[0] <= fwd.cx[0] + 1f);
+            prevCopyCx = copy.cx[0];
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertEquals(x5[0], copy.cx[0], 1e-2f);
+        assertEquals(x5[1], snapNew.cx[0], 1e-2f);
+        assertEquals(-1, eng.findSlot("selectBetween"));
+        assertFalse(eng.isAnimating());
+    }
 }

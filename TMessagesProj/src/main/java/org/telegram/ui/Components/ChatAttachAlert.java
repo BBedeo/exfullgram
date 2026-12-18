@@ -3005,6 +3005,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         // exteraGram 12.9.0, ChatAttachAlert.java:3119-3136 — плавающая кнопка камеры.
         cameraFloatingButton = new FragmentFloatingButton(context, resourcesProvider);
+        cameraFloatingButton.setupGlass(iBlur3FactoryLiquidGlass);
         cameraFloatingButton.setImageResource(R.drawable.camera);
         cameraFloatingButton.setOnClickListener(v -> {
             // ChatAttachAlert.java:4265-4274 (lambda$new$17) — тап открывает встроенную камеру.

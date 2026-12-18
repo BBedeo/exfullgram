@@ -525,6 +525,7 @@ public class InviteContactsActivity extends BaseFragment implements Notification
 
         contentView.addView(selectedStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 6, 0, 6, 0));
         contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+        floatingButton.setupGlass(getBaseSimpleGlass().factory);
 
         if (LaunchActivity.instance != null) {
             LaunchActivity.instance.getRootAnimatedInsetsListener().subscribeToWindowInsetsAnimation(this);

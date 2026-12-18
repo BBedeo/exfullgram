@@ -22,8 +22,8 @@ import app.exteraless.appearance.LiquidGlassTuning;
  */
 public final class DialogMorphOrigin {
 
-    private static final long TTL_MS = 900;
-    private static final float MAX_VIEW_DP = 160;
+    private static final long TTL_MS = 1200;
+    private static final float MAX_VIEW_DP = 220;
     private static final float FALLBACK_DP = 48;
 
     private static final RectF stored = new RectF();
@@ -83,7 +83,7 @@ public final class DialogMorphOrigin {
         }
     }
 
-    /** The deepest enabled clickable view under a screen point; later siblings are on top. */
+    /** The deepest enabled clickable view (or RecyclerView item row) under a screen point; later siblings are on top. */
     private static @Nullable View find(@NonNull View v, float x, float y) {
         if (v.getVisibility() != View.VISIBLE || v.getAlpha() == 0f) {
             return null;
@@ -101,7 +101,9 @@ public final class DialogMorphOrigin {
                 }
             }
         }
-        return v.isEnabled() && (v.isClickable() || v.isLongClickable()) ? v : null;
+        final boolean clickable = v.isClickable() || v.isLongClickable()
+                || v.getParent() instanceof androidx.recyclerview.widget.RecyclerView;
+        return v.isEnabled() && clickable ? v : null;
     }
 
     /**

@@ -5171,9 +5171,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);
         floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
+        floatingButtonStories.setupGlass(iBlur3FactoryLiquidGlass);
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        floatingButton3.setupGlass(iBlur3FactoryLiquidGlass);
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -15337,6 +15339,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     iBlur3PositionMainTabs.set(miniPlayerGlassArea);
                     hasBottomBlur = true;
+                }
+            }
+
+            final View[] fabs = new View[]{floatingButton3, floatingButtonStories};
+            for (View fab : fabs) {
+                if (fab != null && fab.getVisibility() == View.VISIBLE && fab.getAlpha() > 0.01f
+                        && fab.getWidth() > 0 && fab.getHeight() > 0) {
+                    final float pad = dp(16);
+                    final float l = Math.max(0f, fab.getX() - pad);
+                    final float t = Math.max(0f, fab.getY() - pad);
+                    final float r = Math.min(fragmentView.getMeasuredWidth(), fab.getX() + fab.getWidth() + pad);
+                    final float b = Math.min(fragmentView.getMeasuredHeight(), fab.getY() + fab.getHeight() + pad);
+                    if (r > l && b > t) {
+                        if (hasBottomBlur) {
+                            iBlur3PositionMainTabs.union(l, t, r, b);
+                        } else {
+                            iBlur3PositionMainTabs.set(l, t, r, b);
+                            hasBottomBlur = true;
+                        }
+                    }
                 }
             }
 

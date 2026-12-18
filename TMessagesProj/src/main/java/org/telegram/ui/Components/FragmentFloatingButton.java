@@ -6,12 +6,7 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
-import androidx.core.graphics.ColorUtils;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
@@ -28,8 +23,11 @@ import org.telegram.messenger.LocaleController;
 import app.exteraless.appearance.LiquidGlassTuning;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSourceColor;
 
 import java.util.ArrayList;
@@ -156,11 +154,52 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private GlassSourceColor iBlur3SourceColor;
     private BlurredBackgroundDrawable iBlur3Background;
     private BlurredBackgroundColorProviderThemed iBlur3ColorProviderTabs;
+    private @Nullable BlurredBackgroundDrawable fabGlassDrawable;
 
     private Drawable themedBackground;
     private int themedIconColor;
     private boolean themedIconColorSet;
     private int themedBackgroundColor, themedBackgroundPressedColor;
+
+    public void setupGlass(@Nullable BlurredBackgroundDrawableViewFactory factory) {
+        setupGlass(factory, null);
+    }
+
+    public void setupGlass(@Nullable BlurredBackgroundDrawableViewFactory factory,
+                           @Nullable BlurredBackgroundColorProvider provider) {
+        if (factory == null) {
+            return;
+        }
+        final BlurredBackgroundColorProvider resolvedProvider = provider != null
+                ? provider
+                : (isSubButton
+                        ? BlurredBackgroundProviderImpl.dialogsHeaderGlass(resourcesProvider)
+                        : BlurredBackgroundProviderImpl.floatingActionButtonGlass(resourcesProvider));
+        fabGlassDrawable = factory.create(this, resolvedProvider);
+        fabGlassDrawable.setHeaderGlassLens(true);
+        fabGlassDrawable.setPadding(isSubButton ? dp(5.66f) : 0);
+        fabGlassDrawable.setRadius(getFabGlassRadius(getWidth(), getHeight()));
+        if (isSubButton) {
+            iBlur3Background = fabGlassDrawable;
+            iBlur3SourceColor = null;
+            iBlur3ColorProviderTabs = null;
+        }
+        if (getWidth() > 0 && getHeight() > 0) {
+            fabGlassDrawable.setBounds(0, 0, getWidth(), getHeight());
+        }
+        updateColors();
+        invalidate();
+    }
+
+    private float getFabGlassRadius(int w, int h) {
+        if (app.exteraless.appearance.AppearanceConfig.squareFab()) {
+            return dp(isSubButton ? 10 : 14);
+        }
+        if (isSubButton) {
+            return dp(18);
+        }
+        return (w > 0 && h > 0) ? Math.min(w, h) / 2f : dp(24);
+    }
 
     @Override
     public void updateColors() {
@@ -177,6 +216,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             }
             progressView.setProgressColor(Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider));
 
+            if (fabGlassDrawable != null) {
+                fabGlassDrawable.setRadius(getFabGlassRadius(getWidth(), getHeight()));
+            }
             if (iBlur3SourceColor != null) {
                 iBlur3SourceColor.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             }
@@ -208,24 +250,15 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
             final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
             final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
-            if (LiquidGlassTuning.isActive()) {
-                // The compose FAB uses a real theme-aware translucent material,
-                // a directional glass highlight and the existing press-scale
-                // animation. It needs no additional bitmap capture on scroll.
-                final boolean dark = resourcesProvider != null
-                        ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                final int alpha = Math.round(LiquidGlassTuning.tintAlphaMenu(dark, .8f) * 255);
-                final int top = ColorUtils.setAlphaComponent(
-                        ColorUtils.blendARGB(color, Color.WHITE, .14f), alpha);
-                final int bottom = ColorUtils.setAlphaComponent(color, alpha);
-                final GradientDrawable lens = new GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
-                lens.setCornerRadius(dp(app.exteraless.appearance.AppearanceConfig.squareFab() ? 14 : 24));
-                final int rippleColor = Theme.multAlpha(pressedColor, .33f);
-                setBackground(themedBackground = new RippleDrawable(
-                        ColorStateList.valueOf(rippleColor), lens, null));
+            if (fabGlassDrawable != null && LiquidGlassTuning.isActive()) {
+                fabGlassDrawable.setRadius(getFabGlassRadius(getWidth(), getHeight()));
+                fabGlassDrawable.updateColors();
+                if (getBackground() != fabGlassDrawable) {
+                    setBackground(fabGlassDrawable);
+                }
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
+                invalidate();
             } else if (recolorBackground) {
                 if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                     themedBackgroundColor = color;
@@ -281,6 +314,18 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         super.onSizeChanged(w, h, oldw, oldh);
         if (iBlur3Background != null) {
             iBlur3Background.setBounds(0, 0, w, h);
+        }
+        if (fabGlassDrawable != null) {
+            fabGlassDrawable.setRadius(getFabGlassRadius(w, h));
+            fabGlassDrawable.setBounds(0, 0, w, h);
+        }
+    }
+
+    @Override
+    protected void drawableStateChanged() {
+        super.drawableStateChanged();
+        if (fabGlassDrawable != null && isSubButton) {
+            fabGlassDrawable.setState(getDrawableState());
         }
     }
 

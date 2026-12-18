@@ -1300,6 +1300,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         ((ViewGroup.MarginLayoutParams) recyclerListView.getLayoutParams()).topMargin = -AndroidUtilities.dp(100);
         floatingButton = new FragmentFloatingButton(getContext(), resourceProvider);
         contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
+        floatingButton.setupGlass(iBlur3FactoryLiquidGlass);
         floatingButton.setOnClickListener(v -> presentFragment(TopicCreateFragment.create(chatId, 0)));
         floatingButton.imageView.setImageResource(R.drawable.ic_chatlist_add_2);
         floatingButton.imageView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
@@ -3325,10 +3326,18 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     private void hideFloatingButton(boolean hide, boolean animated) {
         floatingButton.setButtonVisible(!hide, fragmentBeginToShow && animated);
+        iBlur3Invalidated = true;
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
     }
 
     private void updateFloatingButtonOffset() {
         floatingButton.setTranslationY(-transitionPadding - navigationBarHeight - additionFloatingButtonOffset);
+        iBlur3Invalidated = true;
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
     }
 
     @Override
@@ -4242,10 +4251,31 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
 
         iBlur3PositionActionBar.set(0, -additionalList, fragmentView.getMeasuredWidth(), actionBar.getMeasuredHeight() + additionalList + additionalSearch );
-        app.exteraless.appearance.MainTabsUiHelper.setBlurBounds(iBlur3PositionMainTabs, fragmentView, navigationBarHeight);
-        iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+        boolean hasBottomBlur = parentDialogsActivity != null;
+        if (hasBottomBlur) {
+            app.exteraless.appearance.MainTabsUiHelper.setBlurBounds(iBlur3PositionMainTabs, fragmentView, navigationBarHeight);
+            iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+        }
+        if (floatingButton != null && floatingButton.getVisibility() == View.VISIBLE && floatingButton.getAlpha() > 0.01f
+                && floatingButton.getWidth() > 0 && floatingButton.getHeight() > 0
+                && fragmentView instanceof ViewGroup
+                && ViewPositionWatcher.computeRectInParent(floatingButton, (ViewGroup) fragmentView, AndroidUtilities.rectTmp)) {
+            final float pad = dp(16);
+            final float l = Math.max(0f, AndroidUtilities.rectTmp.left - pad);
+            final float t = Math.max(0f, AndroidUtilities.rectTmp.top - pad);
+            final float r = Math.min(fragmentView.getMeasuredWidth(), AndroidUtilities.rectTmp.right + pad);
+            final float b = Math.min(fragmentView.getMeasuredHeight(), AndroidUtilities.rectTmp.bottom + pad);
+            if (r > l && b > t) {
+                if (hasBottomBlur) {
+                    iBlur3PositionMainTabs.union(l, t, r, b);
+                } else {
+                    iBlur3PositionMainTabs.set(l, t, r, b);
+                    hasBottomBlur = true;
+                }
+            }
+        }
 
-        scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, parentDialogsActivity != null ? 2 : 1);
+        scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
         scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
     }
 

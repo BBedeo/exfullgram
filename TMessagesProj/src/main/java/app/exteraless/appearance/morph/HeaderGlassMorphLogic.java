@@ -1141,7 +1141,14 @@ public final class HeaderGlassMorphLogic {
                 } else if (effectiveDynamicSwaps) {
                     final int neigh = findNearestSettledVisibleSlot(keys, restCx, restHalf, safeCount, k);
                     if (neigh >= 0) {
-                        final float nCx = restCx[neigh], nCy = restCy[neigh], nHalf = restHalf[neigh];
+                        // Seed from the anchor's live visual position when it is also sliding (e.g. simultaneous
+                        // middle-slot hide + outer-slot add where copy glides x0->x1 as selectBetween buds at x0).
+                        final int neighSlot = findSlot(keys[neigh]);
+                        final boolean useLive = neighSlot >= 0 && slots[neighSlot].active
+                                && !slots[neighSlot].ghost && slots[neighSlot].half[0] > 0f;
+                        final float nCx = useLive ? slots[neighSlot].cx[0] : restCx[neigh];
+                        final float nCy = useLive ? slots[neighSlot].cy[0] : restCy[neigh];
+                        final float nHalf = useLive ? slots[neighSlot].half[0] : restHalf[neigh];
                         writeCircleRect(anchorBox, nCx, nCy, nHalf);
                         writeCircleRect(targetBox, s.restCx, s.restCy, s.restHalf);
                         final float seedHalf = Math.min(nHalf, s.restHalf * matchScale);
@@ -1958,8 +1965,17 @@ public final class HeaderGlassMorphLogic {
                     writeCircleRect(anchorBox, anchor.cx[0], anchor.cy[0], Math.max(1f, anchor.half[0]));
                     writeCircleRect(targetBox, s.ghostFullCx, s.ghostFullCy, Math.max(1f, s.restHalf));
                     final float targetHalf = Math.min(anchor.half[0], s.restHalf * matchScale);
-                    GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, targetHalf,
-                            GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                    final boolean anchorSlidingOntoGhost = !fanActive
+                            && Math.abs(s.ghostFullCx - anchor.restCx) <= 1f
+                            && Math.abs(s.ghostFullCy - anchor.restCy) <= 1f;
+                    if (anchorSlidingOntoGhost) {
+                        // Anchor is sliding directly into this ghost's spot: shrink in place with zero lateral wobble.
+                        seedOut[0] = s.ghostFullCx;
+                        seedOut[1] = s.ghostFullCy;
+                    } else {
+                        GlassMorphMath.emergeSeedAnchor(anchorBox, targetBox, targetHalf,
+                                GlassMorphMath.SEED_INSET_FACTOR, seedOut);
+                    }
                     final float uPos = dropTravelU(s.p[0]);
                     final float effSeedScale = s.restHalf > 0f ? Math.min(1f, targetHalf / s.restHalf) : matchScale;
                     final float sc = dropRadiusScale(s.p[0], effSeedScale);

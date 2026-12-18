@@ -841,6 +841,11 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
         floatingButton = new FragmentFloatingButton(context, resourceProvider);
         floatingButton.setImageResource(R.drawable.floating_check);
         frameLayout.addView(floatingButton, floatingButtonLp);
+        final org.telegram.utils.glass.BaseFragmentSimpleGlass fabGlass = getBaseSimpleGlass();
+        fabGlass.setContentCapture(frameLayout, listView, (canvas, position) ->
+                org.telegram.ui.Components.blur3.utils.Blur3Utils.captureRelativeParent(listView, canvas, position, listView, frameLayout));
+        glassEngine.addScrolledView(listView);
+        floatingButton.setupGlass(fabGlass.factory);
         floatingButton.setOnClickListener(v -> onDonePressed(true));
         floatingButton.setContentDescription(getString(R.string.Next));
 

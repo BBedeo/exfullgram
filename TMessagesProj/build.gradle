@@ -27,7 +27,7 @@ def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
 def exFullCommits = 0
 try {
-    def proc = ['git', '-C', rootProject.projectDir.absolutePath, 'rev-list', '--count', '6ba4739f1^..HEAD'].execute()
+    def proc = ['git', '-C', rootProject.projectDir.absolutePath, 'rev-list', '--count', 'ba2de007^..HEAD'].execute()
     proc.waitFor()
     if (proc.exitValue() == 0) {
         exFullCommits = proc.text.trim().toInteger()

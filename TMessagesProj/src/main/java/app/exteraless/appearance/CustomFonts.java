@@ -19,6 +19,7 @@ public final class CustomFonts {
 
     private static String cachedName;
     private static Typeface cachedBase;
+    private static Typeface originalDefault;
 
     private CustomFonts() {
     }
@@ -87,6 +88,9 @@ public final class CustomFonts {
         AppearanceConfig.customFont.setConfigString(name);
         cachedName = null;
         cachedBase = null;
+        if ((name == null || name.isEmpty()) && originalDefault != null) {
+            applyAsDefault(originalDefault);
+        }
         AndroidUtilities.clearTypefaceCache();
     }
 
@@ -112,6 +116,9 @@ public final class CustomFonts {
     private static void applyAsDefault(Typeface base) {
         if (base == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             return;
+        }
+        if (originalDefault == null) {
+            originalDefault = Typeface.DEFAULT;
         }
         try {
             org.lsposed.hiddenapibypass.HiddenApiBypass.invoke(Typeface.class, null, "setDefault", base);
