@@ -1189,7 +1189,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             glassSettingsGeneration = generation;
             GlassSettings settings = GlassEngine.getCurrentGlassSettings();
             if (elasticPillLens && Build.VERSION.SDK_INT >= 33
-                    && !LiteMode.isPowerSaverApplied()) {
+                    && !LiquidGlassTuning.isPowerSaverBlocking()) {
                 // Preserve the pill's independently enabled real glass lens
                 // across theme/material changes. Every other drawable keeps
                 // the engine settings, and power saving still wins.

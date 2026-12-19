@@ -35,7 +35,7 @@ drawer = (ROOT / "app/exteraless/appearance/glass/IosSliderThumb.java").read_tex
 # the held thumb is the lifted tab pill: its lens, its rim numbers and its magnification
 for needle in ("R.raw.liquid_glass_tab_lens_shader", 'setFloatUniform("rim", dpf2(10) * p, dpf2(14) * p)',
                "final float magnify = 1f + .1f * p;", "dpf2(36f + 18f * press)", "dpf2(22f + 12f * press)",
-               "LiteMode.isPowerSaverApplied()", "public float drawScrub(",
+               "LiquidGlassTuning.isPowerSaverBlocking()", "public float drawScrub(",
                "canvas.clipPath(path)", "public void drawPopping(",
                "Build.VERSION.SDK_INT >= 33", "GlassTokens.isActive()",
                "ValueAnimator.areAnimatorsEnabled()", "track.draw(c)"):

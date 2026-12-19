@@ -8,11 +8,16 @@ import org.telegram.messenger.LiteMode;
 public final class LiquidGlassTuning {
     private LiquidGlassTuning() {}
 
+    /** True only when pausing Liquid Glass in Power Saving is enabled and Power Saving is active. */
+    public static boolean isPowerSaverBlocking() {
+        return AppearanceConfig.liquidGlassRespectsPowerSaver() && LiteMode.isPowerSaverApplied();
+    }
+
     /** Blurred fallback from Android 12; shader refraction on Android 13+. */
     public static boolean isActive() {
         return AppearanceConfig.universalLiquidGlass()
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && !LiteMode.isPowerSaverApplied();
+                && !isPowerSaverBlocking();
     }
 
     /** The effective style participates in GlassEngine's invalidation state. */

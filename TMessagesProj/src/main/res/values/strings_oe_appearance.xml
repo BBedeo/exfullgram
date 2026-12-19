@@ -151,6 +151,12 @@
     <string name="OEAppearanceGlassMessageMenuBlurOff">Glass menus need blur, which is currently off.</string>
     <string name="OEAppearancePowerSaverActive">Power saving is on below %1$d%% battery, so blur and animations are paused. The setting is saved and turns back on once you charge.</string>
     <string name="OEAppearancePowerSaverSettings">Power saving</string>
+    <string name="OEAppearanceLiquidGlassPowerSaver">Pause glass in Power Saving</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverInfo">Turn off Liquid Glass automatically when Power Saving is active</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverActivePaused">Power Saving active (%1$d%%) — glass is paused</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverActiveKept">Power Saving active (%1$d%%) — glass stays on</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverOnPaused">Power Saving active — glass is paused</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverOnKept">Power Saving active — glass stays on</string>
     <string name="OEAppearanceIconPacks">Icon Packs</string>
     <string name="OEAppearanceIconPacksInfo">Customize icons across the app</string>
     <string name="OEAppearancePillStack">Pill Stack</string>

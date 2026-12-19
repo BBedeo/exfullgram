@@ -264,6 +264,17 @@ object AppearanceConfig {
     @JvmField
     val liquidGlassAdaptive = addConfig("OEAppearanceGlassAdaptive", ConfigItem.configTypeBool, true)
 
+    /** Pause Liquid Glass when Power Saving is active; OFF by default so glass never vanishes unexpectedly. */
+    @JvmField
+    val liquidGlassPowerSaver =
+        addConfig("OEAppearanceLiquidGlassPowerSaver", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun liquidGlassRespectsPowerSaver(): Boolean {
+        ensureLoaded()
+        return liquidGlassPowerSaver.Bool()
+    }
+
     /**
      * Optional elastic drag gestures for navigation pills, sliders and call
      * action surfaces. Independent of Liquid Glass; OFF for existing users.

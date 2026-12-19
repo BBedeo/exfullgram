@@ -40,7 +40,9 @@ checks = {
         and 'rebuildAll()' in settings_ui,
     "API and battery fallback stay active":
         'Build.VERSION.SDK_INT >= Build.VERSION_CODES.S' in tuning
-        and '!LiteMode.isPowerSaverApplied()' in tuning,
+        and '!isPowerSaverBlocking()' in tuning
+        and 'LiteMode.isPowerSaverApplied()' in tuning
+        and 'addConfig("OEAppearanceLiquidGlassPowerSaver", ConfigItem.configTypeBool, false)' in config,
     "Native GlassEngine respects opt-in and invalidates when material changes":
         'LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) || exGlass' in engine
         and 'glassSettings.liquidMaterial != material' in engine

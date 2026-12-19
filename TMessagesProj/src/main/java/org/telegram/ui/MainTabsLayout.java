@@ -36,6 +36,7 @@ import android.util.Log;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LiteMode;
+import app.exteraless.appearance.LiquidGlassTuning;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -831,7 +832,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     private boolean drawRefractedTabsContent(Canvas canvas) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || LiteMode.isPowerSaverApplied()
+                || LiquidGlassTuning.isPowerSaverBlocking()
                 || pillContentShaderFailed
                 || !canvas.isHardwareAccelerated()
                 || getWidth() <= 0 || getHeight() <= 0
@@ -957,7 +958,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     private final SensorEventListener pillTiltListener = new SensorEventListener() {
         @Override
         public void onSensorChanged(SensorEvent event) {
-            if (!MainTabsUiHelper.isElasticTabPill() || LiteMode.isPowerSaverApplied()) {
+            if (!MainTabsUiHelper.isElasticTabPill() || LiquidGlassTuning.isPowerSaverBlocking()) {
                 return;
             }
             final float x = event.values[0];
@@ -980,7 +981,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         final boolean shouldListen = active
                 && MainTabsUiHelper.isElasticTabPill()
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && !LiteMode.isPowerSaverApplied()
+                && !LiquidGlassTuning.isPowerSaverBlocking()
                 && getWindowVisibility() == View.VISIBLE;
         if (shouldListen == pillTiltRegistered) {
             return;

@@ -121,6 +121,12 @@
     <string name="OEAppearanceGlassMessageMenuBlurOff">Стеклянным меню нужно размытие, а оно сейчас выключено.</string>
     <string name="OEAppearancePowerSaverActive">При заряде ниже %1$d%% работает энергосбережение, и размытие с анимациями на паузе. Настройка сохранена и вернётся, когда зарядишь телефон.</string>
     <string name="OEAppearancePowerSaverSettings">Энергосбережение</string>
+    <string name="OEAppearanceLiquidGlassPowerSaver">Отключать стекло в энергосбережении</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverInfo">Автоматически ставить Liquid Glass на паузу при активном энергосбережении</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverActivePaused">Энергосбережение активно (%1$d%%) — стекло на паузе</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverActiveKept">Энергосбережение активно (%1$d%%) — стекло работает</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverOnPaused">Энергосбережение активно — стекло на паузе</string>
+    <string name="OEAppearanceLiquidGlassPowerSaverOnKept">Энергосбережение активно — стекло работает</string>
     <string name="OEBottomNavigationBarMode">Нижняя панель навигации</string>
     <string name="OEBottomNavigationModeShow">Показывать</string>
     <string name="OEBottomNavigationModeHide">Скрывать</string>

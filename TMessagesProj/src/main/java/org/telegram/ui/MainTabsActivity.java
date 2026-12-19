@@ -641,7 +641,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             // crisp 1x fragment-strip capture (iBlur3SourceTabLens) while the
             // outer bar keeps smoothly frosted iBlur3SourceTabGlass.
             final boolean canRefract = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    && !LiteMode.isPowerSaverApplied();
+                    && !LiquidGlassTuning.isPowerSaverBlocking();
             final BlurredBackgroundDrawableViewFactory iBlur3FactoryTabLens = new BlurredBackgroundDrawableViewFactory(
                     iBlur3SourceTabLens != null ? iBlur3SourceTabLens : (iBlur3SourceTabGlass != null ? iBlur3SourceTabGlass : iBlur3SourceColor),
                     iBlur3SourceTabLens != null ? iBlur3SourceTabLens : (iBlur3SourceTabFrosted != null ? iBlur3SourceTabFrosted : iBlur3SourceColor),

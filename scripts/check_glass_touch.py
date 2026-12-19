@@ -31,7 +31,7 @@ need(GLASS / "SelectionGlassFrame.java",
      "boolean allSelected) {\n        if (!GlassTouchSettings.selection()) {\n            return;")
 # the app's own test of the Material 3 design; segmented dividers alone are not it
 need(GLASS / "GlassTouchSettings.java", "SheetSurfaceMode.isM3(null)",
-     "LiteMode.isPowerSaverApplied()", "AndroidUtilities.getAnimatorDurationScale()")
+     "LiquidGlassTuning.isPowerSaverBlocking()", "AndroidUtilities.getAnimatorDurationScale()")
 need(GLASS / "GlassTouchController.java", "instanceof ChatMessageCell", "instanceof ChatActionCell",
      "instanceof ContextLinkCell", "instanceof WalletGiftCell", "getStateListAnimator()", "setRenderEffect(null)",
      "private static RuntimeShader shader;")  # compiled once, not on every press

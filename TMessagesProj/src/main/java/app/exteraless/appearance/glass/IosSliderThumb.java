@@ -17,8 +17,9 @@ import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.R;
+
+import app.exteraless.appearance.LiquidGlassTuning;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.SeekBarView;
@@ -156,7 +157,7 @@ public final class IosSliderThumb {
 
     private boolean refracts(Canvas canvas) {
         return Build.VERSION.SDK_INT >= 33 && press > 0.01f && canvas.isHardwareAccelerated() && GlassTokens.isActive()
-                && !LiteMode.isPowerSaverApplied() && loadLens();
+                && !LiquidGlassTuning.isPowerSaverBlocking() && loadLens();
     }
 
     private boolean loadLens() {

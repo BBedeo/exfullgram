@@ -89,7 +89,9 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SharedPrefsHelper;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
@@ -230,6 +232,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private boolean pendingItemsUpdate;
     private boolean pendingItemsUpdateAnimated;
     private NotificationCenter.ObserversGroup observersGroup;
+    private final Utilities.Callback<Boolean> powerSaverListener = applied -> scheduleItemsUpdate(false);
+    private boolean powerSaverListenerRegistered;
 
     @Override
     public boolean onFragmentCreate() {
@@ -249,6 +253,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         additionNavigationBarHeight = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
+        if (!powerSaverListenerRegistered) {
+            LiteMode.addOnPowerSaverAppliedListener(powerSaverListener);
+            powerSaverListenerRegistered = true;
+        }
         return super.onFragmentCreate();
     }
 
@@ -575,6 +583,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             observersGroup.removeAllObservers();
             observersGroup = null;
         }
+        if (powerSaverListenerRegistered) {
+            LiteMode.removeOnPowerSaverAppliedListener(powerSaverListener);
+            powerSaverListenerRegistered = false;
+        }
     }
 
     @Override
@@ -703,6 +715,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private String getDevicesCount() {
         final int count = getMessagesController().lastKnownSessionsCount;
         return count > 0 ? String.format(LocaleController.getInstance().getCurrentLocale(), "%d", count) : "";
+    }
+
+    private String getPowerSaverStatus() {
+        if (!LiteMode.isPowerSaverApplied()) {
+            return null;
+        }
+        final int level = LiteMode.getBatteryLevel();
+        if (level >= 0) {
+            return getString(R.string.LiteBatteryEnabled) + " · " + level + "%";
+        }
+        return getString(R.string.LiteBatteryEnabled);
     }
 
     private void setActionBarVisibilityFactor(float factor) {
@@ -906,7 +929,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(6, IconBackgroundColors.BLUE_DEEP.top, IconBackgroundColors.BLUE_DEEP.bottom, R.drawable.settings_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
         items.add(SettingCell.Factory.of(7, IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom, R.drawable.settings_folders, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
         items.add(SettingCell.Factory.of(8, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo), getDevicesCount()));
-        items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
+        items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo), getPowerSaverStatus()));
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), null, LocaleController.getCurrentLanguageName()));
 
         boolean hidePremium = NaConfig.INSTANCE.getHidePremiumSection().Bool();
