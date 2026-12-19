@@ -61,12 +61,15 @@ public class PluginPermissionCell extends FrameLayout {
 
     public PluginPermissionCell(Context context, int type) {
         super(context);
+        setClipChildren(false);
 
         root = new LinearLayout(context);
+        root.setClipChildren(false);
         root.setOrientation(LinearLayout.VERTICAL);
         addView(root, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         LinearLayout row = new LinearLayout(context);
+        row.setClipChildren(false);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));

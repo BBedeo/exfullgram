@@ -10,6 +10,9 @@ package org.telegram.ui.Cells;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
@@ -40,6 +43,7 @@ public class TextCheckCell2 extends FrameLayout {
     private TextView textView;
     private TextView valueTextView;
     private Switch checkBox;
+    private ObjectAnimator checkBoxAlphaAnimator;
     private boolean needDivider;
     private boolean isMultiline;
 
@@ -149,6 +153,7 @@ public class TextCheckCell2 extends FrameLayout {
         checkBox = new Switch(context);
         checkBox.setDrawIconType(1);
         addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+        setClipChildren(false);
     }
 
     /**
@@ -231,11 +236,30 @@ public class TextCheckCell2 extends FrameLayout {
         setWillNotDraw(!divider);
     }
 
+    private boolean cancelCheckBoxAlphaAnimator() {
+        if (checkBoxAlphaAnimator != null) {
+            final ObjectAnimator animator = checkBoxAlphaAnimator;
+            checkBoxAlphaAnimator = null;
+            animator.cancel();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (cancelCheckBoxAlphaAnimator() && checkBox != null) {
+            checkBox.setAlpha(isEnabled() ? 1.0f : 0.5f);
+        }
+    }
+
     @Override
     public void setEnabled(boolean value) {
         super.setEnabled(value);
         textView.clearAnimation();
         valueTextView.clearAnimation();
+        cancelCheckBoxAlphaAnimator();
         checkBox.clearAnimation();
         if (value) {
             textView.setAlpha(1.0f);
@@ -262,13 +286,24 @@ public class TextCheckCell2 extends FrameLayout {
 
     public void setEnabled(boolean value, boolean animated) {
         super.setEnabled(value);
+        cancelCheckBoxAlphaAnimator();
         if (animated) {
             textView.clearAnimation();
             valueTextView.clearAnimation();
             checkBox.clearAnimation();
             textView.animate().alpha(value ? 1 : .5f).start();
             valueTextView.animate().alpha(value ? 1 : .5f).start();
-            checkBox.animate().alpha(value ? 1 : .5f).start();
+            final ObjectAnimator animator = ObjectAnimator.ofFloat(checkBox, View.ALPHA, checkBox.getEffectiveAlpha(), value ? 1f : .5f);
+            checkBoxAlphaAnimator = animator;
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (checkBoxAlphaAnimator == animator) {
+                        checkBoxAlphaAnimator = null;
+                    }
+                }
+            });
+            animator.start();
         } else {
             if (value) {
                 textView.setAlpha(1.0f);

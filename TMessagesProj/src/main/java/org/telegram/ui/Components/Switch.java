@@ -215,12 +215,21 @@ public class Switch extends View implements Theme.Colorable {
         return NaConfig.INSTANCE.getSwitchStyle().Int() == SWITCH_STYLE_IOS;
     }
 
+    private static boolean usesOverrideAlpha() {
+        return isExteraSwitchStyle() || isIosSwitchStyle();
+    }
+
+    /** Effective alpha including overrideAlpha without overriding View.getAlpha(). */
+    public float getEffectiveAlpha() {
+        return usesOverrideAlpha() ? overrideAlpha : getAlpha();
+    }
+
     /**
      * Запас вокруг тумблера для overlay-битмапов: капсула нового стиля вылезает
      * за measuredWidth/Height (exteraGram: {@code Switch.getOverlayPadding()} = dp(5)).
      */
     private int getOverlayPadding() {
-        return (isExteraSwitchStyle() || isIosSwitchStyle()) ? dp(6) : 0;
+        return usesOverrideAlpha() ? dp(6) : 0;
     }
 
     private void cancelIconAnimator() {
@@ -416,8 +425,8 @@ public class Switch extends View implements Theme.Colorable {
 
     @Override
     public void setAlpha(float alpha) {
-        // exteraGram: при новом стиле альфа не уходит во View, иначе гаснут overlay-битмапы
-        if (!isExteraSwitchStyle()) {
+        // exteraGram / iOS: при новом стиле альфа не уходит во View, иначе клипятся скругления и overlay-битмапы
+        if (!usesOverrideAlpha()) {
             overrideAlpha = 1.0f;
             super.setAlpha(alpha);
         } else {

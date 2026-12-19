@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
@@ -667,17 +668,50 @@ public class LiteModeSettingsActivity extends BaseFragment {
             checkBoxView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(checkBoxView, LayoutHelper.createFrame(21, 21, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 0 : 64, 0, LocaleController.isRTL ? 64 : 0, 0));
 
+            setClipChildren(false);
             setFocusable(true);
         }
 
         private boolean disabled;
+        private ObjectAnimator switchAlphaAnimator;
+
+        private boolean cancelSwitchAlphaAnimator() {
+            if (switchAlphaAnimator != null) {
+                final ObjectAnimator animator = switchAlphaAnimator;
+                switchAlphaAnimator = null;
+                animator.cancel();
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (cancelSwitchAlphaAnimator() && switchView != null) {
+                switchView.setAlpha(disabled ? .5f : 1f);
+            }
+        }
+
         public void setDisabled(boolean disabled, boolean animated) {
             if (this.disabled != disabled) {
                 this.disabled = disabled;
+                cancelSwitchAlphaAnimator();
                 if (animated) {
                     imageView.animate().alpha(disabled ? .5f : 1f).setDuration(220).start();
                     textViewLayout.animate().alpha(disabled ? .5f : 1f).setDuration(220).start();
-                    switchView.animate().alpha(disabled ? .5f : 1f).setDuration(220).start();
+                    final ObjectAnimator animator = ObjectAnimator.ofFloat(switchView, View.ALPHA, switchView.getEffectiveAlpha(), disabled ? .5f : 1f);
+                    switchAlphaAnimator = animator;
+                    animator.setDuration(220);
+                    animator.addListener(new AnimatorListenerAdapter() {
+                        @Override
+                        public void onAnimationEnd(Animator animation) {
+                            if (switchAlphaAnimator == animator) {
+                                switchAlphaAnimator = null;
+                            }
+                        }
+                    });
+                    animator.start();
                     checkBoxView.animate().alpha(disabled ? .5f : 1f).setDuration(220).start();
                 } else {
                     imageView.setAlpha(disabled ? .5f : 1f);

@@ -435,7 +435,7 @@ public class TextCheckCell extends FrameLayout {
         if (animators != null) {
             animators.add(ObjectAnimator.ofFloat(textView, View.ALPHA, value ? 1.0f : 0.5f));
             if (checkBox != null) {
-                animators.add(ObjectAnimator.ofFloat(checkBox, View.ALPHA, value ? 1.0f : 0.5f));
+                animators.add(ObjectAnimator.ofFloat(checkBox, View.ALPHA, checkBox.getEffectiveAlpha(), value ? 1.0f : 0.5f));
             } else {
                 animators.add(ObjectAnimator.ofFloat(checkBoxSquare, "alpha", value ? 1.0f : 0.5f));
             }

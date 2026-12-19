@@ -198,6 +198,7 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
         addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         LinearLayout root = new LinearLayout(context);
+        root.setClipChildren(false);
         root.setOrientation(LinearLayout.VERTICAL);
         addView(root, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                 Gravity.TOP | Gravity.FILL_HORIZONTAL, 12, 16, 12, 8));
