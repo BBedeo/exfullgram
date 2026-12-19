@@ -125,7 +125,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int blurHeaderRow;
     private int universalLiquidGlassRow;
     private int liquidGlassMaterialRow;
-    private int liquidGlassPowerSaverRow;
     private int glassAdvancedRow;
     private final int[] liquidGlassSliderRows = new int[GLASS_SLIDER_COUNT];
     private int glassMotionRow;
@@ -224,8 +223,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
         rebuildAll();
     };
-    private final org.telegram.messenger.Utilities.Callback<Boolean> powerSaverListener = applied -> notifyRow(liquidGlassPowerSaverRow);
-    private boolean powerSaverListenerRegistered;
 
     public OpenExteraAppearanceActivity() {
         super();
@@ -342,7 +339,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         blurHeaderRow = addRow("blurHeader");
         universalLiquidGlassRow = addRow("universalLiquidGlass");
         liquidGlassMaterialRow = AppearanceConfig.universalLiquidGlass() ? addRow("liquidGlassMaterial") : -1;
-        liquidGlassPowerSaverRow = AppearanceConfig.universalLiquidGlass() ? addRow("liquidGlassPowerSaver") : -1;
         glassAdvancedRow = (AppearanceConfig.universalLiquidGlass() && detailed) ? addRow("glassAdvanced") : -1;
         for (int i = 0; i < GLASS_SLIDER_COUNT; i++) liquidGlassSliderRows[i] = -1;
         glassMotionRow = glassAdaptiveRow = -1;
@@ -714,22 +710,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         getString(R.string.OEAppearancePowerSaverSettings),
                         () -> presentFragment(new LiteModeSettingsActivity()))
                 .show();
-    }
-
-    private String powerSaverGlassSubtitle() {
-        if (!LiteMode.isPowerSaverApplied()) {
-            return getString(R.string.OEAppearanceLiquidGlassPowerSaverInfo);
-        }
-        final int level = LiteMode.getBatteryLevel();
-        final boolean paused = AppearanceConfig.liquidGlassRespectsPowerSaver();
-        if (level >= 0) {
-            return formatString(paused
-                    ? R.string.OEAppearanceLiquidGlassPowerSaverActivePaused
-                    : R.string.OEAppearanceLiquidGlassPowerSaverActiveKept, level);
-        }
-        return getString(paused
-                ? R.string.OEAppearanceLiquidGlassPowerSaverOnPaused
-                : R.string.OEAppearanceLiquidGlassPowerSaverOnKept);
     }
 
     /**
@@ -1368,18 +1348,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 ((TextCheckCell) view).setChecked(hidden);
             }
             return;
-        } else if (position == liquidGlassPowerSaverRow) {
-            final boolean respect = AppearanceConfig.liquidGlassPowerSaver.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setTextAndValueAndCheck(
-                        getString(R.string.OEAppearanceLiquidGlassPowerSaver),
-                        powerSaverGlassSubtitle(),
-                        respect, true, true);
-            }
-            org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-            rebuildAll();
-            if (respect) showPowerSaverNotice();
-            return;
         } else if (position == glassAdvancedRow) {
             AppearanceConfig.liquidGlassAdvanced.toggleConfigBool();
             rebuildRowsAndNotify();
@@ -1852,10 +1820,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceUniversalLiquidGlass),
                                 getString(R.string.OEAppearanceUniversalLiquidGlassInfo),
                                 AppearanceConfig.universalLiquidGlass.Bool(), true, true);
-                    } else if (position == liquidGlassPowerSaverRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceLiquidGlassPowerSaver),
-                                powerSaverGlassSubtitle(),
-                                AppearanceConfig.liquidGlassPowerSaver.Bool(), true, true);
                     } else if (position == glassMessageMenuRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceGlassMessageMenu), getString(R.string.OEAppearanceGlassMessageMenuInfo), AppearanceConfig.glassMessageMenu.Bool(), true, true);
                     } else if (position == iosMessageMenuRow) {
@@ -2333,20 +2297,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         if (listAdapter != null && emojiSetsRow >= 0) {
             listAdapter.notifyItemChanged(emojiSetsRow);
         }
-        notifyRow(liquidGlassPowerSaverRow);
         notifyPresetRows();
-        if (!powerSaverListenerRegistered) {
-            LiteMode.addOnPowerSaverAppliedListener(powerSaverListener);
-            powerSaverListenerRegistered = true;
-        }
     }
 
     @Override
     public void onFragmentDestroy() {
-        if (powerSaverListenerRegistered) {
-            LiteMode.removeOnPowerSaverAppliedListener(powerSaverListener);
-            powerSaverListenerRegistered = false;
-        }
         // Отложенная пересборка после слайдера радиуса переживёт закрытие экрана, если её не снять.
         AndroidUtilities.cancelRunOnUIThread(sectionRadiusRebuild);
         super.onFragmentDestroy();

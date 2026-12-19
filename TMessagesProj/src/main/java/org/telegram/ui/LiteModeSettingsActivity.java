@@ -80,6 +80,7 @@ import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 
+import app.exteraless.appearance.AppearanceConfig;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import xyz.nextalone.nagram.NaConfig;
@@ -170,6 +171,15 @@ public class LiteModeSettingsActivity extends BaseFragment {
                     ((TextCell) view).setChecked(follow);
                     updateItems();
                     updateValues();
+                } else if (item.type == SWITCH_TYPE_LIQUID_GLASS_POWER_SAVER) {
+                    boolean pause = AppearanceConfig.liquidGlassPowerSaver.toggleConfigBool();
+                    ((TextCell) view).setChecked(pause);
+                    GlassEngine.getCurrentGlassSettings();
+                    if (parentLayout != null) {
+                        parentLayout.rebuildAllFragmentViews(false, false);
+                    }
+                    updateItems();
+                    updateValues();
                 }
             } else if (item.viewType == VIEW_TYPE_VALUE) {
                 if (item.type == TYPE_PERFORMANCE_CLASS) {
@@ -228,7 +238,10 @@ public class LiteModeSettingsActivity extends BaseFragment {
         LiteMode.removeOnPowerSaverAppliedListener(onPowerAppliedChange);
     }
 
-    private Utilities.Callback<Boolean> onPowerAppliedChange = applied -> updateValues();
+    private Utilities.Callback<Boolean> onPowerAppliedChange = applied -> {
+        updateValues();
+        updateItems();
+    };
 
     private boolean[] expanded = new boolean[3];
     private int getExpandedIndex(int flags) {
@@ -343,10 +356,31 @@ public class LiteModeSettingsActivity extends BaseFragment {
         items.add(Item.asSwitch(LocaleController.getString(R.string.LiteSmoothTransitions), SWITCH_TYPE_SMOOTH_TRANSITIONS));
         items.add(Item.asInfo(LocaleController.getString("LiteSmoothTransitionsInfo")));
 
+        if (AppearanceConfig.universalLiquidGlass()) {
+            items.add(Item.asSwitch(LocaleController.getString(R.string.OEAppearanceLiquidGlassPowerSaver), SWITCH_TYPE_LIQUID_GLASS_POWER_SAVER));
+            items.add(Item.asInfo(powerSaverGlassInfo()));
+        }
+
         items.add(Item.asValue(LocaleController.getString(R.string.PerformanceClass), TYPE_PERFORMANCE_CLASS));
         items.add(Item.asInfo(""));
 
         adapter.setItems(oldItems, items);
+    }
+
+    private String powerSaverGlassInfo() {
+        if (!LiteMode.isPowerSaverApplied()) {
+            return LocaleController.getString(R.string.OEAppearanceLiquidGlassPowerSaverInfo);
+        }
+        final int level = LiteMode.getBatteryLevel();
+        final boolean paused = AppearanceConfig.liquidGlassRespectsPowerSaver();
+        if (level >= 0) {
+            return LocaleController.formatString(paused
+                    ? R.string.OEAppearanceLiquidGlassPowerSaverActivePaused
+                    : R.string.OEAppearanceLiquidGlassPowerSaverActiveKept, level);
+        }
+        return LocaleController.getString(paused
+                ? R.string.OEAppearanceLiquidGlassPowerSaverOnPaused
+                : R.string.OEAppearanceLiquidGlassPowerSaverOnKept);
     }
 
     private String[] performanceClassOptions() {
@@ -442,6 +476,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
 
     public static final int SWITCH_TYPE_SMOOTH_TRANSITIONS = 1;
     public static final int SWITCH_TYPE_FOLLOW_SYSTEM_SAVER = 2;
+    public static final int SWITCH_TYPE_LIQUID_GLASS_POWER_SAVER = 3;
     public static final int TYPE_PERFORMANCE_CLASS = 2;
 
     private class Adapter extends AdapterWithDiffUtils {
@@ -520,6 +555,8 @@ public class LiteModeSettingsActivity extends BaseFragment {
                     textCell.setTextAndCheck(item.text, animations, false);
                 } else if (item.type == SWITCH_TYPE_FOLLOW_SYSTEM_SAVER) {
                     textCell.setTextAndCheck(item.text, LiteMode.isFollowSystemPowerSaver(), false);
+                } else if (item.type == SWITCH_TYPE_LIQUID_GLASS_POWER_SAVER) {
+                    textCell.setTextAndCheck(item.text, AppearanceConfig.liquidGlassPowerSaver.Bool(), false);
                 }
             } else if (viewType == VIEW_TYPE_VALUE) {
                 TextCell textCell = (TextCell) holder.itemView;
