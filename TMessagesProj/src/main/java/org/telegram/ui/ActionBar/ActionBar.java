@@ -2383,8 +2383,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (isCentered() && !compactCentered) {
                     titleTextView[i].layout(titleCenterX - titleTextView[i].getMeasuredWidth() / 2, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleCenterX + titleTextView[i].getMeasuredWidth() / 2, additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
                 } else {
-                    final int rightExtra = compactCentered ? Math.round(Math.max(0, titleTextView[i].getFullContentWidth() - titleTextView[i].getTextWidth()) * 0.5f) : 0;
-                    int titleLeft = compactCentered ? (compactCenterX - titleTextView[i].getMeasuredWidth() / 2 - rightExtra) : textLeft;
+                    int titleLeft = compactCentered ? (compactCenterX - titleTextView[i].getMeasuredWidth() / 2) : textLeft;
                     titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
                 }
 
@@ -2404,8 +2403,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (isCentered() && !compactCentered) {
                 subtitleTextView.layout(titleCenterX - subtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop, titleCenterX + subtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop + subtitleTextView.getTextHeight());
             } else {
-                final int rightExtra = compactCentered ? Math.round(Math.max(0, subtitleTextView.getFullContentWidth() - subtitleTextView.getTextWidth()) * 0.5f) : 0;
-                int titleLeft = compactCentered ? (compactCenterX - subtitleTextView.getMeasuredWidth() / 2 - rightExtra) : textLeft;
+                int titleLeft = compactCentered ? (compactCenterX - subtitleTextView.getMeasuredWidth() / 2) : textLeft;
                 subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
             }
 
@@ -3499,8 +3497,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int pillLeft;
         int pillRight;
         if (centered) {
-            final float rightExtraShift = Math.max(0, tv.getFullContentWidth() - tv.getTextWidth()) * 0.5f;
-            final float textCenterX = tx + tv.getWidth() / 2f + rightExtraShift;
+            final float textCenterX = tx + tv.getWidth() / 2f;
             pillLeft = Math.round(textCenterX - animatedPillWidth / 2f);
             if (pillLeft + animatedPillWidth > safeRight) {
                 pillLeft = safeRight - animatedPillWidth;

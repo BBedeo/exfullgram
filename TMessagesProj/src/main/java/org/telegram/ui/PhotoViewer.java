@@ -318,6 +318,9 @@ import org.telegram.ui.Components.blur3.Blur3HashImpl;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
@@ -430,6 +433,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private ImageView actionBarBackButton;
     private Drawable actionBarBackButtonDrawableDeafult;
     private Drawable actionBarBackButtonDrawableGlass;
+    private BlurredBackgroundDrawable actionBarBackGlass;
+    private GlassPressDriver actionBarBackPressDriver;
+    private final ArrayList<GlassPressDriver> hudPressDrivers = new ArrayList<>();
+    private SpringAnimation hudToggleSpring;
+    private float hudToggleProgress = 1f;
+    private boolean hudToggleTargetShow = true;
     private boolean isActionBarVisible = true;
     private boolean isPhotosListViewVisible;
     private AnimatorSet actionBarAnimator;
@@ -4999,6 +5008,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         actionBar.setItemsBackgroundColor(Theme.ACTION_BAR_WHITE_SELECTOR_COLOR, false);
         actionBar.setItemsColor(Color.WHITE, false);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setClipChildren(false);
+        actionBar.setClipToPadding(false);
         actionBarBackButton = actionBar.getBackButton();
         actionBarBackButtonDrawableDeafult = actionBarBackButton.getBackground();
         actionBarBackButtonDrawableGlass = null;
@@ -6021,20 +6032,25 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         });
 
         menu = actionBar.createMenu();
+        menu.setClipChildren(false);
+        menu.setClipToPadding(false);
         menu.setOnLayoutListener(this::updateActionBarTitlePadding);
 
         deleteItem = menu.addItem(gallery_menu_delete2, R.drawable.menu_delete_old);
         deleteItem.setContentDescription(getString(R.string.Delete));
-        ScaleStateListAnimator.apply(deleteItem);
         setItemVisible(deleteItem, false, false);
         masksItem = menu.addItem(gallery_menu_masks, R.drawable.msg_mask);
         masksItem.setContentDescription(getString(R.string.Masks));
+        attachHudGlassPress(masksItem, null);
         editItem = menu.addItem(gallery_menu_paint, R.drawable.msg_header_draw);
         editItem.setContentDescription(getString(R.string.AccDescrPhotoEditor));
+        attachHudGlassPress(editItem, null);
         sendItem = menu.addItem(gallery_menu_send, R.drawable.msg_header_share);
         sendItem.setContentDescription(getString(R.string.Forward));
+        attachHudGlassPress(sendItem, null);
 
         videoItem = menu.addItem(gallery_menu_quality, videoItemIcon = new ChooseQualityLayout.QualityIcon(activityContext, R.drawable.video_settings, new DarkThemeResourceProvider()));
+        attachHudGlassPress(videoItem, null);
         videoItemIcon.setCallback(videoItem.getIconView());
         videoItem.getPopupLayout().setSwipeBackForegroundColor(0xff222222);
         videoItem.getPopupLayout().swipeBackGravityRight = true;
@@ -6123,6 +6139,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         menuItem = menu.addItem(0, R.drawable.media_more);
         menuItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
+        attachHudGlassPress(menuItem, null);
         menuItem.setOnClickListener(v -> {
             if (currentMessageObject != null && currentMessageObject.isSponsored()) {
                 openAdsMenu();
@@ -6787,10 +6804,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         containerView.addView(videoTimelineViewContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 54, Gravity.LEFT | Gravity.BOTTOM, 0, 8, 0, 0));
 
         if (deleteItem != null) {
-            deleteItem.setBackground(Blur3Utils.wrapCenteredDrawable(
-                iBlur3FactoryFrostedLiquidGlass.create(deleteItem)
-                    .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
-                    .setRadius(dp(20)).setPadding(dp(7)), dp(54), dp(54)));
+            final BlurredBackgroundDrawable deleteGlass = iBlur3FactoryFrostedLiquidGlass.create(deleteItem)
+                .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
+                .setRadius(dp(20)).setPadding(dp(7));
+            deleteItem.setBackground(Blur3Utils.wrapCenteredDrawable(deleteGlass, dp(54), dp(54)));
+            attachHudGlassPress(deleteItem, deleteGlass);
         }
 
         editCoverButton = new EditCoverButton(parentActivity, LocaleController.getString(R.string.EditorSetCover), true) {
@@ -6799,9 +6817,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 super.setVisibility(visibility);
             }
         };
-        editCoverButton.setBlurredBackgroundDrawable(iBlur3FactoryFrostedLiquidGlass.create(editCoverButton)
-            .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider)));
-        ScaleStateListAnimator.apply(editCoverButton);
+        final BlurredBackgroundDrawable editCoverGlass = iBlur3FactoryFrostedLiquidGlass.create(editCoverButton)
+            .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider));
+        editCoverButton.setBlurredBackgroundDrawable(editCoverGlass);
+        attachHudGlassPress(editCoverButton, editCoverGlass);
 
         editCoverButton.setOnClickListener(v -> {
             switchToEditMode(EDIT_MODE_COVER);
@@ -6809,9 +6828,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         containerView.addView(editCoverButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM, 60, 0, 60, 0));
 
         coverEditor = new PhotoViewerCoverEditor(parentActivity, resourcesProvider, this, blurManager);
-        coverEditor.openGalleryButton.setBlurredBackgroundDrawable(iBlur3FactoryFrostedLiquidGlass.create(coverEditor.openGalleryButton)
-            .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider)));
-        ScaleStateListAnimator.apply(coverEditor.openGalleryButton);
+        final BlurredBackgroundDrawable openGalleryGlass = iBlur3FactoryFrostedLiquidGlass.create(coverEditor.openGalleryButton)
+            .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider));
+        coverEditor.openGalleryButton.setBlurredBackgroundDrawable(openGalleryGlass);
+        attachHudGlassPress(coverEditor.openGalleryButton, openGalleryGlass);
 
         coverEditor.setVisibility(View.GONE);
         coverEditor.setAlpha(0.0f);
@@ -7010,11 +7030,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         muteButton.setScaleType(ImageView.ScaleType.CENTER);
         muteButton.setImageDrawable(muteDrawable = new MuteDrawable(parentActivity));
         muteButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
-        muteButton.setBackground(iBlur3FactoryFrostedLiquidGlass.create(muteButton)
+        final BlurredBackgroundDrawable muteGlass = iBlur3FactoryFrostedLiquidGlass.create(muteButton)
             .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(null))
             .setPadding(dp(4))
-            .setRadius(dp(16)));
-        ScaleStateListAnimator.apply(muteButton);
+            .setRadius(dp(16));
+        muteButton.setBackground(muteGlass);
+        attachHudGlassPress(muteButton, muteGlass);
         containerView.addView(muteButton, LayoutHelper.createFrame(40, 40, Gravity.LEFT | Gravity.BOTTOM, 8, 0, 0, -4));
         muteButton.setOnClickListener(v -> {
             if (isCaptionOpen()) {
@@ -7686,10 +7707,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         };
         pickerViewSendButton.setCircleSize(dp(52), dp(38));
         pickerViewSendButton.newCounterPos = true;
-        pickerViewSendButton.setBlurredBackgroundDrawable(iBlur3FactoryFrostedLiquidGlass.create(pickerViewSendButton).setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider)));
+        final BlurredBackgroundDrawable pickerSendGlass = iBlur3FactoryFrostedLiquidGlass.create(pickerViewSendButton)
+            .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider));
+        pickerViewSendButton.setBlurredBackgroundDrawable(pickerSendGlass);
         containerView.addView(pickerViewSendButton, LayoutHelper.createFrame(120, 120, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 8, 2f));
         pickerViewSendButton.setContentDescription(getString("Send", R.string.Send));
-        ScaleStateListAnimator.apply(pickerViewSendButton);
+        attachHudGlassPress(pickerViewSendButton, pickerSendGlass);
         pickerViewSendButton.setOnClickListener(v -> {
             if (parentChatActivity != null && parentChatActivity.editingMessageObject != null && parentChatActivity.editingMessageObject.needResendWhenEdit() && !ChatObject.canManageMonoForum(currentAccount, parentChatActivity.editingMessageObject.getDialogId())) {
                 final MessageSuggestionParams params = parentFragment != null && parentChatActivity.messageSuggestionParams != null ?
@@ -7813,12 +7836,18 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         });
 
         pollAttachButtons = new PhotoViewerPollAttachButtons(parentActivity);
-        pollAttachButtons.editButton.setBackground(iBlur3FactoryFrostedLiquidGlass.create(pollAttachButtons.editButton)
+        pollAttachButtons.setClipChildren(false);
+        pollAttachButtons.setClipToPadding(false);
+        final BlurredBackgroundDrawable pollEditGlass = iBlur3FactoryFrostedLiquidGlass.create(pollAttachButtons.editButton)
             .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
-            .setRadius(dp(18)).setPadding(dp(7)));
-        pollAttachButtons.replaceButton.setBackground(iBlur3FactoryFrostedLiquidGlass.create(pollAttachButtons.replaceButton)
-                .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
-                .setRadius(dp(18)).setPadding(dp(7)));
+            .setRadius(dp(18)).setPadding(dp(7));
+        pollAttachButtons.editButton.setBackground(pollEditGlass);
+        attachHudGlassPress(pollAttachButtons.editButton, pollEditGlass);
+        final BlurredBackgroundDrawable pollReplaceGlass = iBlur3FactoryFrostedLiquidGlass.create(pollAttachButtons.replaceButton)
+            .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
+            .setRadius(dp(18)).setPadding(dp(7));
+        pollAttachButtons.replaceButton.setBackground(pollReplaceGlass);
+        attachHudGlassPress(pollAttachButtons.replaceButton, pollReplaceGlass);
         pollAttachButtons.setVisibility(View.GONE);
         pollAttachButtons.editButton.setOnClickListener(v -> animatorPollAttachButtonsVisibility.setValue(false, true));
         pollAttachButtons.replaceButton.setOnClickListener(v -> {
@@ -14114,6 +14143,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (actionBarAnimator != null) {
             actionBarAnimator.cancel();
         }
+        if (!show) {
+            settleHudPressDrivers();
+        }
+        hudToggleTargetShow = show;
         if (show) {
             actionBar.setVisibility(View.VISIBLE);
             if (bottomLayout.getTag() != null) {
@@ -14151,7 +14184,45 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoPlayerControlFrameLayout.setSeekBarTransitionEnabled(params.enableTranslationAnimation && playerLooping);
         videoPlayerControlFrameLayout.setTranslationYAnimationEnabled(params.enableTranslationAnimation);
 
-        if (animated) {
+        if (animated && LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled() && params == ActionBarToggleParams.DEFAULT) {
+            if (hudToggleSpring == null) {
+                final FloatValueHolder holder = new FloatValueHolder(hudToggleProgress);
+                hudToggleSpring = new SpringAnimation(holder);
+                hudToggleSpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
+                hudToggleSpring.setSpring(new SpringForce(show ? 1.0f : 0.0f));
+                hudToggleSpring.addUpdateListener((animation, v, velocity) -> {
+                    hudToggleProgress = Math.max(0f, Math.min(1f, v));
+                    applyHudToggleProgress(hudToggleProgress);
+                });
+                hudToggleSpring.addEndListener((animation, canceled, v, velocity) -> {
+                    if (!canceled) {
+                        hudToggleProgress = hudToggleTargetShow ? 1f : 0f;
+                        applyHudToggleProgress(hudToggleProgress);
+                        if (!hudToggleTargetShow) {
+                            actionBar.setVisibility(View.INVISIBLE);
+                            if (bottomLayout.getTag() != null) {
+                                bottomLayout.setVisibility(View.INVISIBLE);
+                            }
+                            if (captionTextViewSwitcher.getTag() != null) {
+                                captionTextViewSwitcher.setVisibility(View.INVISIBLE);
+                            }
+                        }
+                    }
+                });
+            }
+            if (!hudToggleSpring.isRunning() && actionBar != null) {
+                hudToggleProgress = Math.max(0f, Math.min(1f, actionBar.getAlpha()));
+            }
+            hudToggleSpring.setStartValue(hudToggleProgress);
+            hudToggleSpring.getSpring()
+                    .setFinalPosition(show ? 1.0f : 0.0f)
+                    .setStiffness(show ? 300f : 360f)
+                    .setDampingRatio(show ? 0.82f : 0.90f);
+            hudToggleSpring.animateToFinalPosition(show ? 1.0f : 0.0f);
+        } else if (animated) {
+            if (hudToggleSpring != null) {
+                hudToggleSpring.cancel();
+            }
             ArrayList<Animator> arrayList = new ArrayList<>();
             arrayList.add(ObjectAnimator.ofFloat(actionBar, View.ALPHA, show && (getCaptionView() != topCaptionEdit || topCaptionEdit.keyboardNotifier.keyboardVisible()) ? 1.0f : 0.0f));
             if (params.enableTranslationAnimation) {
@@ -14255,6 +14326,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             });
             actionBarAnimator.start();
         } else {
+            if (hudToggleSpring != null) {
+                hudToggleSpring.cancel();
+            }
+            hudToggleProgress = show ? 1.0f : 0.0f;
             actionBar.setAlpha(show && (getCaptionView() != topCaptionEdit || topCaptionEdit.keyboardNotifier.keyboardVisible()) ? 1.0f : 0.0f);
             if (fullscreenButton[0].getTranslationX() != 0) {
                 if (allowShowFullscreenButton) {
@@ -16148,18 +16223,146 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         final boolean needGlass = sendPhotoTypeIsPollMedia;
         if (needGlass && actionBarBackButtonDrawableGlass == null) {
-            actionBarBackButtonDrawableGlass = Blur3Utils.wrapCenteredDrawable(
-                iBlur3FactoryFrostedLiquidGlass.create(actionBarBackButton)
-                    .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
-                    .setRadius(dp(20)).setPadding(dp(7)), dp(54), dp(54));
+            actionBarBackGlass = iBlur3FactoryFrostedLiquidGlass.create(actionBarBackButton)
+                .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
+                .setRadius(dp(20)).setPadding(dp(7));
+            actionBarBackButtonDrawableGlass = Blur3Utils.wrapCenteredDrawable(actionBarBackGlass, dp(54), dp(54));
         }
-        if (needGlass) {
+        if (actionBarBackPressDriver != null) {
+            actionBarBackPressDriver.settle();
+        }
+        if (LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()) {
+            actionBarBackButton.setStateListAnimator(null);
+            if (actionBarBackPressDriver == null) {
+                final int slopPx = Math.max(ViewConfiguration.get(actionBarBackButton.getContext()).getScaledTouchSlop(), dp(10));
+                actionBarBackPressDriver = new GlassPressDriver(actionBarBackButton, (level, elastic) -> {
+                    if (sendPhotoTypeIsPollMedia && actionBarBackGlass != null) {
+                        actionBarBackGlass.setElasticPressProgress(elastic);
+                    }
+                    if (actionBarBackButton.getWidth() > 0 && actionBarBackButton.getHeight() > 0) {
+                        actionBarBackButton.setPivotX(actionBarBackButton.getWidth() * 0.5f);
+                        actionBarBackButton.setPivotY(actionBarBackButton.getHeight() * 0.5f);
+                    }
+                    final float s = HeaderGlassMorphLogic.scaleForPill(level, actionBarBackButton.getWidth(), actionBarBackButton.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+                    actionBarBackButton.setScaleX(s);
+                    actionBarBackButton.setScaleY(s);
+                });
+                hudPressDrivers.add(actionBarBackPressDriver);
+                actionBarBackButton.setOnTouchListener((v, ev) -> {
+                    actionBarBackPressDriver.onTouchEvent(ev, LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled(), slopPx);
+                    return false;
+                });
+                actionBarBackButton.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override
+                    public void onViewAttachedToWindow(@NonNull View v) {}
+
+                    @Override
+                    public void onViewDetachedFromWindow(@NonNull View v) {
+                        actionBarBackPressDriver.settle();
+                    }
+                });
+            }
+            actionBarBackButton.setBackground(needGlass ? actionBarBackButtonDrawableGlass : actionBarBackButtonDrawableDeafult);
+        } else if (needGlass) {
             ScaleStateListAnimator.apply(actionBarBackButton);
             actionBarBackButton.setBackground(actionBarBackButtonDrawableGlass);
         } else {
             actionBarBackButton.setStateListAnimator(null);
             actionBarBackButton.setBackground(actionBarBackButtonDrawableDeafult);
         }
+    }
+
+    private void attachHudGlassPress(View view, @Nullable BlurredBackgroundDrawable glass) {
+        if (view == null) return;
+        if (LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled()) {
+            view.setStateListAnimator(null);
+            final int slopPx = Math.max(ViewConfiguration.get(view.getContext()).getScaledTouchSlop(), dp(10));
+            final GlassPressDriver driver = new GlassPressDriver(view, (level, elastic) -> {
+                if (glass != null) {
+                    glass.setElasticPressProgress(elastic);
+                }
+                if (view.getWidth() > 0 && view.getHeight() > 0) {
+                    view.setPivotX(view.getWidth() * 0.5f);
+                    view.setPivotY(view.getHeight() * 0.5f);
+                }
+                final float s = HeaderGlassMorphLogic.scaleForPill(level, view.getWidth(), view.getHeight(), HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+                view.setScaleX(s);
+                view.setScaleY(s);
+            });
+            hudPressDrivers.add(driver);
+            view.setOnTouchListener((v, ev) -> {
+                driver.onTouchEvent(ev, LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled(), slopPx);
+                return false;
+            });
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    driver.settle();
+                }
+            });
+        } else {
+            ScaleStateListAnimator.apply(view);
+        }
+    }
+
+    private void settleHudPressDrivers() {
+        for (int i = 0, n = hudPressDrivers.size(); i < n; i++) {
+            hudPressDrivers.get(i).settle();
+        }
+    }
+
+    private void applyHudToggleProgress(float p) {
+        final float offsetY = dpf2(24) * (1f - p);
+        if (actionBar != null) {
+            actionBar.setAlpha(getCaptionView() != topCaptionEdit || topCaptionEdit.keyboardNotifier.keyboardVisible() ? p : 0f);
+            actionBar.setTranslationY(-offsetY);
+        }
+        if (allowShowFullscreenButton && fullscreenButton[0] != null) {
+            fullscreenButton[0].setAlpha(p);
+        }
+        for (int a = 0; a < 3; a++) {
+            if (fullscreenButton[a] != null) {
+                fullscreenButton[a].setTranslationY(offsetY);
+            }
+        }
+        if (bottomLayout != null) {
+            bottomLayout.setAlpha(p);
+            bottomLayout.setTranslationY(offsetY);
+        }
+        if (countView != null) {
+            countView.setAlpha(p);
+            countView.setTranslationY(-offsetY);
+        }
+        if (navigationBar != null) {
+            navigationBar.setAlpha(p);
+        }
+        if (videoPlayerControlFrameLayout != null) {
+            videoPlayerControlFrameLayout.setProgress(p);
+        }
+        if (groupedPhotosListView != null) {
+            groupedPhotosListView.setAlpha(p);
+            groupedPhotosListView.setTranslationY(offsetY);
+        }
+        if (!needCaptionLayout && captionScrollView != null) {
+            captionScrollView.setAlpha(p);
+            captionScrollView.setTranslationY(offsetY);
+        }
+        if (videoPlayerControlVisible && isPlaying && photoProgressViews[0] != null) {
+            photoProgressViews[0].setIndexedAlpha(1, p, false);
+        }
+        if (muteButton != null && muteButton.getTag() != null) {
+            muteButton.setAlpha(p);
+        }
+        if (livePhotoButton != null && livePhotoButton.getTag() != null) {
+            livePhotoButton.setAlpha(p);
+        }
+        if (editCoverButton != null && editCoverButton.getTag() != null) {
+            editCoverButton.setAlpha(p);
+        }
+        Bulletin.updateCurrentPosition();
     }
 
     private void updateCaptionTranslated() {
@@ -19033,6 +19236,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         setWindowHdrColorMode(false);
         isVisibleOrAnimating = false;
         openedFullScreenVideo = false;
+        settleHudPressDrivers();
+        if (hudToggleSpring != null) {
+            hudToggleSpring.cancel();
+        }
         try {
             if (visibleDialog != null) {
                 visibleDialog.dismiss();
@@ -19567,6 +19774,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             final PipSession session = pipSession;
             pipSession = null;
             session.dismiss();
+        }
+        settleHudPressDrivers();
+        hudPressDrivers.clear();
+        actionBarBackPressDriver = null;
+        actionBarBackGlass = null;
+        if (hudToggleSpring != null) {
+            hudToggleSpring.cancel();
+            hudToggleSpring = null;
         }
         removeObservers();
         releasePlayer(false);
