@@ -31,9 +31,20 @@ public class LauncherIconController {
     public static void setIcon(LauncherIcon icon) {
         Context ctx = ApplicationLoader.applicationContext;
         PackageManager pm = ctx.getPackageManager();
+        ComponentName target = icon.getComponentName(ctx);
+        if (pm.getComponentEnabledSetting(target) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            pm.setComponentEnabledSetting(target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP);
+        }
         for (LauncherIcon i : LauncherIcon.values()) {
-            pm.setComponentEnabledSetting(i.getComponentName(ctx), i == icon ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            if (i == icon) {
+                continue;
+            }
+            ComponentName name = i.getComponentName(ctx);
+            if (pm.getComponentEnabledSetting(name) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                pm.setComponentEnabledSetting(name, PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP);
+            }
         }
     }
 
@@ -65,7 +76,41 @@ public class LauncherIconController {
         AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),
         PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium),
         TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground_sa, R.string.AppIconTurbo),
-        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox);
+        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox),
+        FLOPPI_CRIMSON("FloppiCrimsonIcon", R.drawable.floppi_crimson_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiCrimson),
+        FLOPPI_EMBER("FloppiEmberIcon", R.drawable.floppi_ember_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiEmber),
+        FLOPPI_VIOLET("FloppiVioletIcon", R.drawable.floppi_violet_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiViolet),
+        FLOPPI_COBALT("FloppiCobaltIcon", R.drawable.floppi_cobalt_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiCobalt),
+        FLOPPI_AMETHYST("FloppiAmethystIcon", R.drawable.floppi_amethyst_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiAmethyst),
+        FLOPPI_CHROME("FloppiChromeIcon", R.drawable.floppi_chrome_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiChrome),
+        FLOPPI_GLACIER("FloppiGlacierIcon", R.drawable.floppi_glacier_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiGlacier),
+        FLOPPI_SUNSET("FloppiSunsetIcon", R.drawable.floppi_sunset_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiSunset),
+        FLOPPI_BERRY("FloppiBerryIcon", R.drawable.floppi_berry_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiBerry),
+        FLOPPI_PRISM("FloppiPrismIcon", R.drawable.floppi_prism_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiPrism),
+        FLOPPI_AURORA("FloppiAuroraIcon", R.drawable.floppi_aurora_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiAurora),
+        FLOPPI_OBSIDIAN("FloppiObsidianIcon", R.drawable.floppi_obsidian_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiObsidian),
+        FLOPPI_RUBY("FloppiRubyIcon", R.drawable.floppi_ruby_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiRuby),
+        FLOPPI_NEON("FloppiNeonIcon", R.drawable.floppi_neon_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiNeon),
+        FLOPPI_SLATE("FloppiSlateIcon", R.drawable.floppi_slate_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiSlate),
+        FLOPPI_SAND("FloppiSandIcon", R.drawable.floppi_sand_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiSand),
+        FLOPPI_PHOENIX("FloppiPhoenixIcon", R.drawable.floppi_phoenix_icon_background,
+                R.drawable.app_icon_empty_foreground, R.string.AppIconFloppiPhoenix);
 
         public final String key;
         public final int background;

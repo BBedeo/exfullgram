@@ -25,6 +25,26 @@ public final class NotificationIconHelper {
                             return R.drawable.notification_nya;
                         case QUACK:
                             return R.drawable.notification_quack;
+                        case FLOPPI_CRIMSON:
+                        case FLOPPI_EMBER:
+                        case FLOPPI_VIOLET:
+                        case FLOPPI_COBALT:
+                        case FLOPPI_AMETHYST:
+                        case FLOPPI_CHROME:
+                        case FLOPPI_GLACIER:
+                        case FLOPPI_SUNSET:
+                        case FLOPPI_BERRY:
+                        case FLOPPI_PRISM:
+                            return R.drawable.notification_floppi_arrow;
+                        case FLOPPI_AURORA:
+                        case FLOPPI_OBSIDIAN:
+                        case FLOPPI_RUBY:
+                        case FLOPPI_NEON:
+                        case FLOPPI_SLATE:
+                        case FLOPPI_SAND:
+                            return R.drawable.notification_floppi_double;
+                        case FLOPPI_PHOENIX:
+                            return R.drawable.notification_floppi_phoenix;
                         default:
                             return R.drawable.notification_exteraless;
                     }

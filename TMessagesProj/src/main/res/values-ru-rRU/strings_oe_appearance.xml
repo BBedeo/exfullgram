@@ -82,6 +82,7 @@
     <string name="OEAppearanceGlassOutlineSolid">Сплошной</string>
     <string name="OEAppearanceGlassOutlineHidden">Скрыт</string>
     <string name="OEAppearanceGlassMessageMenu">Стеклянное меню сообщения</string>
+    <string name="OEAppearanceAppIcon">Иконка приложения</string>
     <string name="OEAppearanceIconPacks">Наборы иконок</string>
     <string name="OEAppearanceIconPacksInfo">Заменить иконки приложения на свой набор.</string>
     <string name="OEAppearancePillStack">Плашки</string>

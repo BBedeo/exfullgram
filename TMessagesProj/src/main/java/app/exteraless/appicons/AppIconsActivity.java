@@ -10,13 +10,22 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
@@ -45,7 +54,13 @@ import java.util.ArrayList;
 
 public class AppIconsActivity extends BaseFragment {
 
-    private final ArrayList<LauncherIcon> icons = new ArrayList<>();
+    private static final int VIEW_TYPE_ICON = 0;
+    private static final int VIEW_TYPE_FLOPPI_HEADER = 1;
+    private static final int VIEW_TYPE_FLOPPI_CREDIT = 2;
+
+    private final ArrayList<LauncherIcon> standardIcons = new ArrayList<>();
+    private final ArrayList<LauncherIcon> floppiIcons = new ArrayList<>();
+    private boolean floppiExpanded;
     private LauncherIcon appliedIcon;
     private LauncherIcon previewIcon;
 
@@ -53,6 +68,7 @@ public class AppIconsActivity extends BaseFragment {
     private AppIconHeroView heroView;
     private RecyclerListView listView;
     private GridLayoutManager layoutManager;
+    private Adapter adapter;
     private FrameLayout buttonContainer;
     private ButtonWithCounterView button;
 
@@ -71,9 +87,12 @@ public class AppIconsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        icons.clear();
-        icons.addAll(AppIcons.available(currentAccount));
+        standardIcons.clear();
+        standardIcons.addAll(AppIcons.standard(currentAccount));
+        floppiIcons.clear();
+        floppiIcons.addAll(AppIcons.floppi());
         appliedIcon = previewIcon = AppIcons.current();
+        floppiExpanded = AppIcons.isFloppi(appliedIcon);
         tint = AppIcons.tint(AppIcons.accent(context, previewIcon));
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -106,14 +125,32 @@ public class AppIconsActivity extends BaseFragment {
 
         listView = new RecyclerListView(context, getResourceProvider());
         layoutManager = new GridLayoutManager(context, 4);
+        layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return adapter != null && adapter.getItemViewType(position) != VIEW_TYPE_ICON
+                        ? layoutManager.getSpanCount() : 1;
+            }
+        });
         listView.setLayoutManager(layoutManager);
-        listView.setAdapter(new Adapter());
+        listView.setAdapter(adapter = new Adapter());
         listView.setClipToPadding(false);
         listView.setVerticalScrollBarEnabled(false);
         listView.setSelectorDrawableColor(Color.TRANSPARENT);
         listView.setOnItemClickListener((view, position) -> {
-            if (position >= 0 && position < icons.size()) {
-                preview(icons.get(position));
+            if (adapter == null) {
+                return;
+            }
+            int type = adapter.getItemViewType(position);
+            if (type == VIEW_TYPE_FLOPPI_HEADER) {
+                toggleFloppiSection(view);
+            } else if (type == VIEW_TYPE_FLOPPI_CREDIT) {
+                getMessagesController().openByUserName("myiov", AppIconsActivity.this, 1);
+            } else {
+                LauncherIcon icon = adapter.iconAt(position);
+                if (icon != null) {
+                    preview(icon);
+                }
             }
         });
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -166,6 +203,28 @@ public class AppIconsActivity extends BaseFragment {
     @Override
     public boolean isLightStatusBar() {
         return AndroidUtilities.computePerceivedBrightness(topColor()) > 0.6f;
+    }
+
+    private void toggleFloppiSection(View headerView) {
+        if (adapter == null || floppiIcons.isEmpty()) {
+            return;
+        }
+        floppiExpanded = !floppiExpanded;
+        if (headerView instanceof FloppiHeaderCell) {
+            ((FloppiHeaderCell) headerView).setExpanded(floppiExpanded, true);
+        }
+        int start = standardIcons.size() + 1;
+        int count = 1 + floppiIcons.size();
+        if (floppiExpanded) {
+            adapter.notifyItemRangeInserted(start, count);
+            listView.post(() -> {
+                if (listView != null && floppiExpanded) {
+                    listView.smoothScrollToPosition(Math.min(adapter.getItemCount() - 1, start + 3));
+                }
+            });
+        } else {
+            adapter.notifyItemRangeRemoved(start, count);
+        }
     }
 
     private void preview(LauncherIcon icon) {
@@ -408,7 +467,125 @@ public class AppIconsActivity extends BaseFragment {
         }
     }
 
+    private class FloppiHeaderCell extends FrameLayout {
+
+        private final LinearLayout card;
+        private final ImageView arrowView;
+
+        FloppiHeaderCell(Context context) {
+            super(context);
+            card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(12), 0);
+            int bg = ColorUtils.blendARGB(
+                    getThemedColor(Theme.key_windowBackgroundWhite),
+                    getThemedColor(Theme.key_featuredStickers_addButton),
+                    0.07f);
+            card.setBackground(Theme.createSelectorWithBackgroundDrawable(bg, getThemedColor(Theme.key_listSelector)));
+            card.setClipToOutline(true);
+            card.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), AndroidUtilities.dp(14));
+                }
+            });
+
+            TextView titleView = new TextView(context);
+            titleView.setText(getString(R.string.AppIconsFloppiSection));
+            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            titleView.setSingleLine(true);
+            titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            card.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL));
+
+            TextView countView = new TextView(context);
+            countView.setText(String.valueOf(floppiIcons.size()));
+            countView.setTypeface(AndroidUtilities.bold());
+            countView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            countView.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2));
+            int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+            countView.setTextColor(accent);
+            countView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(10), ColorUtils.setAlphaComponent(accent, 32)));
+            card.addView(countView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+
+            arrowView = new ImageView(context);
+            arrowView.setImageResource(R.drawable.arrow_more);
+            arrowView.setScaleType(ImageView.ScaleType.CENTER);
+            arrowView.setColorFilter(new PorterDuffColorFilter(
+                    getThemedColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.MULTIPLY));
+            card.addView(arrowView, LayoutHelper.createLinear(20, 20, Gravity.CENTER_VERTICAL));
+
+            addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.CENTER_VERTICAL, 8, 12, 8, 4));
+            setExpanded(floppiExpanded, false);
+        }
+
+        void setExpanded(boolean expanded, boolean animated) {
+            float target = expanded ? 90f : 0f;
+            arrowView.animate().cancel();
+            if (animated) {
+                arrowView.animate().rotation(target).setDuration(220)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
+            } else {
+                arrowView.setRotation(target);
+            }
+        }
+    }
+
+    private class FloppiCreditCell extends FrameLayout {
+
+        FloppiCreditCell(Context context) {
+            super(context);
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(12), 0);
+            row.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
+
+            String raw = getString(R.string.AppIconsFloppiAuthor);
+            SpannableStringBuilder text = new SpannableStringBuilder(raw);
+            int idx = raw.indexOf("@myiov");
+            if (idx >= 0) {
+                int linkColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText4);
+                text.setSpan(new ForegroundColorSpan(linkColor), idx, idx + 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.setSpan(new org.telegram.ui.Components.TypefaceSpan(AndroidUtilities.bold()), idx, idx + 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+
+            TextView label = new TextView(context);
+            label.setText(text);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            label.setSingleLine(true);
+            label.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+            row.addView(label, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL));
+
+            ImageView arrow = new ImageView(context);
+            arrow.setImageResource(R.drawable.arrow_more);
+            arrow.setScaleType(ImageView.ScaleType.CENTER);
+            arrow.setColorFilter(new PorterDuffColorFilter(
+                    getThemedColor(Theme.key_windowBackgroundWhiteBlueText4), PorterDuff.Mode.MULTIPLY));
+            row.addView(arrow, LayoutHelper.createLinear(18, 18, Gravity.CENTER_VERTICAL));
+
+            addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.CENTER_VERTICAL, 8, 0, 8, 6));
+        }
+    }
+
     private class Adapter extends RecyclerListView.SelectionAdapter {
+
+        LauncherIcon iconAt(int position) {
+            if (position < 0) {
+                return null;
+            }
+            if (position < standardIcons.size()) {
+                return standardIcons.get(position);
+            }
+            if (floppiExpanded) {
+                int fi = position - standardIcons.size() - 2;
+                if (fi >= 0 && fi < floppiIcons.size()) {
+                    return floppiIcons.get(fi);
+                }
+            }
+            return null;
+        }
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
@@ -416,22 +593,53 @@ public class AppIconsActivity extends BaseFragment {
         }
 
         @Override
+        public int getItemViewType(int position) {
+            if (floppiIcons.isEmpty() || position < standardIcons.size()) {
+                return VIEW_TYPE_ICON;
+            }
+            if (position == standardIcons.size()) {
+                return VIEW_TYPE_FLOPPI_HEADER;
+            }
+            if (floppiExpanded && position == standardIcons.size() + 1) {
+                return VIEW_TYPE_FLOPPI_CREDIT;
+            }
+            return VIEW_TYPE_ICON;
+        }
+
+        @Override
         public int getItemCount() {
-            return icons.size();
+            if (floppiIcons.isEmpty()) {
+                return standardIcons.size();
+            }
+            return standardIcons.size() + 1 + (floppiExpanded ? 1 + floppiIcons.size() : 0);
         }
 
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            AppIconCell cell = new AppIconCell(parent.getContext(), getResourceProvider());
-            cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            return new RecyclerListView.Holder(cell);
+            View view;
+            if (viewType == VIEW_TYPE_FLOPPI_HEADER) {
+                view = new FloppiHeaderCell(parent.getContext());
+            } else if (viewType == VIEW_TYPE_FLOPPI_CREDIT) {
+                view = new FloppiCreditCell(parent.getContext());
+            } else {
+                view = new AppIconCell(parent.getContext(), getResourceProvider());
+            }
+            view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return new RecyclerListView.Holder(view);
         }
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            LauncherIcon icon = icons.get(position);
-            ((AppIconCell) holder.itemView).set(icon, icon == previewIcon, false);
+            int type = holder.getItemViewType();
+            if (type == VIEW_TYPE_FLOPPI_HEADER) {
+                ((FloppiHeaderCell) holder.itemView).setExpanded(floppiExpanded, false);
+            } else if (type == VIEW_TYPE_ICON) {
+                LauncherIcon icon = iconAt(position);
+                if (icon != null) {
+                    ((AppIconCell) holder.itemView).set(icon, icon == previewIcon, false);
+                }
+            }
         }
     }
 }

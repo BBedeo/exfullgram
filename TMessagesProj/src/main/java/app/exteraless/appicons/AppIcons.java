@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 
@@ -19,6 +20,8 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.LauncherIconController;
 import org.telegram.ui.LauncherIconController.LauncherIcon;
+
+import app.exteraless.icons.IconShapeHelper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -71,6 +74,10 @@ public final class AppIcons {
         return false;
     }
 
+    public static boolean isFloppi(LauncherIcon icon) {
+        return icon != null && icon.name().startsWith("FLOPPI_");
+    }
+
     public static ArrayList<LauncherIcon> available(int account) {
         boolean blocked = MessagesController.getInstance(account).premiumFeaturesBlocked();
         ArrayList<LauncherIcon> icons = new ArrayList<>();
@@ -80,6 +87,49 @@ public final class AppIcons {
             }
         }
         return icons;
+    }
+
+    public static ArrayList<LauncherIcon> standard(int account) {
+        ArrayList<LauncherIcon> result = new ArrayList<>();
+        for (LauncherIcon icon : available(account)) {
+            if (!isFloppi(icon)) {
+                result.add(icon);
+            }
+        }
+        return result;
+    }
+
+    public static ArrayList<LauncherIcon> floppi() {
+        ArrayList<LauncherIcon> result = new ArrayList<>();
+        for (LauncherIcon icon : LauncherIcon.values()) {
+            if (isFloppi(icon)) {
+                result.add(icon);
+            }
+        }
+        return result;
+    }
+
+    public static Bitmap notificationLargeIcon(Context context) {
+        if (context == null) {
+            return null;
+        }
+        try {
+            LauncherIcon icon = current();
+            int size = 128;
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            float dp = size / org.telegram.messenger.AndroidUtilities.density;
+            Path shape = IconShapeHelper.getFinalIconShapePath(dp, dp, dp * 0.28f);
+            canvas.save();
+            canvas.clipPath(shape);
+            draw(canvas, ContextCompat.getDrawable(context, icon.background),
+                    ContextCompat.getDrawable(context, icon.foreground), size);
+            canvas.restore();
+            return bitmap;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
     }
 
     public static boolean locked(LauncherIcon icon) {

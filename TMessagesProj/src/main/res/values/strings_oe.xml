@@ -37,6 +37,25 @@
     <string name="AppIconMono" translatable="false">Mono</string>
     <string name="AppIconNothing" translatable="false">Nothing</string>
     <string name="AppIconPlus" translatable="false">Plus</string>
+    <string name="AppIconFloppiCrimson" translatable="false">Crimson</string>
+    <string name="AppIconFloppiEmber" translatable="false">Ember</string>
+    <string name="AppIconFloppiViolet" translatable="false">Violet</string>
+    <string name="AppIconFloppiCobalt" translatable="false">Cobalt</string>
+    <string name="AppIconFloppiAmethyst" translatable="false">Amethyst</string>
+    <string name="AppIconFloppiChrome" translatable="false">Chrome</string>
+    <string name="AppIconFloppiGlacier" translatable="false">Glacier</string>
+    <string name="AppIconFloppiSunset" translatable="false">Sunset</string>
+    <string name="AppIconFloppiBerry" translatable="false">Berry</string>
+    <string name="AppIconFloppiPrism" translatable="false">Prism</string>
+    <string name="AppIconFloppiAurora" translatable="false">Aurora</string>
+    <string name="AppIconFloppiObsidian" translatable="false">Obsidian</string>
+    <string name="AppIconFloppiRuby" translatable="false">Ruby</string>
+    <string name="AppIconFloppiNeon" translatable="false">Neon</string>
+    <string name="AppIconFloppiSlate" translatable="false">Slate</string>
+    <string name="AppIconFloppiSand" translatable="false">Sand</string>
+    <string name="AppIconFloppiPhoenix" translatable="false">Phoenix</string>
+    <string name="AppIconsFloppiSection" translatable="false">made by floppi</string>
+    <string name="AppIconsFloppiAuthor">Author: @myiov</string>
     <string name="AppIconsSelect">Select</string>
     <string name="AppIconsKeep">Keep this one</string>
     <string name="AppIconInfoExteraless"><!-- сюда подпись --></string>

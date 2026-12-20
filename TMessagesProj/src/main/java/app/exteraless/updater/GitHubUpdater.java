@@ -913,15 +913,18 @@ public final class GitHubUpdater {
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pending = PendingIntent.getActivity(context, NOTIFICATION_ID, intent,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification notification = new NotificationCompat.Builder(context, NOTIFICATION_CHANNEL)
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, NOTIFICATION_CHANNEL)
                     .setSmallIcon(app.exteraless.appicons.NotificationIconHelper.currentSmallIcon())
                     .setContentTitle(LocaleController.getString(R.string.OEUpdateReadyTitle))
                     .setContentText(LocaleController.formatString(R.string.OEUpdateReadyNotification,
                             release.displayVersion()))
                     .setContentIntent(pending)
-                    .setAutoCancel(true)
-                    .build();
-            manager.notify(NOTIFICATION_ID, notification);
+                    .setAutoCancel(true);
+            android.graphics.Bitmap largeIcon = app.exteraless.appicons.AppIcons.notificationLargeIcon(context);
+            if (largeIcon != null) {
+                builder.setLargeIcon(largeIcon);
+            }
+            manager.notify(NOTIFICATION_ID, builder.build());
         } catch (Throwable e) {
             FileLog.e("GitHubUpdater: update notification failed", e);
         }

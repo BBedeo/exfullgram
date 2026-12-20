@@ -199,6 +199,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     // Links
     private int linksHeaderRow;
     private int appNavigationRow;
+    private int appIconsRow;
     private int iconPacksRow;
     private int emojiSetsRow;
     private int pillStackRow;
@@ -269,6 +270,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         // до секции общего вида.
         linksHeaderRow = addRow("linksHeader");
         appNavigationRow = addRow("appNavigation");
+        appIconsRow = addRow("appIcon");
         iconPacksRow = addRow("iconPacks");
         emojiSetsRow = addRow("emojiSets", "EmojiSets");
         pillStackRow = addRow("pillStack");
@@ -1108,6 +1110,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == importUserPresetRow) {
             pickUserPresetFile();
+            return;
+        } else if (position == appIconsRow) {
+            presentFragment(new app.exteraless.appicons.AppIconsActivity());
             return;
         } else if (position == iconPacksRow) {
             presentFragment(new IconPacksActivity());
@@ -1987,6 +1992,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
                     if (position == appNavigationRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceNavigation), getString(R.string.OEAppearanceNavigationSub), R.drawable.msg_newphone, true);
+                    } else if (position == appIconsRow) {
+                        cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceAppIcon), app.exteraless.appicons.AppIcons.title(app.exteraless.appicons.AppIcons.current()).toString(), R.drawable.msg_theme, true);
                     } else if (position == iconPacksRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceIconPacks), getString(R.string.OEAppearanceIconPacksInfo), R.drawable.msg_sticker, true);
                     } else if (position == emojiSetsRow) {
@@ -2090,7 +2097,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 return TYPE_INFO_PRIVACY;
             } else if (position == fabShapeRow) {
                 return TYPE_FAB_SHAPE;
-            } else if (position == appNavigationRow || position == iconPacksRow
+            } else if (position == appNavigationRow || position == appIconsRow || position == iconPacksRow
                     || position == emojiSetsRow || position == pillStackRow || position == playerStyleRow || position == hidingRow) {
                 return TYPE_DETAIL_SETTINGS;
             } else if (position == md3GroupRow || position == iosGroupRow) {
@@ -2293,6 +2300,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         AndroidUtilities.runOnUIThread(this::invalidatePreviews);
         if (foldersPreviewCell != null) {
             foldersPreviewCell.updateAllChatsTabName(false);
+        }
+        if (listAdapter != null && appIconsRow >= 0) {
+            listAdapter.notifyItemChanged(appIconsRow);
         }
         if (listAdapter != null && emojiSetsRow >= 0) {
             listAdapter.notifyItemChanged(emojiSetsRow);

@@ -69,4 +69,5 @@
     <string name="OEProfileJoinDateUnknown">Дата вступления недоступна</string>
     <string name="AppIconsSelect">Выбрать</string>
     <string name="AppIconsKeep">Оставить эту</string>
+    <string name="AppIconsFloppiAuthor">Автор: @myiov</string>
 </resources>
