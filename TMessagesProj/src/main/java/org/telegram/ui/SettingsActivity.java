@@ -1579,6 +1579,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? (iconBackground.isCircle() ? 64 : 60) : (iconBackground.isCircle() ? 52 : 50)), MeasureSpec.EXACTLY)
             );
+            // a subtitle on two lines gets the same air above and below as a row with one
+            if (twoLines && subtitleView.getLineCount() > 1
+                    && (app.exteraless.appearance.M3ListItems.enabled() || app.exteraless.appearance.LiquidGlassTuning.isActive())) {
+                super.onMeasure(
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(getMeasuredHeight() + dp(14), MeasureSpec.EXACTLY)
+                );
+            }
         }
 
         public static class Background extends Drawable implements GlassOutlineStyle.Listener {

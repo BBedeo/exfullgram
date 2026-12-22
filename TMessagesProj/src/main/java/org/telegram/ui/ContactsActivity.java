@@ -352,7 +352,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         listView = new RecyclerListView(context);
         if (app.exteraless.appearance.AppearanceConfig.isSegmentedDialogsEnabled()) {
             listView.setSections();
-            listView.setBackgroundColor(app.exteraless.appearance.M3SurfaceHelper.getCanvasColor(resourceProvider));
+            org.telegram.ui.ActionBar.ThemeBind.backgroundColor(listView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), resourceProvider);
         }
         searchListViewAdapter = new SearchAdapter(listView, context, ignoreUsers, selectedContacts, allowUsernameSearch, false, false, allowBots, allowSelf, true, 0, resourceProvider) {
             @Override
@@ -422,7 +422,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         };
         listView.setSections();
         if (app.exteraless.appearance.M3SurfaceHelper.isMaterial3SurfaceMode()) {
-            contentView.setBackgroundColor(app.exteraless.appearance.M3SurfaceHelper.getCanvasColor(getResourceProvider()));
+            org.telegram.ui.ActionBar.ThemeBind.backgroundColor(contentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), getResourceProvider());
         } else {
             ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
         }

@@ -242,7 +242,7 @@ public class OpenExteraUpdatesActivity extends BaseNekoSettingsActivity {
                                         : (postponed.startsWith("v") ? postponed.substring(1) : postponed),
                                 R.drawable.msg_reset, true);
                     } else if (position == releaseHistoryRow) {
-                        cell.setTextAndIcon(getString(R.string.OEUpdatesReleaseHistory), R.drawable.msg_reset, true);
+                        cell.setTextAndIcon(getString(R.string.OEUpdatesReleaseHistory), R.drawable.msg_log, true);
                     } else if (position == allReleasesRow) {
                         cell.setTextAndIcon(getString(R.string.OEUpdatesAllReleases), R.drawable.msg_link, false);
                     }

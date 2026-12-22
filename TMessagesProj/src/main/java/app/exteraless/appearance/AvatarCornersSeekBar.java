@@ -28,13 +28,15 @@ import org.telegram.ui.Components.SeekBarView;
  * Используется для закругления аватарок: слева «Квадрат», справа «Круг».
  */
 @SuppressLint("ViewConstructor")
-public class AvatarCornersSeekBar extends FrameLayout {
+public class AvatarCornersSeekBar extends FrameLayout implements Theme.Colorable {
 
     public interface OnDrag {
         void run(int value);
     }
 
+    private final TextView headerTextView;
     private final AnimatedTextView headerValue;
+    private Drawable headerValueBackground;
     private final TextView leftTextView;
     private final TextView rightTextView;
     public final SeekBarView seekBarView;
@@ -54,7 +56,7 @@ public class AvatarCornersSeekBar extends FrameLayout {
         LinearLayout headerLayout = new LinearLayout(context);
         headerLayout.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
-        TextView headerTextView = new TextView(context);
+        headerTextView = new TextView(context);
         headerTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         headerTextView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
         headerTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
@@ -63,11 +65,9 @@ public class AvatarCornersSeekBar extends FrameLayout {
         headerLayout.addView(headerTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
 
         headerValue = new AnimatedTextView(context, false, true, true) {
-            final Drawable backgroundDrawable = Theme.createRoundRectDrawable(dp(4),
-                    Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader), 0.15f));
-
             @Override
             protected void onDraw(Canvas canvas) {
+                final Drawable backgroundDrawable = headerValueBackground;
                 backgroundDrawable.setBounds(0, 0,
                         (int) (getPaddingLeft() + getDrawable().getCurrentWidth() + getPaddingRight()),
                         getMeasuredHeight());
@@ -80,6 +80,7 @@ public class AvatarCornersSeekBar extends FrameLayout {
         headerValue.setPadding(dp(5.33f), dp(2), dp(5.33f), dp(2));
         headerValue.setTextSize(dp(12));
         headerValue.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        headerValueBackground = createHeaderValueBackground();
         headerLayout.addView(headerValue, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 17, Gravity.CENTER_VERTICAL, 6, 1, 0, 0));
 
         addView(headerLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 21, 17, 21, 0));
@@ -119,6 +120,20 @@ public class AvatarCornersSeekBar extends FrameLayout {
         valuesView.addView(rightTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
         addView(valuesView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 21, 52, 21, 0));
+    }
+
+    private static Drawable createHeaderValueBackground() {
+        return Theme.createRoundRectDrawable(dp(4),
+                Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader), 0.15f));
+    }
+
+    @Override
+    public void updateColors() {
+        headerTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        headerValue.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        headerValueBackground = createHeaderValueBackground();
+        headerValue.invalidate();
+        updateValues();
     }
 
     private void updateValues() {

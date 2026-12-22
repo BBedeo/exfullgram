@@ -3874,6 +3874,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setAddToContainer(false);
             actionBar.setCastShadows(false);
             actionBar.setClipContent(true);
+            actionBar.setM3BarPaintedByScreen(true);
             if (shouldUseDialogsHeaderGlass()) {
                 setupHeaderGlass(actionBar, iBlur3FactoryLiquidGlass, iBlur3SourceGlass, iBlur3SourceGlassFrosted, glassEngine, (canvas, position) -> {
                     if (fragmentView instanceof ContentView) {
@@ -8219,7 +8220,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPages[0].listView.setVerticalScrollBarEnabled(false);
             if (searchViewPager != null) {
                 if (app.exteraless.appearance.M3SurfaceHelper.isMaterial3SurfaceMode()) {
-                    searchViewPager.setBackgroundColor(app.exteraless.appearance.M3SurfaceHelper.getCanvasColor(getResourceProvider()));
+                    org.telegram.ui.ActionBar.ThemeBind.backgroundColor(searchViewPager, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), getResourceProvider());
                 } else {
                     ThemeBind.backgroundColor(searchViewPager, Theme.key_windowBackgroundWhite, getResourceProvider());
                 }

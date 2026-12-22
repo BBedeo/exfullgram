@@ -119,7 +119,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     public View createView(Context context) {
         final boolean simpleHeaderGlass = useSimpleHeaderGlass();
         fragmentView = simpleHeaderGlass ? new SizeNotifierFrameLayout(context) : new BlurContentView(context);
-        fragmentView.setBackgroundColor(app.exteraless.appearance.M3SurfaceHelper.getCanvasColor(resourcesProvider));
+        org.telegram.ui.ActionBar.ThemeBind.backgroundColor(fragmentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), resourcesProvider);
         SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
 
         if (!simpleHeaderGlass && needActionBarBlur()) {
@@ -495,6 +495,10 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                 if (radiusDp > 0 && (holder.itemView instanceof org.telegram.ui.Cells.ShadowSectionCell
                         || holder.itemView instanceof org.telegram.ui.Cells.TextInfoPrivacyCell)) {
                     holder.itemView.setBackground(null);
+                } else if (holder.itemView.getBackground() instanceof android.graphics.drawable.ColorDrawable
+                        && holder.itemView.getBackground().getOpacity() == android.graphics.PixelFormat.OPAQUE) {
+                    // sliders and previews keep their own fill: the tone of the card around them
+                    org.telegram.ui.ActionBar.ThemeBind.backgroundColor(holder.itemView, org.telegram.ui.ActionBar.ThemeBind.pageCard(), resourcesProvider);
                 }
                 return;
             }
@@ -505,6 +509,15 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             }
             // Карточка-фон рисуется списком; ячейка должна быть прозрачной, чтобы просвечивала.
             holder.itemView.setBackground(null);
+        }
+
+        /** Whether another row of the same card follows, i.e. the row needs a divider. */
+        protected boolean hasRowBelow(int position) {
+            if (position + 1 >= getItemCount()) {
+                return false;
+            }
+            final int next = getItemViewType(position + 1);
+            return next != TYPE_SHADOW && next != TYPE_INFO_PRIVACY && next != TYPE_HEADER;
         }
 
         /**
@@ -565,6 +578,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     break;
                 case TYPE_SETTINGS:
                     view = new TextSettingsCell(mContext, resourcesProvider);
+                    ((TextSettingsCell) view).setAlwaysWrapText(true);
                     view.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     break;
                 case TYPE_CHECK:

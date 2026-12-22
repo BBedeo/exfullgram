@@ -101,6 +101,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private BlurredBackgroundDrawable glassDone;
     private BlurredBackgroundDrawable glassTitle;
     private boolean drawGlassTitle = true;
+    private final app.exteraless.appearance.M3BarLift m3BarLift = new app.exteraless.appearance.M3BarLift(this);
+
+    /** The page under the bar: a Material 3 bar has a fill only while it is scrolled. */
+    public void setPageUnderBar(View page) {
+        m3BarLift.follow(page);
+    }
     private float glassMenuRadius = -1;
     private boolean compactTextMenu;
     private final org.telegram.ui.Components.AnimatedFloat compactMenu =
@@ -512,7 +518,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if ((glassBack != null || glassMenu != null || glassTitle != null)
                 && app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome()) {
             final int barBottom = Math.max(0, getHeight() - extraHeight);
-            final int barColor = app.exteraless.appearance.M3SurfaceHelper.getTopBarColor(resourcesProvider, true);
+            final int barColor = Theme.multAlpha(app.exteraless.appearance.M3SurfaceHelper.getTopBarColor(resourcesProvider, true), m3BarLift.get());
             canvas.drawRect(0, 0, getWidth(), barBottom, Theme.fillingPaint(barColor));
             glassBackRect.setEmpty();
             glassDoneRect.setEmpty();
@@ -2354,7 +2360,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             final int width = MeasureSpec.getSize(widthMeasureSpec);
             final int height = MeasureSpec.getSize(heightMeasureSpec);
-            final int available = Math.max(0, width - sideInset * 2);
+            // with a wide menu the title leaves the middle of the row instead of being cut there
+            final int available = Math.max(Math.max(0, width - sideInset * 2), safeRight - safeLeft - dp(36));
             for (SimpleTextView view : titleViews) {
                 if (view != null && view.getVisibility() != GONE) {
                     view.measure(MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST),

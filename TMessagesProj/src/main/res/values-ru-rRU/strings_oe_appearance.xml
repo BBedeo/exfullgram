@@ -91,7 +91,7 @@
     <string name="OEAppNavigation">Навигация в приложении</string>
     <string name="OEGeneral">Основные</string>
     <string name="OETabletMode">Планшетный режим</string>
-    <string name="OETabletModeAuto">Автоматически</string>
+    <string name="OETabletModeAuto">Авто</string>
     <string name="OETabletModeOn">Включён</string>
     <string name="OETabletModeOff">Выключен</string>
     <string name="OEBackAnimation">Анимация возврата</string>
@@ -128,7 +128,7 @@
     <string name="OEAppearanceLiquidGlassPowerSaverActiveKept">Энергосбережение активно (%1$d%%) — стекло работает</string>
     <string name="OEAppearanceLiquidGlassPowerSaverOnPaused">Энергосбережение активно — стекло на паузе</string>
     <string name="OEAppearanceLiquidGlassPowerSaverOnKept">Энергосбережение активно — стекло работает</string>
-    <string name="OEBottomNavigationBarMode">Нижняя панель навигации</string>
+    <string name="OEBottomNavigationBarMode">Панель навигации</string>
     <string name="OEBottomNavigationModeShow">Показывать</string>
     <string name="OEBottomNavigationModeHide">Скрывать</string>
     <string name="OEBackAnimationInfo">Плавнее переключает экраны и открывает боковое меню.</string>

@@ -2518,7 +2518,8 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             DrawableUtils.setBounds(drawable, rtl(dp(33)), getMeasuredHeight() / 2f, Gravity.CENTER);
             drawable.draw(canvas);
             buttonText.ellipsize(getMeasuredWidth() - dp(64 + 7 + 100) - (lock != null ? lock.getIntrinsicWidth() + dp(8) : 0));
-            float textX = LocaleController.isRTL ? getMeasuredWidth() - buttonText.getWidth() - dp(71) : dp(71);
+            final int textLeft = dp(app.exteraless.appearance.M3ListItems.enabled() ? 60 : 71);
+            float textX = LocaleController.isRTL ? getMeasuredWidth() - buttonText.getWidth() - textLeft : textLeft;
             buttonText.draw(canvas, textX, getMeasuredHeight() / 2f);
             if (lock != null) {
                 int x = (int) (textX + buttonText.getWidth() + dp(6));

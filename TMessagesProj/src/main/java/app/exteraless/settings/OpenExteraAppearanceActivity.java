@@ -684,7 +684,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 listView.invalidateItemDecorations();
             }
             if (fragmentView != null) {
-                fragmentView.setBackgroundColor(app.exteraless.appearance.M3SurfaceHelper.getCanvasColor(resourcesProvider));
+                org.telegram.ui.ActionBar.ThemeBind.backgroundColor(fragmentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), resourcesProvider);
             }
             if (actionBar != null) {
                 actionBar.invalidate();
@@ -1685,15 +1685,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     fabShapeCell.setNeedDivider(true);
                     view = fabShapeCell;
                     break;
-                case TYPE_DETAIL_SETTINGS: {
-                    // Базовый класс делает такую же ячейку, но многострочной; exteraGram
-                    // (asButtonWithSubtext(..., 64, 60) :456-458) держит ровно 64 dp.
-                    TextDetailSettingsCell detailCell = new TextDetailSettingsCell(mContext);
-                    detailCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    detailCell.setMultilineDetail(false);
-                    view = detailCell;
-                    break;
-                }
                 case TYPE_GLASS_SLIDER_BASE:
                 case TYPE_GLASS_SLIDER_BASE + 1:
                 case TYPE_GLASS_SLIDER_BASE + 2:

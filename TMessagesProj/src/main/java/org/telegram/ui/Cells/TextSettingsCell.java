@@ -115,6 +115,13 @@ public class TextSettingsCell extends FrameLayout {
     }
 
     private boolean wrapText;
+    private boolean alwaysWrapText;
+
+    /** The title of every row goes on to a second line instead of being cut next to a long value. */
+    public void setAlwaysWrapText(boolean value) {
+        alwaysWrapText = value;
+        setTitleSingleLine();
+    }
 
     private boolean betterLayout = BuildVars.DEBUG_PRIVATE_VERSION;
     public void setBetterLayout(boolean betterLayout) {
@@ -134,9 +141,8 @@ public class TextSettingsCell extends FrameLayout {
         // Ширина названия уже посчитана выше, поэтому второй проход нужен
         // только чтобы разложить ячейку на итоговой высоте.
         final int wanted = Math.max(fixed, wrappedTitleHeight() + AndroidUtilities.dp(30));
-        if (wanted != fixed) {
-            measureContent(widthMeasureSpec, wanted);
-        }
+        // always: the height check above leaves the title measured by its text, not by the row
+        measureContent(widthMeasureSpec, wanted);
     }
 
     private int wrappedTitleHeight() {
@@ -168,7 +174,8 @@ public class TextSettingsCell extends FrameLayout {
             if (betterLayout) width -= valueBackupImageView.getMeasuredWidth() + AndroidUtilities.dp(8);
         }
         if (valueTextView.getVisibility() == VISIBLE) {
-            valueTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+            final int valueWidth = alwaysWrapText ? availableWidth * 3 / 5 : width;
+            valueTextView.measure(MeasureSpec.makeMeasureSpec(valueWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
             if (betterLayout) {
                 width -= valueTextView.getMeasuredWidth() + AndroidUtilities.dp(8);
             } else {
@@ -203,7 +210,13 @@ public class TextSettingsCell extends FrameLayout {
 
     /** Ячейку могли переиспользовать после neko-привязки — она снимает лимит строк. */
     private void setTitleSingleLine() {
-        wrapText = false;
+        wrapText = alwaysWrapText;
+        if (alwaysWrapText) {
+            textView.setSingleLine(false);
+            textView.setMinLines(0);
+            textView.setMaxLines(3);
+            return;
+        }
         textView.setLines(1);
         textView.setMaxLines(1);
         textView.setSingleLine(true);
@@ -254,7 +267,7 @@ public class TextSettingsCell extends FrameLayout {
         } else {
             setTitleSingleLine();
         }
-        wrapText = wrapTitle;
+        wrapText = wrapTitle || alwaysWrapText;
         valueImageView.setVisibility(INVISIBLE);
         if (value != null) {
             valueTextView.setText(value, animated);

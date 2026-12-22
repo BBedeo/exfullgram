@@ -86,9 +86,14 @@ public class SectionCardRecyclerView extends BlurredRecyclerView {
         }
         fillPaint.setColor(Theme.multAlpha(M3SurfaceHelper.getCardColor(resourcesProvider), alpha));
 
+        // the outline of GLARE is a shadow: over the fill it would darken the whole card
+        final boolean shadowUnder = outline == GlassOutlineStyle.GLARE;
         if (topRadius == bottomRadius) {
+            if (shadowUnder) {
+                canvas.drawRoundRect(rect, topRadius, topRadius, strokePaint);
+            }
             canvas.drawRoundRect(rect, topRadius, topRadius, fillPaint);
-            if (strokePaint.getColor() != 0 || outline == GlassOutlineStyle.GLARE) {
+            if (strokePaint.getColor() != 0) {
                 canvas.drawRoundRect(rect, topRadius, topRadius, strokePaint);
             }
         } else {
@@ -96,8 +101,11 @@ public class SectionCardRecyclerView extends BlurredRecyclerView {
             radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             path.addRoundRect(rect, radii, Path.Direction.CW);
+            if (shadowUnder) {
+                canvas.drawPath(path, strokePaint);
+            }
             canvas.drawPath(path, fillPaint);
-            if (strokePaint.getColor() != 0 || outline == GlassOutlineStyle.GLARE) {
+            if (strokePaint.getColor() != 0) {
                 canvas.drawPath(path, strokePaint);
             }
         }

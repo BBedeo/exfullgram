@@ -128,7 +128,7 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
         otherItem.addSubItem(MENU_DESELECT_ALL, R.drawable.msg_cancel, getString(R.string.DeselectAll));
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        org.telegram.ui.ActionBar.ThemeBind.backgroundColor(contentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), getResourceProvider());
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick,
                 (item, view, position, x, y) -> false);

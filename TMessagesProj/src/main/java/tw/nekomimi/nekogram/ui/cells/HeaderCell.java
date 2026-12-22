@@ -78,7 +78,7 @@ public class HeaderCell extends LinearLayout {
             animatedTextView.setTextSize(AndroidUtilities.dp(15));
             animatedTextView.setTypeface(AndroidUtilities.bold());
             animatedTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-            animatedTextView.setTextColor(getThemedColor(textColorKey));
+            org.telegram.ui.ActionBar.ThemeBind.textColor(animatedTextView, textColorKey, resourcesProvider);
             animatedTextView.setTag(textColorKey);
             animatedTextView.getDrawable().setHacks(true, true, false);
             addView(animatedTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height - topMargin));
@@ -89,7 +89,7 @@ public class HeaderCell extends LinearLayout {
             textView.setEllipsize(TextUtils.TruncateAt.END);
             textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
             textView.setMinHeight(AndroidUtilities.dp(height - topMargin));
-            textView.setTextColor(getThemedColor(textColorKey));
+            org.telegram.ui.ActionBar.ThemeBind.textColor(textView, textColorKey, resourcesProvider);
             textView.setTag(textColorKey);
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
@@ -97,7 +97,7 @@ public class HeaderCell extends LinearLayout {
         textView2 = new TextView(getContext());
         textView2.setTextSize(13);
         textView2.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
-        textView2.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        org.telegram.ui.ActionBar.ThemeBind.textColor(textView2, Theme.key_dialogTextBlack);
         addView(textView2, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, bottomMargin));
 
         if (!text2) textView2.setVisibility(View.GONE);

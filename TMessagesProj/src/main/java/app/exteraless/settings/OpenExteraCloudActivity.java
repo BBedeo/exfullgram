@@ -122,6 +122,14 @@ public class OpenExteraCloudActivity extends BaseNekoSettingsActivity {
         return CloudSettingsHelper.getInstance();
     }
 
+    /** Whether the action of the row can run now; the rows of the other actions are dimmed. */
+    private boolean isActionActive(int position) {
+        if (position == uploadRow) {
+            return state == IDLE || state == UPLOADING;
+        }
+        return state == (position == restoreRow ? RESTORING : CLEARING) || state == IDLE && hasCloudCopy();
+    }
+
     private boolean hasCloudCopy() {
         return helper().getCloudSyncedDate() > 0;
     }
@@ -311,6 +319,9 @@ public class OpenExteraCloudActivity extends BaseNekoSettingsActivity {
             if (position == localDateRow || position == cloudDateRow) {
                 return false;
             }
+            if (position == uploadRow || position == restoreRow || position == clearRow) {
+                return isActionActive(position);
+            }
             return super.isEnabled(holder);
         }
 
@@ -347,23 +358,22 @@ public class OpenExteraCloudActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
-                    boolean hasCloud = hasCloudCopy();
                     if (position == uploadRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueText4);
                         cell.setTextAndIcon(getString(state == UPLOADING ? R.string.OECloudUploading : R.string.OECloudUpload),
                                 R.drawable.cloud_sync, true);
-                        cell.setAlpha(state == IDLE || state == UPLOADING ? 1f : 0.5f);
                     } else if (position == restoreRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(state == RESTORING ? R.string.OECloudRestoring : R.string.OECloudRestore),
                                 R.drawable.msg_download, true);
-                        cell.setAlpha(state == RESTORING || state == IDLE && hasCloud ? 1f : 0.5f);
                     } else if (position == clearRow) {
                         cell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
                         cell.setTextAndIcon(getString(state == CLEARING ? R.string.OECloudClearing : R.string.OECloudClear),
                                 R.drawable.msg_delete, false);
-                        cell.setAlpha(state == CLEARING || state == IDLE && hasCloud ? 1f : 0.5f);
                     }
+                    // the icon and the text only: the alpha of the row itself would dim its card too
+                    cell.setEnabled(isActionActive(position), false);
+                    cell.getImageView().setAlpha(isActionActive(position) ? 1f : 0.5f);
                     break;
                 }
                 case TYPE_CHECK: {

@@ -160,7 +160,7 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         });
 
         final FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        org.telegram.ui.ActionBar.ThemeBind.backgroundColor(contentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), getResourceProvider());
 
         // Список наполняет обёртка, а не сам fillItems: строка разрешений должна
         // пережить хук плагина, а хук срабатывает на возврате из fillItems.

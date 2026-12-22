@@ -173,10 +173,39 @@ public class TextCheckCell2 extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        final int widthSpec = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY);
+        reserveCollapseCounter();
         if (isMultiline) {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(valueTextView.getVisibility() == VISIBLE ? 64 : 50) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(dp(valueTextView.getVisibility() == VISIBLE ? app.exteraless.appearance.M3ListItems.detailRowHeight(64) : app.exteraless.appearance.M3ListItems.rowHeight(50)) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            if (valueTextView.getVisibility() != VISIBLE && textView.getLineCount() > 1) {
+                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            }
+        }
+    }
+
+    private boolean titleTwoLines;
+
+    /** The counter stands after the title: the title leaves room for it before the switch, on two lines if needed. */
+    private void reserveCollapseCounter() {
+        final boolean collapsible = collapseViewContainer != null && collapseViewContainer.getVisibility() == VISIBLE;
+        int reserve = dp(64);
+        if (collapsible) {
+            collapseViewContainer.measure(MeasureSpec.makeMeasureSpec(dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            reserve = dp(76 + 8 + 4) + collapseViewContainer.getMeasuredWidth();
+        }
+        final LayoutParams lp = (LayoutParams) textView.getLayoutParams();
+        if (LocaleController.isRTL) {
+            lp.leftMargin = reserve;
+        } else {
+            lp.rightMargin = reserve;
+        }
+        if (titleTwoLines != collapsible) {
+            titleTwoLines = collapsible;
+            textView.setSingleLine(!collapsible);
+            textView.setMaxLines(collapsible ? 2 : 1);
+            textView.setEllipsize(TextUtils.TruncateAt.END);
         }
     }
 

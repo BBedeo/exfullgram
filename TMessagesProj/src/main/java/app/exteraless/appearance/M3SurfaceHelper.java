@@ -90,10 +90,7 @@ public final class M3SurfaceHelper {
         final int card = getCardColor(resourcesProvider);
         final boolean dark = isDark(resourcesProvider);
         if (!scrolled) {
-            return ColorUtils.setAlphaComponent(
-                    dark ? ColorUtils.blendARGB(canvas, card, 0.25f)
-                         : ColorUtils.blendARGB(canvas, 0xFFFFFFFF, 0.18f),
-                    255);
+            return canvas;
         }
         return ColorUtils.setAlphaComponent(
                 dark ? ColorUtils.blendARGB(card, 0xFFFFFFFF, 0.055f)
@@ -129,7 +126,7 @@ public final class M3SurfaceHelper {
         final int canvas = getCanvasColor(resourcesProvider);
         final boolean dark = isDark(resourcesProvider);
         return ColorUtils.setAlphaComponent(
-                dark ? ColorUtils.blendARGB(card, 0xFFFFFFFF, 0.055f)
+                dark ? ColorUtils.blendARGB(card, 0xFFFFFFFF, 0.10f)
                      : ColorUtils.blendARGB(canvas, 0xFFFFFFFF, 0.90f),
                 255);
     }

@@ -649,11 +649,11 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             return super.isSectionContent(viewType);
         }
 
-        private void bindSaveMediaGroup(TextCheckCell2 cell) {
+        private void bindSaveMediaGroup(TextCheckCell2 cell, int position) {
             cell.useStandardSwitchColors();
             int selected = saveMediaSelectedCount();
             cell.setTextAndCheck(getString(NaConfig.INSTANCE.getMessageSavingSaveMedia().getKey()),
-                    NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool(), saveMediaExpanded);
+                    NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool(), hasRowBelow(position));
             cell.setCollapseArrow(ratio(selected, SAVE_MEDIA_TOTAL), !saveMediaExpanded,
                     OpenExteraAyuMomentsActivity.this::toggleSaveMedia);
         }
@@ -682,7 +682,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             switch (holder.getItemViewType()) {
                 case TYPE_EXPANDABLE_SWITCH:
-                    bindSaveMediaGroup((TextCheckCell2) holder.itemView);
+                    bindSaveMediaGroup((TextCheckCell2) holder.itemView, position);
                     break;
                 case TYPE_ROUND_CHECK:
                     bindSaveMediaKind((CheckBoxCell) holder.itemView, position);

@@ -3713,6 +3713,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private final app.exteraless.appearance.M3BarLift m3BarLift = new app.exteraless.appearance.M3BarLift(this);
+    private boolean m3BarPaintedByScreen;
+
+    /** The page under the bar: a Material 3 bar has a fill only while it is scrolled. */
+    public void setPageUnderBar(View page) {
+        m3BarLift.follow(page);
+    }
+
+    /** The screen paints the Material 3 bar itself, together with what stands below it. */
+    public void setM3BarPaintedByScreen(boolean value) {
+        m3BarPaintedByScreen = value;
+    }
+
     private Path sectionsPath;
 
     @Override
@@ -3730,11 +3743,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 ? getActionModeFactor()
                 : ((actionMode != null && actionMode.getVisibility() == View.VISIBLE) ? actionMode.getAlpha() : 0f);
         if (m3OpaqueBar) {
-            final int barBottom = (drawGlassTitle || actionModeAlpha > 0f)
+            final float lift = m3BarPaintedByScreen ? 0f : m3BarLift.get();
+            final int barBottom = (drawGlassTitle || actionModeAlpha > 0f || m3BarLift.isFollowing())
                     ? Math.max(0, getHeight() - extraHeight)
                     : (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
             if (barBottom > 0) {
-                int barColor = app.exteraless.appearance.M3SurfaceHelper.getTopBarColor(resourcesProvider, drawGlassTitle);
+                int barColor = Theme.multAlpha(app.exteraless.appearance.M3SurfaceHelper.getTopBarColor(resourcesProvider, true), lift);
                 if (actionModeAlpha > 0f) {
                     int amColor = app.exteraless.appearance.M3SurfaceHelper.getActionModeBarColor(resourcesProvider);
                     barColor = ColorUtils.blendARGB(barColor, amColor, actionModeAlpha);
@@ -4253,8 +4267,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return titlesContainer;
     }
 
+    private Runnable headerColors;
+    private int headerColorsTitle;
+
+    /** Colours of a glass header, applied again on a theme change unless the screen has set its own title colour since. */
+    public void setHeaderColors(Runnable headerColors) {
+        this.headerColors = headerColors;
+        headerColorsTitle = titleColorToSet;
+    }
+
     @Override
     public void updateColors() {
+        if (headerColors != null && headerColorsTitle == titleColorToSet) {
+            headerColors.run();
+        }
         adaptive_updateColor();
         if (glassDrawable != null) {
             glassDrawable.updateColors();

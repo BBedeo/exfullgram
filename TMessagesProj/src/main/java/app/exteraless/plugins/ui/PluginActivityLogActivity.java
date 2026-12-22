@@ -126,7 +126,7 @@ public class PluginActivityLogActivity extends BaseFragment {
         other.addSubItem(MENU_EXPORT, R.drawable.msg_shareout, getString(R.string.PluginActivityExport));
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        org.telegram.ui.ActionBar.ThemeBind.backgroundColor(contentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), getResourceProvider());
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, this::onItemLongClick);
         listView.setSections();

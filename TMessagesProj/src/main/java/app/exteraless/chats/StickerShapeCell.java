@@ -79,7 +79,12 @@ public class StickerShapeCell extends LinearLayout {
                     : isRoundedAsMsg
                     ? LocaleController.getString(R.string.OEChatsStickerShapeMessage)
                     : LocaleController.getString(R.string.Default);
+            textPaint.setTextSize(AndroidUtilities.dp(13));
             int width = (int) Math.ceil(textPaint.measureText(text));
+            if (width > getMeasuredWidth()) {
+                textPaint.setTextSize(textPaint.getTextSize() * getMeasuredWidth() / width);
+                width = (int) Math.ceil(textPaint.measureText(text));
+            }
             canvas.drawText(text, (getMeasuredWidth() - width) >> 1, AndroidUtilities.dp(102), textPaint);
 
             rect.set(AndroidUtilities.dp(10), AndroidUtilities.dp(10), getMeasuredWidth() - AndroidUtilities.dp(10), AndroidUtilities.dp(70));

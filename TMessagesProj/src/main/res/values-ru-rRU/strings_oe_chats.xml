@@ -88,9 +88,9 @@
     <string name="OEChatsPauseVoice">Голос</string>
     <string name="OEChatsPauseRound">Кружки</string>
     <string name="OEChatsAiChat">ИИ-чат</string>
-    <string name="OEChatsAiChatInfo">Настройка сервисов, ролей и истории</string>
+    <string name="OEChatsAiChatInfo">Сервисы, роли и история</string>
     <string name="OEChatsChatSettings">Настройки чатов</string>
-    <string name="OEChatsChatSettingsInfo">Настройки медиа, значок приложения и другое</string>
+    <string name="OEChatsChatSettingsInfo">Медиа, значок приложения и другое</string>
     <string name="OEStickerSizeSmall">Маленький</string>
     <string name="OEStickerSizeLarge">Большой</string>
     <string name="OEChatsChannelPosts">Посты в каналах</string>
@@ -165,7 +165,7 @@
     <string name="OEChatsInlineMathCurrency">Другие валюты через @calcmulabot</string>
     <string name="OEChatsInlineMathCurrencyInfo">Популярные валюты считаются на устройстве. Выражения с остальными, например «10 sek to rub =», отправляются боту @calcmulabot.</string>
     <string name="OEInlineTitle">Результаты вычислений</string>
-    <string name="OEInlineTitleInfo">Калькулятор, валюты, единицы и часовые пояса</string>
+    <string name="OEInlineTitleInfo">Калькулятор, валюты, часовые пояса</string>
     <string name="OEInlineShow">Показывать результат</string>
     <string name="OEInlineFeatures">Функции</string>
     <string name="OEInlineCalculator">Калькулятор</string>
@@ -189,7 +189,7 @@
     <string name="OELocalPremiumEmojiHint">У вас нет **Telegram Premium**, поэтому эмодзи уйдёт ссылкой: увидят его только пользователи **ExFullGram** и клиентов, поддерживающих это.</string>
     <string name="OEChatsSections">Разделы</string>
     <string name="OEChatsMenus">Меню и кнопки</string>
-    <string name="OEChatsMenusInfo">Меню чата, сообщений и просмотра медиа</string>
+    <string name="OEChatsMenusInfo">Меню чата, сообщений и медиа</string>
     <string name="OEChatsMedia">Медиа и камера</string>
     <string name="OEChatsMediaInfo">Камера, фото, видео и голосовые</string>
     <string name="OEChatsInputHeader">Поле ввода</string>

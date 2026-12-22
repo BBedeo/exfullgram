@@ -238,6 +238,7 @@ public class BaseFragmentSimpleGlass {
         listView.setClipToPadding(false);
 
         setupHeader(contentView, actionBar, resourceProvider);
+        setPageUnderHeader(actionBar, listView);
 
         if (BuildVars.DEBUG_PRIVATE_VERSION && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
              if (glassCaptureSourceCanvas != null) {
@@ -255,6 +256,7 @@ public class BaseFragmentSimpleGlass {
         listView.setClipToPadding(false);
 
         setupHeader(contentView, actionBar, resourceProvider);
+        setPageUnderHeader(actionBar, listView);
     }
 
     public void setViews(FrameLayout contentView, ViewPagerFixed viewPager, @Nullable View actionBar, Theme.ResourcesProvider resourceProvider) {
@@ -271,6 +273,14 @@ public class BaseFragmentSimpleGlass {
         this.clipView = null;
 
         setupHeader(contentView, actionBar, resourceProvider);
+    }
+
+    private static void setPageUnderHeader(@Nullable View header, View page) {
+        if (header instanceof SimpleActionBar) {
+            ((SimpleActionBar) header).setPageUnderBar(page);
+        } else if (header instanceof ActionBar) {
+            ((ActionBar) header).setPageUnderBar(page);
+        }
     }
 
     /** Moves the header (an {@link ActionBar} or a {@link SimpleActionBar}) above the content and puts it on glass. */
@@ -330,6 +340,7 @@ public class BaseFragmentSimpleGlass {
                 }
             }
         }
+        actionBar.setHeaderColors(() -> applyAdaptiveHeaderColors(actionBar, resourcesProvider));
     }
 
     public void setClipView(View clipView) {

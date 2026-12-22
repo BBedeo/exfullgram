@@ -26,13 +26,13 @@
     <string name="OEAppearancePresets">Пресеты оформления</string>
     <string name="OEAppearancePreset">Выбранный пресет</string>
     <string name="OEAppearancePresetCustom">Пользовательский</string>
-    <string name="OEAppearancePresetMaxIosGlass">Максимальный iOS · Liquid Glass</string>
+    <string name="OEAppearancePresetMaxIosGlass">iOS · Максимальный</string>
     <string name="OEAppearancePresetMaxIosGlassInfo">Все эффекты Liquid Glass, плавающая панель iOS, упругие пилюли, жесты меню по удержанию, размытие и пружинная анимация</string>
-    <string name="OEAppearancePresetBalancedIosGlass">iOS · Liquid Glass (Сбалансированный)</string>
+    <string name="OEAppearancePresetBalancedIosGlass">iOS · Сбалансированный</string>
     <string name="OEAppearancePresetBalancedIosGlassInfo">Более мягкое повседневное жидкое стекло, плавающая нижняя панель iOS и упругие пилюли</string>
     <string name="OEAppearancePresetMaterial3">Material Design 3</string>
     <string name="OEAppearancePresetMaterial3Info">Тональная панель Material 3, переключатели, слайдеры, плеер и сегментированные списки</string>
-    <string name="OEAppearancePresetClassic">Классический (По умолчанию)</string>
+    <string name="OEAppearancePresetClassic">Классический</string>
     <string name="OEAppearancePresetClassicInfo">Стандартное оформление без всеобщего жидкого стекла и упругих жестов</string>
     <string name="OEAppearancePresetApplied">Применён пресет: %1$s</string>
     <string name="OEAppearanceSaveUserPreset">Сохранить как свой пресет</string>

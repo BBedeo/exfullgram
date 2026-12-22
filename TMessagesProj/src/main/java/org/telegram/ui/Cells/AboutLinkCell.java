@@ -143,7 +143,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
         bottomShadow = new FrameLayout(context);
         Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.gradient_bottom).mutate();
-        ThemeBind.drawableColorFilter(this, shadowDrawable, Theme.key_windowBackgroundWhite, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
+        ThemeBind.drawableColorFilter(this, shadowDrawable, ThemeBind.pageCard(), resourcesProvider, PorterDuff.Mode.SRC_ATOP);
         bottomShadow.setBackground(shadowDrawable);
         addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 12, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 16, 0, 16, 0));
 
@@ -187,7 +187,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         showMoreTextView.setPadding(dp(2), 0, dp(2), 0);
         showMoreTextBackgroundView = new FrameLayout(context);
         showMoreBackgroundDrawable = context.getResources().getDrawable(R.drawable.gradient_left).mutate();
-        ThemeBind.drawableColorFilter(this, showMoreBackgroundDrawable, Theme.key_windowBackgroundWhite, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        ThemeBind.drawableColorFilter(this, showMoreBackgroundDrawable, ThemeBind.pageCard(), resourcesProvider, PorterDuff.Mode.MULTIPLY);
         showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);
         showMoreTextBackgroundView.setPadding(
             showMoreTextBackgroundView.getPaddingLeft() + dp(4),
@@ -197,7 +197,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         );
         showMoreTextBackgroundView.addView(showMoreTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         addView(showMoreTextBackgroundView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM, 18 - showMoreTextBackgroundView.getPaddingLeft() / AndroidUtilities.density, 0, 18 - showMoreTextBackgroundView.getPaddingRight() / AndroidUtilities.density, 6));
-        backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        backgroundPaint.setColor(app.exteraless.appearance.M3SurfaceHelper.getCardColor(resourcesProvider));
         if (app.exteraless.appearance.glass.GlassTokens.isActive()) {
             eraseUnderMore();
         }
@@ -234,7 +234,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 lastRippleColor = rippleColor;
                 Theme.setSelectorDrawableColor(rippleBackground, rippleColor, true);
             }
-            backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            backgroundPaint.setColor(app.exteraless.appearance.M3SurfaceHelper.getCardColor(resourcesProvider));
         } catch (Exception e) {
             FileLog.e(e);
         }

@@ -145,7 +145,7 @@ public class PluginsActivity extends BaseFragment {
         other.addSubItem(MENU_CLEAR_LOGS, R.drawable.msg_delete, getString(R.string.PluginsClearLogs));
 
         FrameLayout contentView = new FrameLayout(context);
-        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        org.telegram.ui.ActionBar.ThemeBind.backgroundColor(contentView, org.telegram.ui.ActionBar.ThemeBind.pageCanvas(), getResourceProvider());
 
         refreshPlugins(false);
         emptyCell = new PluginsEmptyCell(context, getCurrentAccount());
@@ -307,6 +307,7 @@ public class PluginsActivity extends BaseFragment {
         PluginsController controller = PluginsController.getInstance();
         boolean engineEnabled = controller.isEngineEnabled();
 
+        items.add(UItem.asSpace(dp(8)));
         items.add(PluginUiItem.engineToggle(ID_ENGINE_TOGGLE,
                 getString(R.string.EnablePluginsEngine), engineEnabled));
         if (!engineEnabled) {

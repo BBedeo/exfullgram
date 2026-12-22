@@ -61,6 +61,8 @@ public final class ThemeBind {
     private static final int OP_BLEND = 3;      // ColorUtils.blendARGB(color, color(key2), value)
     private static final int OP_BLEND_OVER = 4; // Theme.blendOver(color, color(key2))
     private static final int OP_ADAPTIVE_RIPPLE = 5; // Theme.AdaptiveRipple.calcRippleColor(color): depends on dark / light too
+    private static final int OP_PAGE_CANVAS = 6;     // M3SurfaceHelper.getCanvasColor(): the page behind the cards
+    private static final int OP_PAGE_CARD = 7;       // M3SurfaceHelper.getCardColor(): the cards of a page
 
     /**
      * A color derived from theme keys, for colors that are not a plain {@code Theme.getColor(key)}:
@@ -96,6 +98,16 @@ public final class ThemeBind {
 
     public static Spec of(int key) {
         return new Spec(key, -1, OP_NONE, 0);
+    }
+
+    /** the page behind the cards: {@code key_windowBackgroundGray}, deeper in Material 3 */
+    public static Spec pageCanvas() {
+        return new Spec(Theme.key_windowBackgroundGray, -1, OP_PAGE_CANVAS, 0);
+    }
+
+    /** the cards of a page: {@code key_windowBackgroundWhite}, tonal in Material 3 */
+    public static Spec pageCard() {
+        return new Spec(Theme.key_windowBackgroundWhite, -1, OP_PAGE_CARD, 0);
     }
 
     /** {@code Theme.blendOver(Theme.getColor(key1), Theme.getColor(key2))} */
@@ -166,6 +178,8 @@ public final class ThemeBind {
             case OP_MULT_ALPHA: return Theme.multAlpha(color, value);
             case OP_BLEND: return ColorUtils.blendARGB(color, Theme.getColor(key2, resourcesProvider), value);
             case OP_BLEND_OVER: return Theme.blendOver(color, Theme.getColor(key2, resourcesProvider));
+            case OP_PAGE_CANVAS: return app.exteraless.appearance.M3SurfaceHelper.getCanvasColor(resourcesProvider);
+            case OP_PAGE_CARD: return app.exteraless.appearance.M3SurfaceHelper.getCardColor(resourcesProvider);
             case OP_ADAPTIVE_RIPPLE: return Theme.AdaptiveRipple.calcRippleColor(color);
         }
         return color;
