@@ -311,6 +311,7 @@ public class PluginsActivity extends BaseFragment {
         items.add(PluginUiItem.engineToggle(ID_ENGINE_TOGGLE,
                 getString(R.string.EnablePluginsEngine), engineEnabled));
         if (!engineEnabled) {
+            items.add(UItem.asShadow(getString(R.string.PluginsEngineOffInfo)));
             return;
         }
         items.add(UItem.asSpace(dp(8)));

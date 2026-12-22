@@ -57,6 +57,7 @@
     <string name="PluginsTrusted">الإضافات الموثوقة</string>
     <string name="PluginsPoweredBy">مدعوم بواسطة Chaquopy.</string>
     <string name="PluginsEmptyHint">يمكنك العثور على الإضافات في @exteraPlugins.</string>
+    <string name="PluginsEngineOffInfo">تغيّر الإضافات التطبيق وتوسّعه. فعّل المحرّك لتثبيتها ورؤية الإضافات الموجودة لديك.</string>
     <string name="PluginsNotFound">لم يُعثر على إضافات</string>
     <string name="EnablePluginsEngine">تفعيل محرك الإضافات</string>
     <string name="RestartRequired">أعد تشغيل التطبيق للتطبيق</string>

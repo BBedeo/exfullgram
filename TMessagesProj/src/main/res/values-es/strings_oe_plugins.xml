@@ -55,6 +55,7 @@
     <string name="PluginsTrusted">Plugins de confianza</string>
     <string name="PluginsPoweredBy">Con tecnología de Chaquopy.</string>
     <string name="PluginsEmptyHint">Puedes encontrar plugins en @exteraPlugins.</string>
+    <string name="PluginsEngineOffInfo">Los plugins cambian y amplían la aplicación. Activa el motor para instalarlos y ver los que ya tienes.</string>
     <string name="PluginsNotFound">No se encontraron plugins</string>
     <string name="EnablePluginsEngine">Activar el motor de plugins</string>
     <string name="RestartRequired">Reinicia la app para aplicarlo</string>

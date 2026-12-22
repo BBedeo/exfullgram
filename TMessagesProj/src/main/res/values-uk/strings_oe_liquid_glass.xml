@@ -27,7 +27,7 @@
     <string name="OEAppearancePreset">Обраний пресет</string>
     <string name="OEAppearancePresetCustom">Користувацький</string>
     <string name="OEAppearancePresetMaxIosGlass">Максимальний iOS · Liquid Glass</string>
-    <string name="OEAppearancePresetMaxIosGlassInfo">Усі ефекти Liquid Glass, плаваюча панель iOS, пружні пігулки, жести меню при утриманні, розмиття та пружинна анімація</string>
+    <string name="OEAppearancePresetMaxIosGlassInfo">Усі ефекти Liquid Glass, плаваюча панель, пружні пігулки, жести меню, розмиття та пружинна анімація</string>
     <string name="OEAppearancePresetBalancedIosGlass">iOS · Liquid Glass (Збалансований)</string>
     <string name="OEAppearancePresetBalancedIosGlassInfo">М’якше повсякденне рідке скло, плаваюча нижня панель iOS і пружні пігулки</string>
     <string name="OEAppearancePresetMaterial3">Material Design 3</string>

@@ -476,6 +476,12 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             var payload = holder.getPayload();
             onBindViewHolder(holder, position, PARTIAL.equals(payload));
+            if (holder.itemView instanceof TextInfoPrivacyCell cell) {
+                // an info row without text is only a gap between cards
+                final boolean nextIsHeader = position + 1 < getItemCount() && getItemViewType(position + 1) == TYPE_HEADER;
+                cell.setFixedSize(android.text.TextUtils.isEmpty(cell.getText())
+                        ? app.exteraless.appearance.M3ListItems.shadowHeight(nextIsHeader, 12) : 0);
+            }
             applySectionBackground(holder, position);
         }
 

@@ -491,10 +491,12 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 .setMinWidth(300)
                 .setMaxHeight((int) (AndroidUtilities.displaySize.y * 0.65f));
         options.addText(getString(R.string.OEAppearancePreset), 16, AndroidUtilities.bold(), AndroidUtilities.dp(300));
+        options.getLastView().setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(8), AndroidUtilities.dp(18), AndroidUtilities.dp(8));
         options.addGap();
         for (int i = 0; i < ids.length; i++) {
             final int presetId = ids[i];
             options.addChecked(presetId == current, titles[i], infos[i], () -> applyDesignPreset(presetId), null);
+            options.getLastSubItem().moveCheckToEnd();
         }
         for (UserAppearancePresets.UserPreset preset : userPresets) {
             final ItemOptions actions = options.makeSwipeback();
@@ -523,6 +525,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             final ActionBarMenuSubItem rowItem = options.getLastSubItem();
             if (rowItem != null) {
                 rowItem.setRightIcon(R.drawable.msg_arrowright, v -> rowItem.performLongClick());
+                rowItem.moveCheckToEnd();
             }
         }
         options.show();

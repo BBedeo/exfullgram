@@ -68,6 +68,7 @@ public class AvatarCornersSeekBar extends FrameLayout implements Theme.Colorable
             @Override
             protected void onDraw(Canvas canvas) {
                 final Drawable backgroundDrawable = headerValueBackground;
+                backgroundDrawable.setAlpha((int) (255 * getDrawable().isNotEmpty()));
                 backgroundDrawable.setBounds(0, 0,
                         (int) (getPaddingLeft() + getDrawable().getCurrentWidth() + getPaddingRight()),
                         getMeasuredHeight());
@@ -179,7 +180,6 @@ public class AvatarCornersSeekBar extends FrameLayout implements Theme.Colorable
 
     /**
      * Единица измерения для промежуточных значений, например «dp» у радиуса секций
-     * (exteraGram: formatSectionRadius — 0 «Off», 28 «Max», иначе «N dp»).
      * Пусто у закругления аватарок, где число выводится без единиц.
      */
     private String valueSuffix = "";
@@ -189,17 +189,11 @@ public class AvatarCornersSeekBar extends FrameLayout implements Theme.Colorable
     }
 
     public CharSequence getTextForHeader() {
-        CharSequence text;
-        if (roundedValue == min) {
-            text = leftTextView.getText();
-        } else if (roundedValue == max) {
-            text = rightTextView.getText();
-        } else {
-            text = valueSuffix.isEmpty() ? String.valueOf(roundedValue) : roundedValue + " " + valueSuffix;
+        // на краях значение уже названо подписью под заголовком
+        if (roundedValue == min || roundedValue == max) {
+            return "";
         }
-        // Верхний регистр нужен закруглению аватарок («CIRCLE»), но не радиусу секций:
-        // у экстеры там «20 dp», «Off», «Max» как есть.
-        return valueSuffix.isEmpty() ? text.toString().toUpperCase() : text;
+        return valueSuffix.isEmpty() ? String.valueOf(roundedValue) : roundedValue + " " + valueSuffix;
     }
 
     @Override

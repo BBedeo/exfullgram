@@ -134,6 +134,21 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         }
     }
 
+    /** Puts the check of a two-line item at its end, before the right icon, so the texts start at the edge. */
+    public void moveCheckToEnd() {
+        if (checkView == null) {
+            return;
+        }
+        checkViewLeft = LocaleController.isRTL;
+        if (iconResId == 0) {
+            imageView.setVisibility(INVISIBLE);
+        }
+        final int margin = rightIcon != null && rightIcon.getVisibility() == VISIBLE ? 34 : 0;
+        checkView.setLayoutParams(LayoutHelper.createFrame(26, LayoutHelper.MATCH_PARENT,
+                Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT),
+                LocaleController.isRTL ? margin : 0, 0, LocaleController.isRTL ? 0 : margin, 0));
+    }
+
     public void setEmojiCacheType(int cacheType) {
         textView.setCacheType(cacheType);
     }
@@ -450,9 +465,10 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         if (!subtextMultiline || subtextView == null) {
             return;
         }
+        final boolean checkAtStart = checkViewLeft != LocaleController.isRTL;
         final int leftExtra = (imageView != null && imageView.getVisibility() == VISIBLE)
-                ? dp(43) : (checkView != null && checkViewLeft ? dp(34) : 0);
-        final int rightExtra = (checkView != null && !checkViewLeft ? dp(34) : 0)
+                ? dp(43) : (checkView != null && checkAtStart ? dp(34) : 0);
+        final int rightExtra = (checkView != null && !checkAtStart ? dp(34) : 0)
                 + (rightIcon != null && rightIcon.getVisibility() == VISIBLE ? dp(32) : 0);
         final int l = LocaleController.isRTL ? rightExtra : leftExtra;
         final int r = LocaleController.isRTL ? leftExtra : rightExtra;
