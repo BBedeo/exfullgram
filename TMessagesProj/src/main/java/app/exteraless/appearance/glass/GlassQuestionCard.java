@@ -96,9 +96,16 @@ public final class GlassQuestionCard {
 
     private static void build(@Nullable BaseFragment fragment, Activity activity, ViewGroup root,
                               AlertDialog dialog, View button, @Nullable View checks, boolean selector) {
-        if (activity.isFinishing() || activity.isDestroyed() || !button.isAttachedToWindow()) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
             dialog.glassCardDismiss = null;
             dialog.cancel();
+            return;
+        }
+        if (!button.isAttachedToWindow()) {
+            // the button left the screen meanwhile: the question must still be asked
+            dialog.glassCardDismiss = null;
+            dialog.askedAsCard = false;
+            dialog.show();
             return;
         }
         final ItemOptions options = (fragment != null

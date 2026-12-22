@@ -135,6 +135,9 @@ final class UpdateDownloader {
         if (job.isCanceled()) {
             throw new IOException("canceled");
         }
+        if (hintSize > 0 && total > 0 && total != hintSize) {
+            throw new IOException("unexpected size " + total); // e.g. a Wi-Fi login page instead of the APK
+        }
         if (ranges && total >= MIN_PARALLEL_BYTES) {
             // Over HTTP/2 every segment would share one TCP connection (and one throttle), so the
             // parallel segments would gain nothing. HTTP/1.1 gives each of them its own connection.
@@ -168,6 +171,9 @@ final class UpdateDownloader {
                     output.write(buffer, 0, read);
                     done += read;
                     progress.onProgress(done, size);
+                }
+                if (size > 0 && done != size) {
+                    throw new IOException("got " + done + " of " + size + " bytes");
                 }
             }
         } finally {

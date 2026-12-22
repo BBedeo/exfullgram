@@ -2111,7 +2111,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             return buttonsLayout.findViewWithTag(type);
         }
         // asked as a glass card, the dialog has no buttons: whoever recolours one gets a stand-in the card reads
-        if (glassCardDismiss != null && type <= BUTTON_POSITIVE && type >= BUTTON_NEUTRAL) {
+        if (glassCardDismiss != null && !TextUtils.isEmpty(getButtonText(type))) {
             final int index = -type - 1;
             if (glassButtonStubs[index] == null) {
                 glassButtonStubs[index] = new TextView(getContext());

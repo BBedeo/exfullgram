@@ -74,7 +74,8 @@ for row in ("saveUserPreset", "importUserPreset"):
     check(f'addRow("{row}")' in screen, f'Appearance screen must add row "{row}"')
 check("UserAppearancePresets.list()" in screen, "preset picker must list user presets")
 check("UserAppearancePresets.currentName()" in screen, "selected-preset row must show a matching user preset")
-check("setOnLongClickListener" in screen and "showUserPresetActions" in screen,
+check(all(s in screen for s in ("options.openSwipeback(actions)", "UserAppearancePresets.rename(",
+                                "UserAppearancePresets.share(", "confirmDeleteUserPreset(preset)")),
       "user presets need a hold menu (rename/share/delete)")
 check("REQUEST_CODE_IMPORT_PRESET" in screen, "import must go through the document picker")
 

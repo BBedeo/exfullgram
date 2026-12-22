@@ -456,10 +456,7 @@ public final class HeaderGlassMorphController {
         amView.setAlpha(1f);
         amView.setClickable(true);
 
-        final boolean reversingMidClose = am.fanActive && am.fanState[0] > 0f;
-        if (reversingMidClose) {
-            restoreRevokedChildren();
-        }
+        restoreRevokedChildren();
 
         final Rect menuRect = host.getMenuRestRect();
         final int pad = AndroidUtilities.dp(6);

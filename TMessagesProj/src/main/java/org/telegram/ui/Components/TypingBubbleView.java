@@ -529,8 +529,12 @@ public class TypingBubbleView extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        cancelFlowTimeout();
         cancelVisibilityAnimator();
         cancelDraftReveal();
         stopStatusDrawables();
+        if (!showing && getVisibility() == VISIBLE) {
+            completeHide(); // the cancelled animation will not do it: no half-faded bubble when the chat returns
+        }
     }
 }

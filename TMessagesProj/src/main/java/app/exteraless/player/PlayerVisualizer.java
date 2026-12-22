@@ -32,20 +32,30 @@ final class PlayerVisualizer extends View {
     private float time;
     private final float[] real = new float[BARS];
     private long lastReal;
+    private final VideoPlayer.SpectrumListener spectrum = bands -> {
+        System.arraycopy(bands, 0, real, 0, Math.min(bands.length, BARS));
+        lastReal = SystemClock.elapsedRealtime();
+    };
 
+    /** The decoder computes the spectrum only while someone listens: not for hidden bars or a screen that is off. */
     @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        VideoPlayer.spectrumListener = bands -> {
-            System.arraycopy(bands, 0, real, 0, Math.min(bands.length, BARS));
-            lastReal = SystemClock.elapsedRealtime();
-        };
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        listen(isVisible);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        VideoPlayer.spectrumListener = null;
+        listen(false);
+    }
+
+    private void listen(boolean on) {
+        if (on) {
+            VideoPlayer.spectrumListener = spectrum;
+        } else if (VideoPlayer.spectrumListener == spectrum) {
+            VideoPlayer.spectrumListener = null;
+        }
     }
 
     PlayerVisualizer(Context context) {

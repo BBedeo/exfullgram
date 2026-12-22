@@ -4,7 +4,7 @@
 * the setting is off by default and the Wi-Fi-only option is on by default;
 * the settings page is reachable from the ExFullGram home and registered for search and deep links;
 * an automatic download only starts when the setting allows it, and ends with a notification or
-  a sheet that asks the user to install (Android confirms the installation itself);
+  a sheet that asks the user to install: the installer starts only after a tap in that sheet;
 * "Remind me at the next update" (postpone) keeps working for downloaded updates.
 """
 
@@ -41,8 +41,16 @@ def main() -> int:
     ):
         if needle not in updater:
             failures.append(f"GitHubUpdater {why} (missing `{needle}`)")
-    if "ACTION_INSTALL_PACKAGE" in updater or "PackageInstaller" in updater:
-        failures.append("updates must go through the system installer prompt, never install silently")
+    # PackageInstaller may skip Android's own prompt, so our sheet is the question: one install for a ready file
+    # after a tap on it, one for a download the user watches, none for a download that ended in the background.
+    flat = " ".join(updater.split())
+    if (flat.count("install(activity, ") != 2
+            or "public void onUpdate(UpdateSheet sheet) { if (ready != null) { sheet.finishDownload(); "
+               "readyShown = false; install(activity, ready);" not in flat
+            or "markReady(release, file); } else { install(activity, file); }" not in flat):
+        failures.append("an update may be installed only after a tap in the update sheet, never by itself")
+    if "STATUS_PENDING_USER_ACTION" not in read(JAVA / "app/exteraless/updater/AppUpdateReceiver.java"):
+        failures.append("the receiver must open Android's own prompt when Android asks for one")
 
     home = read(JAVA / "app/exteraless/settings/OpenExteraSettingsActivity.java")
     if 'addRow("updates")' not in home or "new OpenExteraUpdatesActivity()" not in home:
@@ -58,7 +66,7 @@ def main() -> int:
         for failure in failures:
             print(f"FAIL: {failure}")
         return 1
-    print("PASS: automatic updates are opt-in, Wi-Fi aware, confirmed by the system installer and searchable")
+    print("PASS: automatic updates are opt-in, Wi-Fi aware, installed only after a tap and searchable")
     return 0
 
 

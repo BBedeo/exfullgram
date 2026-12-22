@@ -8448,8 +8448,10 @@ public class AlertsCreator {
         }
         TextView neutralButton = (TextView) dialog.getButton(DialogInterface.BUTTON_NEUTRAL);
         if (neutralButton != null) {
-            dialog.getButtonsLayout().setPadding(dp(12), dp(0), dp(8), dp(12));
-            ((ViewGroup.MarginLayoutParams) dialog.getButtonsLayout().getLayoutParams()).topMargin = dp(-8);
+            if (dialog.getButtonsLayout() != null) { // null while the question is a glass card
+                dialog.getButtonsLayout().setPadding(dp(12), dp(0), dp(8), dp(12));
+                ((ViewGroup.MarginLayoutParams) dialog.getButtonsLayout().getLayoutParams()).topMargin = dp(-8);
+            }
             ThemeBind.textColor(neutralButton, Theme.key_text_RedBold);
         }
     }
