@@ -26,7 +26,6 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.chat.GlassShapeSource;
@@ -54,13 +53,13 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout implements Gl
             context, blurredBackgroundDrawableViewFactory, colorProvider, resourcesProvider
         );
         replyButton.button.setOnClickListener(v -> {});
-        ScaleStateListAnimator.apply(replyButton.button, .065f, 2f);
+        ChatActivityBlurredRoundButton.applyLegacyPress(replyButton.button, .065f);
 
         forwardButton.button = ChatActivityBlurredRoundButton.create(
             context, blurredBackgroundDrawableViewFactory, colorProvider, resourcesProvider
         );
         forwardButton.button.setOnClickListener(v -> {});
-        ScaleStateListAnimator.apply(forwardButton.button, .065f, 2f);
+        ChatActivityBlurredRoundButton.applyLegacyPress(forwardButton.button, .065f);
 
         addTextView(replyButton, LocaleController.getString(R.string.Reply), R.drawable.input_reply, false);
         addTextView(forwardButton, LocaleController.getString(R.string.Forward), R.drawable.input_forward, true);

@@ -12,6 +12,7 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
@@ -29,6 +30,9 @@ import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
+import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassPressDriver;
+import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
@@ -59,10 +63,56 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        // on the canvas: the layouts drive the view's own scale
+        final float press = HeaderGlassMorphLogic.scaleForPill(glassPress.getLevel(), getWidth(), getHeight(),
+                HeaderGlassMorphLogic.WIDE_PILL_MAX_DELTA);
+        final int save = canvas.save();
+        canvas.scale(press, press, getWidth() / 2f, getHeight() / 2f);
         if (!glassSuppressed) {
             backgroundDrawable.draw(canvas);
         }
         super.draw(canvas);
+        canvas.restoreToCount(save);
+    }
+
+    private final GlassPressDriver glassPress = new GlassPressDriver(this, (level, elastic) -> {
+        if (this.backgroundDrawable != null) {
+            this.backgroundDrawable.setElasticPressProgress(elastic);
+        }
+        invalidate();
+    });
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        glassPress.onTouchEvent(ev, LiquidGlassTuning.isActive() && isEnabled(), dp(6));
+        final boolean handled = super.dispatchTouchEvent(ev);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            glassPress.onTouchDispatchResult(handled);
+        }
+        return handled;
+    }
+
+    /** For a wrapper that takes the clicks itself: the glass inside still follows the finger. */
+    void onWrapperTouch(MotionEvent ev, boolean handled) {
+        if (!handled && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            return;
+        }
+        ev.offsetLocation(-getLeft(), -getTop());
+        glassPress.onTouchEvent(ev, LiquidGlassTuning.isActive() && isEnabled(), dp(6));
+        ev.offsetLocation(getLeft(), getTop());
+    }
+
+    /** The old press shrink, only where the glass press is off. */
+    public static void applyLegacyPress(android.view.View view, float scale) {
+        if (!LiquidGlassTuning.motionEnabled()) {
+            org.telegram.ui.Components.ScaleStateListAnimator.apply(view, scale, 2f);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        glassPress.settle();
     }
 
     private boolean glassSuppressed;

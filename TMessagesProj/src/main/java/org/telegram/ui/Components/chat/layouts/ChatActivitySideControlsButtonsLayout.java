@@ -231,10 +231,12 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
     private ButtonHolder getOrCreateButtonHolder(final int buttonId) {
         if (buttonHolders[buttonId] == null) {
 
+            final boolean glassSpring = buttonId != BUTTON_ATTACH && app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
             final BoolAnimator visibilityAnimator = new BoolAnimator(
                 (buttonId << 16) | ANIMATOR_ID_VISIBILITY, this,
-                buttonId == BUTTON_ATTACH ? CubicBezierInterpolator.EASE_OUT_QUINT : AnimatorUtils.DECELERATE_INTERPOLATOR,
-                buttonId == BUTTON_ATTACH ? 300 : 280
+                glassSpring ? app.exteraless.appearance.glass.GlassMotion.SPRING
+                    : buttonId == BUTTON_ATTACH ? CubicBezierInterpolator.EASE_OUT_QUINT : AnimatorUtils.DECELERATE_INTERPOLATOR,
+                glassSpring ? 420 : buttonId == BUTTON_ATTACH ? 300 : 280
             );
 
             final BoolAnimator counterVisibilityAnimator = new BoolAnimator(

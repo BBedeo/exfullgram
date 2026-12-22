@@ -98,13 +98,13 @@ public class RoundVideoFlipPreviewCell extends LinearLayout {
         TextView minLabel = new TextView(context);
         minLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         minLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        minLabel.setText(min + " ms");
+        minLabel.setText(org.telegram.messenger.LocaleController.formatString(R.string.OEChatsMilliseconds, min));
         labels.addView(minLabel, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
 
         TextView maxLabel = new TextView(context);
         maxLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         maxLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        maxLabel.setText(max + " ms");
+        maxLabel.setText(org.telegram.messenger.LocaleController.formatString(R.string.OEChatsMilliseconds, max));
         labels.addView(maxLabel, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
         addView(labels, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 21, 0, 21, 2));
@@ -124,7 +124,7 @@ public class RoundVideoFlipPreviewCell extends LinearLayout {
     }
 
     private void applyDuration(int ms, boolean updateBar) {
-        valueBadge.setText(ms + " ms");
+        valueBadge.setText(org.telegram.messenger.LocaleController.formatString(R.string.OEChatsMilliseconds, ms));
         previewView.setDurationMs(ms);
         if (updateBar) {
             durationBar.invalidate();
@@ -320,7 +320,7 @@ public class RoundVideoFlipPreviewCell extends LinearLayout {
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(AndroidUtilities.bold());
             paint.setTextSize(size * 0.085f);
-            c.drawText("1x REAR", size * 0.5f, size * 0.875f, paint);
+            c.drawText("1x", size * 0.5f, size * 0.875f, paint);
             return bmp;
         }
 

@@ -58,7 +58,9 @@ public class GlassMorphController {
         this.glass = glass;
         this.listener = listener;
         spring = new SpringAnimation(holder);
-        spring.setSpring(new SpringForce(1f).setStiffness(380f).setDampingRatio(0.72f));
+        spring.setSpring(new SpringForce(1f)
+                .setStiffness(app.exteraless.appearance.morph.LiquidGlassPreset.DEFAULT.stiffness)
+                .setDampingRatio(app.exteraless.appearance.morph.LiquidGlassPreset.DEFAULT.damping));
         spring.setMinimumVisibleChange(0.002f);
         spring.addUpdateListener((animation, value, velocity) -> {
             container.invalidate();

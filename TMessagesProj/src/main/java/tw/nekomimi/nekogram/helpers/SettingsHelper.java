@@ -206,7 +206,7 @@ public class SettingsHelper {
     private static final Set<String> EXTERALESS_SCREENS = new HashSet<>(Arrays.asList(
             "settings", "general", "appearance", "chats", "plugins", "pillstack", "other",
             "ayumoments", "navigation", "menus", "media", "hiding", "glasssandbox",
-            "about", "chatlist", "appprivacy", "delivery", "network"));
+            "about", "chatlist", "appprivacy", "delivery", "network", "accounts", "privacy", "powersaving"));
 
     public static boolean isDeepLink(String path) {
         if (path == null) {

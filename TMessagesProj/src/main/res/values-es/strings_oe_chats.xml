@@ -160,4 +160,5 @@
     <string name="OEChatsDismissMenuOnDragOutInfo">Cierra los menús abiertos al mantener pulsado si deslizas y sueltas fuera de cualquier opción.</string>
     <string name="OEChatsLiveTypingPreview">Vista previa de escritura</string>
     <string name="OEChatsLiveTypingPreviewInfo">Muestra el texto que tu contacto está escribiendo ahora y comparte tu borrador con él en chats individuales.</string>
+    <string name="OEChatsMilliseconds">%1$d ms</string>
 </resources>

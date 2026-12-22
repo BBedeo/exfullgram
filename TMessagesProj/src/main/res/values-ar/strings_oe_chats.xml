@@ -164,4 +164,5 @@
     <string name="OEChatsDismissMenuOnDragOutInfo">يغلق القوائم المفتوحة بالضغط المطوّل عند سحب الإصبع وإفلاته خارج أي عنصر.</string>
     <string name="OEChatsLiveTypingPreview">معاينة الكتابة الحية</string>
     <string name="OEChatsLiveTypingPreviewInfo">يعرض النص الذي يكتبه الطرف الآخر الآن، ويشارك مسودتك معه في المحادثات الفردية.</string>
+    <string name="OEChatsMilliseconds">%1$d مللي ثانية</string>
 </resources>

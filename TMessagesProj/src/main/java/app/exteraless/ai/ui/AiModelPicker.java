@@ -78,7 +78,7 @@ public class AiModelPicker extends BottomSheet {
         titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         titleView.setText(getString(R.string.OEAiModel));
         container.addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT,
-                LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 22, 14, 22, 0));
+                LayoutHelper.WRAP_CONTENT, (org.telegram.messenger.LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 22, 14, 22, 0));
 
         EditTextBoldCursor search = new EditTextBoldCursor(context);
         search.lineYFix = true;

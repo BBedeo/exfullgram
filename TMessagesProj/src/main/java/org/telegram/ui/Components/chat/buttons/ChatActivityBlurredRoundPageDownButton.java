@@ -14,7 +14,6 @@ import androidx.annotation.DrawableRes;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CounterView;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
@@ -24,6 +23,15 @@ public class ChatActivityBlurredRoundPageDownButton extends FrameLayout {
     private final Theme.ResourcesProvider resourcesProvider;
 
     private ChatActivityBlurredRoundButton buttonView;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        final boolean handled = super.dispatchTouchEvent(ev);
+        if (buttonView != null) {
+            buttonView.onWrapperTouch(ev, handled);
+        }
+        return handled;
+    }
     private CounterView counterView;
 
     public ChatActivityBlurredRoundPageDownButton(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -96,7 +104,7 @@ public class ChatActivityBlurredRoundPageDownButton extends FrameLayout {
     ) {
         ChatActivityBlurredRoundPageDownButton button = new ChatActivityBlurredRoundPageDownButton(context, resourcesProvider);
         button.addButtonView(ChatActivityBlurredRoundButton.create(context, factory, colorProvider, resourcesProvider, res, iconSize), size);
-        ScaleStateListAnimator.apply(button, .13f, 2f);
+        ChatActivityBlurredRoundButton.applyLegacyPress(button, .13f);
 
         return button;
     }

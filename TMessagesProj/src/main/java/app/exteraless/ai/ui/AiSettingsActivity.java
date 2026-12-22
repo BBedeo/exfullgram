@@ -735,8 +735,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             header.addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT,
                     LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 6, 1, 0, 0));
 
-            addView(header, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 21, 15, 21, 0));
+            addView(header, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                    (org.telegram.messenger.LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 21, 15, 21, 0));
 
             FrameLayout edges = new FrameLayout(context);
             TextView left = new TextView(context);

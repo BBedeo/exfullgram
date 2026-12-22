@@ -47,7 +47,7 @@ public final class GlassTokens {
     public static final float RADIUS_SHEET = 30;
 
     /** Press feedback: the scale a glass control sinks to under the finger. */
-    public static final float PRESS_SCALE = 0.97f;
+    public static final float PRESS_SCALE = 1.04f;
 
     private GlassTokens() {
     }

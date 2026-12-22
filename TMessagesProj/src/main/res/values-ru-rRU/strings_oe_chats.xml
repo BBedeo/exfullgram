@@ -214,4 +214,5 @@
     <string name="OEMessagesSnapshot">Снимок</string>
     <string name="OEMessagesSnapshotCopied">Снимок скопирован</string>
     <string name="OEMessagesSnapshotFailed">Не удалось создать снимок</string>
+    <string name="OEChatsMilliseconds">%1$d мс</string>
 </resources>

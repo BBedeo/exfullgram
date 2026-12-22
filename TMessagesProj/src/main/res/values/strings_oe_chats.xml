@@ -217,4 +217,5 @@
     <string name="OEMessagesSnapshot">Snapshot</string>
     <string name="OEMessagesSnapshotCopied">Snapshot copied to clipboard</string>
     <string name="OEMessagesSnapshotFailed">Could not create the snapshot</string>
+    <string name="OEChatsMilliseconds">%1$d ms</string>
 </resources>
