@@ -131,10 +131,10 @@ need(MENU / "IosMessageMenu.java", "AppearanceConfig.isIosMessageMenu()", "Sheet
 
 CHAT = JAVA / "org/telegram/ui/ChatActivity.java"
 need(CHAT,
-     # service rows, tablets, bubbles, previews and embedded chats keep the ordinary menu and gestures
-     "private boolean useIosMessageMenu(View v) {", "!AndroidUtilities.isTablet()", "!inBubbleMode",
+     # service rows, bubbles, previews and embedded chats keep the ordinary menu and gestures
+     "private boolean useIosMessageMenu(View v) {", "makeGlobalBlurBitmaps(AndroidUtilities.isTablet() ? contentView : null,", "!inBubbleMode",
      "if (useIosMessageMenu(view) && !IosMessageMenu.tapOpens()) {",
-     # a held menu is the tap's menu with "Select" first, and it never starts the drag selection
+     # a held menu is the tap's menu, "Select" first in both, and it never starts the drag selection
      "IosMessageMenu.holdOpens() && ((ChatMessageCell) view).isInsideBackground(x, y)",
      "return true; // the held menu takes the place of the selection",
      "options.add(0, OPTION_IOS_MENU_SELECT);", "if (option == OPTION_IOS_MENU_SELECT) {")
@@ -150,7 +150,7 @@ if CHAT.read_text(encoding="utf-8").count("iosLift.apply(canvas,") != 3:
 need(JAVA / "org/telegram/ui/Components/ChatScrimPopupContainerLayout.java", "setSideAligned()")
 
 # a sponsored post or a thread's first message cannot be selected: no "Select" there
-need(CHAT, "iosMenuByHold && !message.isSponsored() && !isThreadHead")
+need(CHAT, "(iosMenuByHold || useIosMessageMenu(v) && !isReport()) && !message.isSponsored() && !isThreadHead")
 
 # the finger that held the message slides onto an item: the menu's own drag selection does the rest
 need(CHAT, "popupLayout.setDragSelectEnabled(true);", "IosHeldDrag.arm(popupLayout);",

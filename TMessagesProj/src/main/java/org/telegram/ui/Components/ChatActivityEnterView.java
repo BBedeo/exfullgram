@@ -3951,6 +3951,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 delegate.openScheduledMessages();
             }
         });
+        setRightMargin(scheduledButton, iconRowMargin());
         scheduledButton.setTranslationX(0);
     }
 
@@ -10295,7 +10296,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         if (liquidSplitButtons) {
-            layoutParams.rightMargin += dp(attachVisible == 1 || attachVisible == 2 ? LIQUID_SPLIT_GAP : 2 * LIQUID_SPLIT_GAP);
+            layoutParams.rightMargin += dp(attachVisible == 1 || attachVisible == 2 ? LIQUID_SPLIT_GAP + 2 : 2 * LIQUID_SPLIT_GAP);
         }
         if (oldRightMargin != layoutParams.rightMargin) {
             messageEditText.setLayoutParams(layoutParams);
@@ -16911,10 +16912,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         liquidSplitButtons = enabled;
-        final int gap = enabled ? dp(LIQUID_SPLIT_GAP) : 0;
         setRightMargin(attachButton, 0);
-        setRightMargin(scheduledButton, gap);
-        setRightMargin(attachLayout, dp(DEFAULT_HEIGHT) + gap);
+        setRightMargin(scheduledButton, iconRowMargin());
+        setRightMargin(attachLayout, dp(DEFAULT_HEIGHT) + iconRowMargin());
         setRightMargin(richButton, enabled ? dp(DEFAULT_HEIGHT + LIQUID_SPLIT_GAP) : 0);
         updateFieldRight(lastAttachVisible);
         updateAttachButtonTranslationX();
@@ -16922,6 +16922,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (audioVideoButtonContainer != null) {
             audioVideoButtonContainer.invalidate();
         }
+    }
+
+    /** The icons at the pill's end stand as far from its edge as the emoji button from the other one. */
+    private int iconRowMargin() {
+        return liquidSplitButtons ? dp(LIQUID_SPLIT_GAP + 2) : 0;
     }
 
     /**

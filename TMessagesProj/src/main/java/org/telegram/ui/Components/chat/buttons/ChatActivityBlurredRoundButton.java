@@ -192,6 +192,10 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         backgroundDrawable.setRadius(dp(BUTTON_SIZE / 2f));
     }
 
+    public void setHeaderGlassLens() {
+        backgroundDrawable.setHeaderGlassLens(true);
+    }
+
     public void showLoading(boolean loading, boolean animated) {
         if (loadingIndicatorView == null) {
             if (!loading) {

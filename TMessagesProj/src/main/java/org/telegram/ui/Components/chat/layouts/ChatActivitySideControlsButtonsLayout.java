@@ -5,7 +5,10 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.annotation.DrawableRes;
@@ -19,14 +22,18 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.ui.Components.chat.ChatInputViewsContainer;
+import org.telegram.ui.Components.chat.GlassShapeSource;
 import org.telegram.ui.Components.chat.buttons.ChatActivityBlurredRoundPageDownButton;
 
+import app.exteraless.appearance.GlassMorph;
+import app.exteraless.appearance.LiquidGlassTuning;
 import me.vkryl.android.AnimatorUtils;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
 @SuppressLint("ViewConstructor")
-public class ChatActivitySideControlsButtonsLayout extends FrameLayout implements FactorAnimator.Target {
+public class ChatActivitySideControlsButtonsLayout extends FrameLayout implements FactorAnimator.Target, ChatInputViewsContainer.LiquidSideButtons {
     public static final int BUTTON_ATTACH = 0;
     public static final int BUTTON_PAGE_DOWN = 1;
     public static final int BUTTON_MENTION = 2;
@@ -79,6 +86,13 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         this.resourcesProvider = resourcesProvider;
         setClipChildren(false);
         setClipToPadding(false);
+    }
+
+    private boolean headerGlassLens;
+
+    /** For the buttons created after this call. */
+    public void setHeaderGlassLens(boolean headerGlassLens) {
+        this.headerGlassLens = headerGlassLens;
     }
 
     private int gravity = Gravity.LEFT | Gravity.BOTTOM;
@@ -175,7 +189,74 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         }
     }
 
+    /** Past this a button stands on its own: the spring's overshoot stays with its own glass. */
+    private static final float LIQUID_OUT = 0.985f;
+    private final RectF liquidRect = new RectF();
+    private float liquidStrength;
+
+    @Override
+    public int fillLiquidShapes(View container, float[] out, int count) {
+        liquidStrength = 0f;
+        final boolean shown = getVisibility() == VISIBLE && getAlpha() >= 1f && container.getParent() == getParent();
+        for (int buttonId = 0; buttonId < buttonHolders.length; buttonId++) {
+            final ButtonHolder holder = buttonHolders[buttonId];
+            if (holder == null || buttonId == BUTTON_ATTACH) {
+                continue;
+            }
+            final float visibility = holder.visibilityAnimator.getFloatValue();
+            final boolean liquid = shown && visibility > 0f && visibility < LIQUID_OUT && holder.button.getWidth() > 0 && count < GlassMorph.MAX;
+            holder.button.setLiquid(liquid);
+            if (liquid) {
+                holder.button.getGlassRect(liquidRect);
+                holder.button.getMatrix().mapRect(liquidRect);
+                liquidRect.offset(holder.button.getLeft(), holder.button.getTop());
+                getMatrix().mapRect(liquidRect);
+                liquidRect.offset(getLeft() - container.getX(), getTop() - container.getY());
+                count = GlassShapeSource.put(out, count, liquidRect, liquidRect.height() / 2f, 0f);
+                liquidStrength = Math.max(liquidStrength, GlassMorph.neckStrength(visibility));
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public float getLiquidStrength() {
+        return liquidStrength;
+    }
+
+    @Override
+    public void drawLiquidContent(View container, Canvas canvas) {
+        for (int buttonId = 0; buttonId < buttonHolders.length; buttonId++) {
+            final ButtonHolder holder = buttonHolders[buttonId];
+            if (holder == null || !holder.button.isLiquid()) {
+                continue;
+            }
+            final int alpha = (int) (255 * GlassMorph.smooth((holder.visibilityAnimator.getFloatValue() - 0.3f) / 0.5f));
+            if (alpha <= 0) {
+                continue;
+            }
+            final int save = canvas.save();
+            canvas.translate(getLeft() - container.getX(), getTop() - container.getY());
+            canvas.concat(getMatrix());
+            canvas.translate(holder.button.getLeft(), holder.button.getTop());
+            canvas.concat(holder.button.getMatrix());
+            canvas.saveLayerAlpha(0, 0, holder.button.getWidth(), holder.button.getHeight(), alpha);
+            holder.button.drawLiquidContent(canvas);
+            canvas.restoreToCount(save);
+        }
+    }
+
+    @Override
+    public void endLiquid() {
+        for (ButtonHolder holder : buttonHolders) {
+            if (holder != null) {
+                holder.button.setLiquid(false);
+            }
+        }
+    }
+
     private void checkButtonsPositionsAndVisibility() {
+        final boolean liquidTravel = LiquidGlassTuning.motionEnabled();
         float totalHeight = 0;
 
         for (int buttonId = 0; buttonId < buttonHolders.length; buttonId++) {
@@ -193,7 +274,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
             holder.button.setScaleX(lerp(0.7f, 1f, visibility));
             holder.button.setScaleY(lerp(0.7f, 1f, visibility));
             if (buttonId != BUTTON_ATTACH) {
-                holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight - attachDrop);
+                // glass: out of the button below, the lowest one out of the input's round button
+                final float travel = !liquidTravel ? dp(80) : dp(55) + (totalHeight > 0f ? 0f : attachDrop);
+                holder.button.setTranslationY(travel * (1f - visibility) - totalHeight - attachDrop);
             } else {
                 holder.button.setTranslationY(0f);
             }
@@ -231,7 +314,7 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
     private ButtonHolder getOrCreateButtonHolder(final int buttonId) {
         if (buttonHolders[buttonId] == null) {
 
-            final boolean glassSpring = buttonId != BUTTON_ATTACH && app.exteraless.appearance.LiquidGlassTuning.motionEnabled();
+            final boolean glassSpring = buttonId != BUTTON_ATTACH && LiquidGlassTuning.motionEnabled();
             final BoolAnimator visibilityAnimator = new BoolAnimator(
                 (buttonId << 16) | ANIMATOR_ID_VISIBILITY, this,
                 glassSpring ? app.exteraless.appearance.glass.GlassMotion.SPRING
@@ -258,6 +341,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
                 buttonIcons[buttonId]
             );
 
+            if (headerGlassLens) {
+                button.setHeaderGlassLens();
+            }
             button.setPivotX(dp(size / 2f));
             button.setPivotY(dp(size / 2f + 8));
             button.setVisibility(GONE);

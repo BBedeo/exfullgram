@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -37,6 +38,44 @@ public class ChatActivityBlurredRoundPageDownButton extends FrameLayout {
     public ChatActivityBlurredRoundPageDownButton(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+    }
+
+    public void setHeaderGlassLens() {
+        buttonView.setHeaderGlassLens();
+    }
+
+    private boolean liquid, liquidDrawing;
+
+    /** The input's glass draws this button for a while: its drop, then {@link #drawLiquidContent} over it. */
+    public void setLiquid(boolean liquid) {
+        if (this.liquid != liquid) {
+            this.liquid = liquid;
+            buttonView.setGlassSuppressed(liquid);
+            invalidate();
+        }
+    }
+
+    public boolean isLiquid() {
+        return liquid;
+    }
+
+    public void drawLiquidContent(Canvas canvas) {
+        liquidDrawing = true;
+        dispatchDraw(canvas);
+        liquidDrawing = false;
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (!liquid || liquidDrawing) {
+            super.dispatchDraw(canvas);
+        }
+    }
+
+    /** The glass circle in this view's coordinates. */
+    public void getGlassRect(android.graphics.RectF out) {
+        out.set(buttonView.getLeft(), buttonView.getTop(), buttonView.getRight(), buttonView.getBottom());
+        out.inset(dp(ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN), dp(ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN));
     }
 
     public void addButtonView(ChatActivityBlurredRoundButton button, int size) {

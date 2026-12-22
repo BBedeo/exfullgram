@@ -140,6 +140,33 @@ public final class GlassMorph {
      * Points (collapsed shapes) are skipped.
      */
     public static float mergeRadius(float[] shapes, int count, float density) {
+        final float gap = minGap(shapes, count);
+        return gap == Float.MAX_VALUE ? 0f : 14f * density * (1f - clamp01(gap / (12f * density)));
+    }
+
+    /** Smooth union radius of drops that pull apart: {@code smoothness} dp while they touch, a neck up to a gap of about 7dp. */
+    public static float neckRadius(float[] shapes, int count, float density, float smoothness) {
+        final float gap = minGap(shapes, count);
+        return gap == Float.MAX_VALUE ? 0f : smoothness * density * (1f - clamp01(gap / (24f * density)));
+    }
+
+    /** How much a drop on its way out of another one sticks to it: nothing while still inside and once it is out. */
+    public static float neckStrength(float progress) {
+        return smooth(progress / 0.25f) * (1f - smooth((progress - 0.75f) / 0.22f));
+    }
+
+    /** Eased 0..1 step. */
+    public static float smooth(float v) {
+        final float t = clamp01(v);
+        return t * t * (3f - 2f * t);
+    }
+
+    /** {@code current} after {@code dt} seconds on its way to {@code target}, the same at any frame rate. */
+    public static float approach(float current, float target, float dt, float tau) {
+        return current + (target - current) * (1f - (float) Math.exp(-Math.max(0f, dt) / tau));
+    }
+
+    private static float minGap(float[] shapes, int count) {
         float gap = Float.MAX_VALUE;
         for (int i = 0; i < count; i++) {
             if (isPoint(shapes, i)) continue;
@@ -151,10 +178,7 @@ public final class GlassMorph {
                 gap = Math.min(gap, Math.max(dx, dy));
             }
         }
-        if (gap == Float.MAX_VALUE) {
-            return 0f;
-        }
-        return 14f * density * (1f - clamp01(gap / (12f * density)));
+        return gap;
     }
 
     private static boolean isPoint(float[] s, int i) {

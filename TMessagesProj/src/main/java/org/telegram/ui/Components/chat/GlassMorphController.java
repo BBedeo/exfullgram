@@ -207,6 +207,29 @@ public class GlassMorphController {
         glass.draw(canvas);
     }
 
+    /** The input's own drops as one glass, while no panel morph runs; {@link #endLiquid} once they are apart again. */
+    public void drawLiquid(Canvas canvas, float[] shapes, int count, float k) {
+        for (int n = 0; n < count; n++) {
+            final int o = n * M, f = n * S;
+            System.arraycopy(shapes, f, packed, o, S);
+            packed[o + 6] = (shapes[f] + shapes[f + 2]) / 2f;
+            packed[o + 7] = (shapes[f + 1] + shapes[f + 3]) / 2f;
+            packed[o + 8] = packed[o + 9] = packed[o + 10] = 0f;
+        }
+        glass.setMergeShapes(packed, count, k, 0);
+        glass.draw(canvas);
+    }
+
+    public void endLiquid() {
+        if (!running) {
+            glass.clearMergeShapes();
+        }
+    }
+
+    public void updateColors() {
+        glass.updateColors();
+    }
+
     /** Stops the morph at once, e.g. when the chat closes or the theme changes: every panel gets its glass back. */
     public void cancel() {
         if (running) {

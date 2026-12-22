@@ -27,9 +27,14 @@ need(container, "setElasticPressProgress(", "ChatInputViewsContainer: pressed ci
 need(container, "LiquidGlassTuning.motionEnabled()", "ChatInputViewsContainer: jelly motion must respect the motion setting")
 need(container, "addOnPreDrawListener(", "ChatInputViewsContainer: button animations must redraw the glass")
 need(container, "private float computeJoinedCapsule(", "ChatInputViewsContainer: attach and mic must render as one joined glass capsule")
+need(container, "GlassMorphController.available()", "ChatInputViewsContainer: the liquid necks need the merge lens and motion on")
+need(container, "sideButtons.endLiquid();", "ChatInputViewsContainer: side buttons must get their own glass back")
+need(container, "LiquidGlassPreset.DEFAULT.stiffness", "ChatInputViewsContainer: the pill edge must use the engine spring")
 
 need(enter, "public boolean fillLiquidSplit(", "ChatActivityEnterView: fillLiquidSplit is missing")
 need(enter, "public void setLiquidSplitButtons(", "ChatActivityEnterView: setLiquidSplitButtons is missing")
+need(enter, "setRightMargin(scheduledButton, iconRowMargin());\n        scheduledButton.setTranslationX(0);",
+     "ChatActivityEnterView: the lazily created calendar button must get the split margin")
 need(enter, "setRightMargin(attachButton, 0);", "ChatActivityEnterView: attachButton must sit flush against the mic slot")
 need(enter, "out.attachFullLeft =", "ChatActivityEnterView: fillLiquidSplit must report attachFullLeft for smooth contraction")
 need(enter, "public void setGlassMorphReturning(", "ChatActivityEnterView: setGlassMorphReturning is required for return morphs")

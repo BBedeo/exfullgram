@@ -2017,14 +2017,14 @@ public class ChatActivity extends BaseFragment implements
         return chatListView;
     }
 
-    /** A bubble of an ordinary chat; service rows, tablets, bubbles and embedded chats keep the ordinary menu. */
+    /** A bubble of an ordinary chat; service rows, bubbles and embedded chats keep the ordinary menu. */
     private boolean useIosMessageMenu(View v) {
         if (!(v instanceof ChatMessageCell) || !IosMessageMenu.enabled()) {
             return false;
         }
         final MessageObject message = ((ChatMessageCell) v).getMessageObject();
         return message != null && message.contentType == 0 && message.type != MessageObject.TYPE_JOINED_CHANNEL
-                && !AndroidUtilities.isTablet() && !inBubbleMode && !inPreviewMode && !isInsideContainer;
+                && !inBubbleMode && !inPreviewMode && !isInsideContainer;
     }
 
     private static void getPopupBackgroundPadding(ActionBarPopupWindow.ActionBarPopupWindowLayout menu, Rect out) {
@@ -3807,6 +3807,9 @@ public class ChatActivity extends BaseFragment implements
             }
             if ((chatMode == 0 || chatMode == MODE_SAVED && getSavedDialogId() == getUserConfig().getClientUserId()) && (!isThreadChat() || isTopic)) {
                 waitingForLoad.add(lastLoadIndex);
+                if (!isTopic) {
+                    scheduledMessagesCount = getMessagesController().scheduledCounts.get(dialog_id, -1);
+                }
                 getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 1, 0, 0, true, 0, classGuid, 2, 0, MODE_SCHEDULED, chatMode == MODE_SAVED ? 0 : threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
             }
         };
@@ -8085,7 +8088,11 @@ public class ChatActivity extends BaseFragment implements
         // topButtonsLayout.setGravity(Gravity.TOP | Gravity.RIGHT);
         // contentView.addView(topButtonsLayout, LayoutHelper.createFrame(57, 300, Gravity.RIGHT | Gravity.TOP));
 
-        sideControlsButtonsLayout = new ChatActivitySideControlsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
+        // with the split input they are drops of its glass, so the material is the same
+        sideControlsButtonsLayout = liquidInputSplit
+                ? new ChatActivitySideControlsButtonsLayout(context, resourceProvider, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate), glassBackgroundDrawableFactoryFrosted)
+                : new ChatActivitySideControlsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
+        sideControlsButtonsLayout.setHeaderGlassLens(liquidInputSplit);
         sideControlsButtonsLayout.setOnClickListener(this::onSideControlButtonOnClick);
         sideControlsButtonsLayout.setOnLongClickListener(this::onSideControlButtonOnLongClick);
         {
@@ -9039,6 +9046,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 });
             chatInputViewsContainer.setGlassMorph(glassMorph);
+            chatInputViewsContainer.setLiquidSideButtons(sideControlsButtonsLayout);
             bottomViewsVisibilityController.setOnPriorityChangedListener((fromId, toId, animated) -> {
                 if (animated && glassMorph != null && !paused && fragmentView != null) {
                     chatActivityEnterView.setGlassMorphReturning(toId == MESSAGE_INPUT_CONTAINER);
@@ -12615,7 +12623,8 @@ public class ChatActivity extends BaseFragment implements
             animators.add(scrimPaintAlphaAnimator = ValueAnimator.ofFloat(0, value));
 
             if (blur) {
-                ScrimOptions.makeGlobalBlurBitmaps((bitmapBg, bitmapOptions) -> {
+                // beside the chat list the picture is only the chat's part of the screen
+                ScrimOptions.makeGlobalBlurBitmaps(AndroidUtilities.isTablet() ? contentView : null, (bitmapBg, bitmapOptions) -> {
                     scrimBlurBitmap = bitmapBg;
                     scrimBlurBitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                     scrimBlurBitmapPaint.setShader(scrimBlurBitmapShader = new BitmapShader(scrimBlurBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
@@ -23543,7 +23552,7 @@ public class ChatActivity extends BaseFragment implements
                     ForumUtilities.filterMessagesByTopic(threadMessageId, messArr);
                 }
                 scheduledMessagesCount = messArr.size();
-                updateScheduledInterface(true);
+                updateScheduledInterface(openAnimationEnded);
             }
             return;
         } else if (chatMode == MODE_SCHEDULED && isTopic) {
@@ -31053,6 +31062,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void updateScheduledInterface(boolean animated) {
+        if (!isTopic && scheduledMessagesCount >= 0) {
+            getMessagesController().scheduledCounts.put(dialog_id, scheduledMessagesCount);
+        }
         if (chatActivityEnterView != null) {
             chatActivityEnterView.updateScheduleButton(animated);
         }
@@ -35472,7 +35484,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 // only where today's hold selects: other rows, sponsored posts and a thread's head show their own menu on hold
                 final boolean isThreadHead = threadMessageObjects != null && threadMessageObjects.contains(message) && !isThreadChat();
-                if (iosMenuByHold && !message.isSponsored() && !isThreadHead && type >= MESSAGE_TYPE_MEDIA && type != MESSAGE_TYPE_SEND_ERROR_TEXT && !message.isEphemeral()) {
+                if ((iosMenuByHold || useIosMessageMenu(v) && !isReport()) && !message.isSponsored() && !isThreadHead && type >= MESSAGE_TYPE_MEDIA && type != MESSAGE_TYPE_SEND_ERROR_TEXT && !message.isEphemeral()) {
                     iosMenuSelectCell = (ChatMessageCell) v;
                     items.add(0, LocaleController.getString(R.string.Select));
                     options.add(0, OPTION_IOS_MENU_SELECT);

@@ -21,7 +21,9 @@ import androidx.dynamicanimation.animation.FloatValueHolder;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
+import app.exteraless.appearance.GlassMorph;
 import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.LiquidGlassPreset;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedFloat;
@@ -114,6 +116,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (slotGlass != null) {
             slotGlass.updateColors();
         }
+        if (glassMorph != null) {
+            glassMorph.updateColors();
+        }
         invalidate();
     }
 
@@ -151,11 +156,123 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private SpringAnimation pillRightSpring;
     private boolean pillRightSet;
     private final ViewTreeObserver.OnPreDrawListener splitPreDraw = () -> {
-        if (checkSplit()) {
+        if (checkSplit() | updateLiquid()) {
             invalidate();
         }
         return true;
     };
+
+    /* While they move, the pill, the buttons' capsule and the side buttons are drops of one glass with necks between them */
+
+    /** The round buttons above the input that come out of it. */
+    public interface LiquidSideButtons {
+        /** Puts the glass of the buttons on their way in or out, in the container's coordinates; returns the new count. */
+        int fillLiquidShapes(View container, float[] out, int count);
+        /** How much the last filled buttons stick to the input. */
+        float getLiquidStrength();
+        /** The icons and counters of the filled buttons, over the drop. */
+        void drawLiquidContent(View container, Canvas canvas);
+        /** The buttons draw their own glass again. */
+        void endLiquid();
+    }
+
+    private LiquidSideButtons sideButtons;
+    private final float[] liquidShapes = new float[GlassMorph.MAX * GlassMorph.STRIDE];
+    private int liquidCount;
+    private boolean liquidPill, liquidSide;
+    private float liquidK, pillNeck;
+    private long liquidNanos;
+
+    public void setLiquidSideButtons(LiquidSideButtons sideButtons) {
+        this.sideButtons = sideButtons;
+    }
+
+    /** Before every frame: which drops move now. At rest there are none and each glass draws itself. */
+    private boolean updateLiquid() {
+        final boolean was = liquidCount > 0;
+        final long now = System.nanoTime();
+        final float dt = Math.min(0.05f, (now - liquidNanos) / 1e9f);
+        liquidNanos = now;
+
+        if (!splitActive || !drawInputBackground || inputBubbleHeight <= 0 || glassMorph == null || glassMorph.isRunning()
+                || !GlassMorphController.available() || blurredBackgroundDrawable.getAlpha() < 255) {
+            endLiquid();
+            return was;
+        }
+
+        final float behind = Math.abs(split.pillRight - pillRightHolder.getValue());
+        pillNeck = GlassMorph.approach(pillNeck, clamp01(behind / dp(16)), dt, 0.05f);
+        if (pillNeck < 0.02f && behind < 1f) {
+            pillNeck = 0f;
+        }
+        liquidPill = pillNeck > 0f;
+
+        int count = 0;
+        if (liquidPill) {
+            final float top = getMeasuredHeight() - currentBlurredHeight + (int) bubbleInputTranlationY;
+            tmpRectF.set(Math.round(inputBubbleOffsetLeft) + dp(7), top,
+                    Math.min(getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - dp(7), pillRightHolder.getValue()), top + inputBubbleHeightRound);
+            count = GlassShapeSource.put(liquidShapes, count, tmpRectF, dp(INPUT_BUBBLE_RADIUS), 0f);
+        }
+        final int firstButton = count;
+        final float ap = attachPress.set(split.attachPressed), sp = slotPress.set(split.slotPressed);
+        final float joinedAlpha = computeJoinedCapsule(tmpRectF, split.attachAlpha, split.slotAlpha);
+        if (joinedAlpha > 0f) {
+            count = putButton(count, tmpRectF, joinedAlpha, Math.max(ap, sp));
+        } else {
+            count = putButton(count, split.attach, split.attachAlpha, ap);
+            count = putButton(count, split.slot, split.slotAlpha, sp);
+        }
+
+        final int firstSide = count;
+        if (sideButtons != null) {
+            // nothing to come out of while the blue send button holds the place
+            if (firstSide > firstButton && split.slotAlpha > 0.5f && !split.slotScaled) {
+                count = sideButtons.fillLiquidShapes(this, liquidShapes, count);
+            } else {
+                sideButtons.endLiquid();
+            }
+        }
+        liquidSide = count > firstSide;
+
+        if (!liquidPill && !liquidSide) {
+            endLiquid();
+            return was;
+        }
+        liquidCount = count;
+        liquidK = GlassMorph.neckRadius(liquidShapes, count, org.telegram.messenger.AndroidUtilities.density, LiquidGlassPreset.DEFAULT.smoothness)
+                * Math.max(pillNeck, liquidSide ? sideButtons.getLiquidStrength() : 0f);
+        return true;
+    }
+
+    /** A fading button shrinks instead: one drop has one alpha. */
+    private int putButton(int count, RectF r, float alpha, float press) {
+        if (alpha <= 0.02f || r.width() <= 0f || r.height() <= 0f || count >= GlassMorph.MAX) {
+            return count;
+        }
+        final float gone = (1f - Math.min(1f, alpha)) / 2f, swell = dp(2.4f) * press;
+        final float insetX = gone * r.width() - swell, insetY = gone * r.height() - swell;
+        final float radius = r.height() / 2f - insetY;
+        if (r != tmpRectF) {
+            tmpRectF.set(r);
+        }
+        tmpRectF.inset(insetX, insetY);
+        return GlassShapeSource.put(liquidShapes, count, tmpRectF, radius, 0f);
+    }
+
+    private void endLiquid() {
+        pillNeck = 0f;
+        liquidPill = liquidSide = false;
+        if (liquidCount > 0) {
+            liquidCount = 0;
+            if (glassMorph != null) {
+                glassMorph.endLiquid();
+            }
+        }
+        if (sideButtons != null) {
+            sideButtons.endLiquid();
+        }
+    }
 
     public void setSplitButtons(SplitButtonsSource source, BlurredBackgroundDrawable attachGlass, BlurredBackgroundDrawable slotGlass) {
         if (splitSource == null && isAttachedToWindow()) {
@@ -186,6 +303,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             pillRightSpring.cancel();
         }
         pillRightSet = false;
+        endLiquid();
     }
 
     /** Child animations don't redraw this container, so compare the buttons every frame. */
@@ -228,7 +346,8 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         if (pillRightSpring == null) {
             pillRightSpring = new SpringAnimation(pillRightHolder);
-            pillRightSpring.setSpring(new SpringForce(target).setStiffness(520f).setDampingRatio(0.55f));
+            pillRightSpring.setSpring(new SpringForce(target)
+                    .setStiffness(LiquidGlassPreset.DEFAULT.stiffness).setDampingRatio(LiquidGlassPreset.DEFAULT.damping));
             pillRightSpring.addUpdateListener((animation, value, velocity) -> invalidate());
         }
         if (target != current && (pillRightSpring.getSpring().getFinalPosition() != target || !pillRightSpring.isRunning())) {
@@ -461,10 +580,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (morphing) {
             // the bottom panels flow into each other: one drop instead of the bubble, the circles and the panels' glass
             glassMorph.draw(canvas);
-        } else if (drawInputBackground)
+        } else if (drawInputBackground && !(liquidCount > 0 && liquidPill))
             blurredBackgroundDrawable.draw(canvas);
 
-        if (splitActive && drawInputBackground && !morphing) {
+        if (liquidCount > 0 && !morphing) {
+            glassMorph.drawLiquid(canvas, liquidShapes, liquidCount, liquidK);
+            if (liquidSide) {
+                sideButtons.drawLiquidContent(this, canvas);
+            }
+        } else if (splitActive && drawInputBackground && !morphing) {
             final float bubbleAlpha = blurredBackgroundDrawable.getAlpha() / 255f;
             final boolean motion = LiquidGlassTuning.motionEnabled();
             final float ap = attachPress.set(motion && split.attachPressed);

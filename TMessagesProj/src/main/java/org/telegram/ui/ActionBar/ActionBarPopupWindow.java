@@ -910,6 +910,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                     if (isSelectorRippleDrawable(bg)) {
                         savedGlassHoverBackgrounds.put(root, bg);
                         root.setBackground(null);
+                        root.setWillNotDraw(false); // a row that draws its own text goes blank without a background
                     }
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                         final Drawable fg = root.getForeground();

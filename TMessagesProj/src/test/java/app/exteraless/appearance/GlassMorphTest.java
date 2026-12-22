@@ -168,6 +168,38 @@ public class GlassMorphTest {
     }
 
     @Test
+    public void neckHoldsWhileDropsAreCloseAndBreaksBeforeTheyRest() {
+        for (float density : new float[] {1f, 2.9f}) {
+            final float[] close = shapes(new float[] {0, 0, 44 * density, 44 * density, 22, 0},
+                    new float[] {0, -48 * density, 44 * density, -4 * density, 22, 0});
+            final float[] rest = shapes(new float[] {0, 0, 44 * density, 44 * density, 22, 0},
+                    new float[] {0, -55 * density, 44 * density, -11 * density, 22, 0});
+            // the shader's union bridges a gap of up to half of its radius
+            assertTrue(GlassMorph.neckRadius(close, 2, density, 20f) / 2f > 4 * density);
+            assertTrue(GlassMorph.neckRadius(rest, 2, density, 20f) / 2f < 11 * density);
+        }
+        assertEquals(0f, GlassMorph.neckRadius(field(), 1, 1f, 20f), 0f);
+    }
+
+    @Test
+    public void neckStrengthIsGoneAtBothEnds() {
+        assertEquals(0f, GlassMorph.neckStrength(0f), 0f);
+        assertEquals(1f, GlassMorph.neckStrength(0.5f), EPS);
+        assertEquals(0f, GlassMorph.neckStrength(0.985f), 0f);
+        assertEquals(0f, GlassMorph.neckStrength(1.03f), 0f);
+        assertEquals(0f, GlassMorph.neckStrength(-0.02f), 0f);
+    }
+
+    @Test
+    public void approachDoesNotDependOnTheFrameRate() {
+        float slow = 0f, fast = 0f;
+        for (int i = 0; i < 6; i++) slow = GlassMorph.approach(slow, 1f, 1f / 60f, 0.05f);
+        for (int i = 0; i < 12; i++) fast = GlassMorph.approach(fast, 1f, 1f / 120f, 0.05f);
+        assertEquals(slow, fast, 0.001f);
+        assertTrue(slow > 0.8f && slow < 1f);
+    }
+
+    @Test
     public void joinedInputCapsulesMorphCleanly() {
         final float[] joinedField = shapes(
             new float[] {16, 0, 314, 44, 22, 0},
