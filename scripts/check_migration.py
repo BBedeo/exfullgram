@@ -61,8 +61,7 @@ def main() -> int:
         failures.append("the backup must drop the userconfing section (app lock hash)")
     if '"nekopasscode"' not in backup or "ALLOWED_SECTIONS" not in backup:
         failures.append("the backup must exclude nekopasscode and restore only whitelisted sections")
-    # Account profiles are copies of nkmrcfg: the public file must not carry their API keys either, and a restore
-    # must not wipe the ones already on the device.
+    # API keys in account profiles: never in the public file, never wiped by a restore
     if backup.count("staysOnDevice(key)") < 2 or "SettingsBackupHelper.isSecretKey(key)" not in backup:
         failures.append("API keys must be left out of the exported profiles and kept on restore")
     if "Environment.DIRECTORY_DOWNLOADS" not in backup:

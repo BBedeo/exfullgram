@@ -83,10 +83,7 @@ public final class DemoBackend {
         // Test accounts are now detected by their reserved local user IDs.
     }
 
-    /**
-     * The Test account was logged out, or a real account signed in to its slot. Without this the slot
-     * would count as a Test one for good and a real logout from it would be ignored.
-     */
+    /** The slot no longer holds a Test account: a real logout from it must work again. */
     public static void forgetSlot(int account) {
         prefs().edit().remove(KEY_ACCOUNT_READY_PREFIX + account).apply();
     }

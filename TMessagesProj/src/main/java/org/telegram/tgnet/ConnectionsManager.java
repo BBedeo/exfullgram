@@ -452,8 +452,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onCompleteOrig, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
-        // A Test account is local: its requests never reach Telegram. The native layer would also keep them and send
-        // them on behalf of the next real account that signs in to this slot.
+        // Test account: the native layer would keep the request for the next real account in this slot
         if ((flags & RequestFlagWithoutLogin) == 0 && app.exteraless.demo.DemoBackend.isTestAccount(currentAccount)) {
             return;
         }

@@ -41,8 +41,7 @@ def main() -> int:
     ):
         if needle not in updater:
             failures.append(f"GitHubUpdater {why} (missing `{needle}`)")
-    # PackageInstaller may skip Android's own prompt, so our sheet is the question: one install for a ready file
-    # after a tap on it, one for a download the user watches, none for a download that ended in the background.
+    # install only after a tap on a ready file or for a download the user watches, never from the background
     flat = " ".join(updater.split())
     if (flat.count("install(activity, ") != 2
             or "public void onUpdate(UpdateSheet sheet) { if (ready != null) { sheet.finishDownload(); "
