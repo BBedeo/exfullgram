@@ -607,6 +607,7 @@ public class NekoTranslatorSettingsActivity extends BaseNekoXSettingsActivity {
         cellGroup.appendCell(showTranslateRow);
         cellGroup.appendCell(useTelegramUIAutoTranslateRow);
         cellGroup.appendCell(keepMarkdownRow);
+        cellGroup.appendCell(translateInSheetRow);
         cellGroup.appendCell(dividerOptions);
 
         cellGroup.appendCell(headerTranslation);

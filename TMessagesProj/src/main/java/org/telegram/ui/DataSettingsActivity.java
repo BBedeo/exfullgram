@@ -688,7 +688,7 @@ public class DataSettingsActivity extends BaseFragment {
                         );
                         textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.NetworkUsage), AndroidUtilities.formatFileSize(size), true, R.drawable.msg_filled_datausage, 0xFF55CA47, 0xFF27B434, false);
                     } else if (position == networkRow) {
-                        textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.OEGeneralDataTitle), "", false, R.drawable.msg_filled_data_received, 0xFF4F85F6, 0xFF3568E8, false);
+                        textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.OEGeneralDataTitle), "", false, R.drawable.msg_filled_data_received, 0xFF32C0CE, 0xFF1D9CC6, false);
                     } else if (position == storageNumRow) {
                         String dir = storageDirs.get(0).getAbsolutePath();
                         if (!TextUtils.isEmpty(SharedConfig.storageCacheDir)) {

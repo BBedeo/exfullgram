@@ -64,7 +64,7 @@
     <string name="OEGeneralPushStatusNotRegistered">niezarejestrowany</string>
     <string name="OEGeneralPushStatusNothing">nic nie otrzymano</string>
     <string name="OEGeneralBatteryOptimization">Optymalizacja baterii</string>
-    <string name="OEGeneralBatteryOptimizationOn">Włączona — powiadomienia mogą się opóźniać</string>
+    <string name="OEGeneralBatteryOptimizationOn">Włączona</string>
     <string name="OEGeneralBatteryOptimizationOff">Wyłączona</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Ustawienia baterii są niedostępne na tym urządzeniu</string>
     <string name="OEGeneralNotificationsInfo">Dotknij stanu powiadomień, aby skopiować diagnostykę do schowka — dołącz ją do zgłoszenia problemu. Gdy optymalizacja baterii jest włączona, Android może opóźniać lub gubić powiadomienia w tle.</string>

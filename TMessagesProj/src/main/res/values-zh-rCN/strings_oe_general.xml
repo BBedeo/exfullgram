@@ -64,7 +64,7 @@
     <string name="OEGeneralPushStatusNotRegistered">未注册</string>
     <string name="OEGeneralPushStatusNothing">从未收到</string>
     <string name="OEGeneralBatteryOptimization">电池优化</string>
-    <string name="OEGeneralBatteryOptimizationOn">已启用 — 推送可能延迟</string>
+    <string name="OEGeneralBatteryOptimizationOn">已启用</string>
     <string name="OEGeneralBatteryOptimizationOff">已关闭</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">此设备不支持电池设置</string>
     <string name="OEGeneralNotificationsInfo">点按推送状态可将诊断信息复制到剪贴板，反馈通知问题时请附上。若启用电池优化，Android 可能在后台延迟或丢弃推送。</string>

@@ -239,6 +239,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     cell.setTextAndValueAndCheck(getString(R.string.localPremium),
                             getString(R.string.OELocalPremiumInfo), NekoConfig.localPremium.Bool(), true, true);
+                    cell.setIcon(R.drawable.menu_feature_premium);
                     break;
                 }
                 case TYPE_INFO_PRIVACY: {

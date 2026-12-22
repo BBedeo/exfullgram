@@ -1191,7 +1191,7 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
                         // Значение строки — живой пример «был(а) 5 минут назад».
                         cell.setTextAndValueAndCheck(getString(R.string.OEGeneralRelativeLastSeen),
                                 LocaleController.formatDateOnline(fiveMinutesAgo, new boolean[1], new boolean[1]),
-                                OpenExteraConfig.relativeLastSeen.Bool(), false, true);
+                                OpenExteraConfig.relativeLastSeen.Bool(), true, true);
                     } else if (position == hidePhoneRow) {
                         cell.setTextAndCheck(getString(R.string.OEGeneralHidePhone),
                                 NekoConfig.hidePhone.Bool(), true);

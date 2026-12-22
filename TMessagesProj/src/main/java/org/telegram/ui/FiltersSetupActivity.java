@@ -1208,7 +1208,10 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                     break;
                 }
                 case VIEW_TYPE_LINK: {
-                    ((org.telegram.ui.Cells.TextCell) holder.itemView).setTextAndIcon(item.text, R.drawable.msg_archive, false);
+                    org.telegram.ui.Cells.TextCell linkCell = (org.telegram.ui.Cells.TextCell) holder.itemView;
+                    linkCell.setTextAndIcon(item.text, R.drawable.msg_archive, false);
+                    // Тот же отступ текста, что у строки «Создать новую папку».
+                    linkCell.setOffsetFromImage(64);
                     break;
                 }
                 case VIEW_TYPE_BUTTON: {

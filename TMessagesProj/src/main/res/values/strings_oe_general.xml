@@ -89,7 +89,7 @@
     <string name="OEGeneralPushStatusNotRegistered">not registered</string>
     <string name="OEGeneralPushStatusNothing">nothing received</string>
     <string name="OEGeneralBatteryOptimization">Battery optimization</string>
-    <string name="OEGeneralBatteryOptimizationOn">Enabled — pushes may be delayed</string>
+    <string name="OEGeneralBatteryOptimizationOn">Enabled</string>
     <string name="OEGeneralBatteryOptimizationOff">Disabled</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Battery settings are unavailable on this device</string>
     <string name="OEGeneralBgKeepAlive">Low-power background mode</string>

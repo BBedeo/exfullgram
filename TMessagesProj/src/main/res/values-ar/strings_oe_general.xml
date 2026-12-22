@@ -64,7 +64,7 @@
     <string name="OEGeneralPushStatusNotRegistered">غير مسجّلة</string>
     <string name="OEGeneralPushStatusNothing">لم يُستلم شيء</string>
     <string name="OEGeneralBatteryOptimization">تحسين البطارية</string>
-    <string name="OEGeneralBatteryOptimizationOn">مفعّل، قد تتأخر الإشعارات</string>
+    <string name="OEGeneralBatteryOptimizationOn">مفعّل</string>
     <string name="OEGeneralBatteryOptimizationOff">معطّل</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">إعدادات البطارية غير متاحة على هذا الجهاز</string>
     <string name="OEGeneralNotificationsInfo">اضغط على حالة الإشعارات لنسخ بيانات التشخيص إلى الحافظة، وأرفقها عند الإبلاغ عن مشكلة في الإشعارات. إذا كان تحسين البطارية مفعّلًا، فقد يؤخر Android الإشعارات أو يسقطها أثناء عمل التطبيق في الخلفية.</string>

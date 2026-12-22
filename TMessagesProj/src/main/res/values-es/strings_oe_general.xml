@@ -64,7 +64,7 @@
     <string name="OEGeneralPushStatusNotRegistered">no registrado</string>
     <string name="OEGeneralPushStatusNothing">nada recibido</string>
     <string name="OEGeneralBatteryOptimization">Optimización de batería</string>
-    <string name="OEGeneralBatteryOptimizationOn">Activada — los push pueden retrasarse</string>
+    <string name="OEGeneralBatteryOptimizationOn">Activada</string>
     <string name="OEGeneralBatteryOptimizationOff">Desactivada</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Los ajustes de batería no están disponibles en este dispositivo</string>
     <string name="OEGeneralNotificationsInfo">Toca el estado de push para copiar el diagnóstico al portapapeles y adjúntalo al informar un problema con las notificaciones. Con la optimización de batería activada, Android puede retrasar o descartar los push en segundo plano.</string>

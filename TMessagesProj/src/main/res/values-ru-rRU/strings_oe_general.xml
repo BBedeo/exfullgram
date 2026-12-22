@@ -87,7 +87,7 @@
     <string name="OEGeneralPushStatusNotRegistered">не зарегистрирован</string>
     <string name="OEGeneralPushStatusNothing">ничего не приходило</string>
     <string name="OEGeneralBatteryOptimization">Оптимизация батареи</string>
-    <string name="OEGeneralBatteryOptimizationOn">Включена — пуши могут опаздывать</string>
+    <string name="OEGeneralBatteryOptimizationOn">Включена</string>
     <string name="OEGeneralBatteryOptimizationOff">Отключена</string>
     <string name="OEGeneralBatteryOptimizationUnavailable">Настройки батареи недоступны на этом устройстве</string>
     <string name="OEGeneralBgKeepAlive">Удержание в фоне (китайские прошивки)</string>
