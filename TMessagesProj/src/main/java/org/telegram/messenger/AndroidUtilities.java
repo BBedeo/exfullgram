@@ -6232,6 +6232,8 @@ public class AndroidUtilities {
                 }
                 canvas.restore();
             }
+            // edge fades of the lists erase the picture down to transparent: the sharp screen would show through the glass
+            canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite), PorterDuff.Mode.DST_OVER);
             Utilities.stackBlurBitmap(bitmap, Math.max(amount, Math.max(w, h) / 180));
 //            AndroidUtilities.runOnUIThread(() -> {
                 onBitmapDone.run(bitmap);

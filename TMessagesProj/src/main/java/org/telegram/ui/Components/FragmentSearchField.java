@@ -361,6 +361,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
+        if (pillStackController != null) {
+            pillStackController.updateColors();
+        }
 
         for (int i = 0, N = additionalIconsLayout.getChildCount(); i < N; i++) {
             final View view = additionalIconsLayout.getChildAt(i);

@@ -500,16 +500,22 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             final ItemOptions actions = options.makeSwipeback();
             actions.add(R.drawable.msg_arrow_back, getString(R.string.Back), () -> options.closeSwipeback());
             actions.addGap();
-            actions.add(R.drawable.msg_edit, getString(R.string.Rename), () -> showPresetNameDialog(
-                    getString(R.string.Rename), preset.getName(), name -> {
-                        if (UserAppearancePresets.rename(preset.getName(), name) != null) {
-                            notifyPresetRows();
-                        }
-                    }));
-            actions.add(R.drawable.msg_share, getString(R.string.ShareFile),
-                    () -> UserAppearancePresets.share(activity, preset));
-            actions.add(R.drawable.msg_delete, getString(R.string.Delete), true,
-                    () -> confirmDeleteUserPreset(preset));
+            actions.add(R.drawable.msg_edit, getString(R.string.Rename), () -> {
+                options.dismiss();
+                showPresetNameDialog(getString(R.string.Rename), preset.getName(), name -> {
+                    if (UserAppearancePresets.rename(preset.getName(), name) != null) {
+                        notifyPresetRows();
+                    }
+                });
+            });
+            actions.add(R.drawable.msg_share, getString(R.string.ShareFile), () -> {
+                options.dismiss();
+                UserAppearancePresets.share(activity, preset);
+            });
+            actions.add(R.drawable.msg_delete, getString(R.string.Delete), true, () -> {
+                options.dismiss();
+                confirmDeleteUserPreset(preset);
+            });
             options.addChecked(preset.getName().equals(currentUser), preset.getName(),
                     getString(R.string.OEAppearanceUserPresetInfo),
                     () -> applyUserPreset(preset),

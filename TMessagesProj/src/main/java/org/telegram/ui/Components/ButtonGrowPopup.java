@@ -251,7 +251,8 @@ class ButtonGrowPopup extends ActionBarPopupWindow implements MenuOverlayHost {
         setButtonAlpha(buttonAlpha * reveal);
     }
 
-    // a bar draws the glass under its buttons itself, by their alpha (selection mode): it has to redraw with the button
+    // a bar draws the glass under its buttons itself, by their alpha (selection mode), a list the card under its row:
+    // they have to redraw with the button
     private void setButtonAlpha(float alpha) {
         if (button.getAlpha() == alpha) {
             return;
@@ -259,8 +260,8 @@ class ButtonGrowPopup extends ActionBarPopupWindow implements MenuOverlayHost {
         button.setAlpha(alpha);
         // the chat title sits right in the bar, a menu button one level deeper: both pills are drawn by the bar
         for (ViewParent parent = button.getParent(); parent != null; parent = parent.getParent()) {
-            if (parent instanceof ActionBar) {
-                ((ActionBar) parent).invalidate();
+            if (parent instanceof ActionBar || parent instanceof RecyclerListView) {
+                ((View) parent).invalidate();
                 break;
             }
         }

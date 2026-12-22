@@ -4,7 +4,9 @@
 * the glass reaction bar and its bubbles draw a theme-colored backing fill under the glass, so the
   emoji do not float over message text without a background;
 * the update sheet has a draggable scroll thumb for the release notes and does not let the sheet's
-  swipe-to-dismiss steal the gesture while the notes can scroll.
+  swipe-to-dismiss steal the gesture while the notes can scroll;
+* the screen snapshot behind glass dialogs and sheets is opaque;
+* the glass and Material 3 material of a sheet reaches the screen edge, without an opaque strip under it.
 """
 
 from pathlib import Path
@@ -39,6 +41,16 @@ def main() -> int:
     thumb = read(JAVA / "app/exteraless/updater/NotesScrollThumb.java")
     if "requestDisallowInterceptTouchEvent(true)" not in thumb or "scrollTo(" not in thumb:
         failures.append("the scroll thumb must be draggable and keep the gesture")
+
+    if "PorterDuff.Mode.DST_OVER);\n            Utilities.stackBlurBitmap(bitmap" not in read(JAVA / "org/telegram/messenger/AndroidUtilities.java"):
+        failures.append("the screen snapshot must be filled behind before the blur")
+
+    bottom_sheet = read(JAVA / "org/telegram/ui/ActionBar/BottomSheet.java")
+    if bottom_sheet.count("sheetMaterial = new SheetMaterial(") != 2 or "updateSheetMaterialOverlap(" not in bottom_sheet \
+            or "if (!materialToEdge && !shouldOverlayCameraViewOverNavBar())" not in bottom_sheet:
+        failures.append("the sheet material must go on under the navigation bar")
+    if "if (getMeasuredHeight() == 0)" not in read(JAVA / "org/telegram/ui/UpdateLayoutWrapper.java"):
+        failures.append("the hidden update bar must not paint a strip over the navigation bar")
 
     helper = read(JAVA / "app/exteraless/appicons/NotificationIconHelper.java")
     if "LauncherIconController.isEnabled(icon)" not in helper:

@@ -31,6 +31,7 @@ import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Region;
 import android.graphics.drawable.Drawable;
@@ -236,6 +237,8 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     protected boolean allowNestedScroll = true;
 
     protected Drawable shadowDrawable;
+    private LayerDrawable sheetMaterial;
+    private int sheetMaterialOverlap;
     private LayerDrawable glassMaterial;
     private int glassShadowAlpha;
     private boolean glassLensApplied;
@@ -836,6 +839,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     smoothContainerViewLayoutUntil = -1;
                 }
                 containerView.layout(l, t, l + containerView.getMeasuredWidth(), t + containerView.getMeasuredHeight());
+                updateSheetMaterialOverlap(getMeasuredHeight() - containerView.getBottom());
             }
 
             final int count = getChildCount();
@@ -947,10 +951,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             } else {
                 backgroundPaint.setColor(0xff000000);
             }
-            if (drawDoubleNavigationBar && !shouldOverlayCameraViewOverNavBar()) {
+            final boolean materialToEdge = isSheetMaterialToEdge();
+            if (drawDoubleNavigationBar && !materialToEdge && !shouldOverlayCameraViewOverNavBar()) {
                 drawNavigationBar(canvas, 1f);
             }
-            if (backgroundPaint.getAlpha() < 255 && drawNavigationBar) {
+            if (backgroundPaint.getAlpha() < 255 && drawNavigationBar && !materialToEdge) {
                 float translation = 0;
                 if (scrollNavBar || Build.VERSION.SDK_INT >= 29 && getAdditionalMandatoryOffsets() > 0) {
                     float dist = containerView.getMeasuredHeight() - containerView.getTranslationY();
@@ -966,7 +971,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             }
 
             if (!doNotOverlayNavigationBar) {
-                if (!shouldOverlayCameraViewOverNavBar()) {
+                if (!materialToEdge && !shouldOverlayCameraViewOverNavBar()) {
                     drawNavigationBar(canvas, (drawDoubleNavigationBar ? 0.7f * navigationBarAlpha : 1f));
                 }
                 if (drawNavigationBar && rightInset != 0 && rightInset > leftInset && fullWidth && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
@@ -976,12 +981,13 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 if (drawNavigationBar && leftInset != 0 && leftInset > rightInset && fullWidth && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
                     canvas.drawRect(0, containerView.getTranslationY(), containerView.getLeft() + backgroundPaddingLeft, getMeasuredHeight(), backgroundPaint);
                 }
-                if (containerView.getY() + containerView.getMeasuredHeight() < getMeasuredHeight()) {
+                final float sheetBottom = containerView.getY() + containerView.getMeasuredHeight() + (materialToEdge ? sheetMaterialOverlap : 0);
+                if (sheetBottom < getMeasuredHeight()) {
                     backgroundPaint.setColor(behindKeyboardColorKey >= 0 ? getThemedColor(behindKeyboardColorKey) : behindKeyboardColor);
-                    canvas.drawRect(containerView.getLeft() + backgroundPaddingLeft, containerView.getY() + containerView.getMeasuredHeight(), containerView.getRight() - backgroundPaddingLeft, getMeasuredHeight(), backgroundPaint);
+                    canvas.drawRect(containerView.getLeft() + backgroundPaddingLeft, sheetBottom, containerView.getRight() - backgroundPaddingLeft, getMeasuredHeight(), backgroundPaint);
                 }
             } else {
-                if ((getMeasuredHeight() - containerView.getY() - containerView.getMeasuredHeight()) > dp(48)) {
+                if (!materialToEdge && (getMeasuredHeight() - containerView.getY() - containerView.getMeasuredHeight()) > dp(48)) {
                     backgroundPaint.setColor(behindKeyboardColorKey >= 0 ? getThemedColor(behindKeyboardColorKey) : behindKeyboardColor);
                     canvas.drawRect(containerView.getLeft() + backgroundPaddingLeft, containerView.getY() + containerView.getMeasuredHeight(), containerView.getRight() - backgroundPaddingLeft, getMeasuredHeight(), backgroundPaint);
                 }
@@ -1073,6 +1079,35 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     backgroundPaint.setAlpha(wasAlpha);
                 }
             }
+        }
+    }
+
+    /** The sheet's own material goes on under the navigation bar down to the screen edge. */
+    private class SheetMaterial extends LayerDrawable {
+        SheetMaterial(Drawable[] layers) {
+            super(layers);
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            super.onBoundsChange(new Rect(bounds.left, bounds.top, bounds.right, bounds.bottom + sheetMaterialOverlap));
+        }
+    }
+
+    private boolean isSheetMaterialToEdge() {
+        return sheetMaterial != null && containerView != null && containerView.getBackground() == sheetMaterial;
+    }
+
+    private void updateSheetMaterialOverlap(int spaceBelow) {
+        if (!isSheetMaterialToEdge()) {
+            return;
+        }
+        // the spare part covers the overshoot of the opening spring
+        final int overlap = Math.max(0, spaceBelow) + dp(24);
+        if (sheetMaterialOverlap != overlap) {
+            sheetMaterialOverlap = overlap;
+            sheetMaterial.setBounds(0, 0, 0, 0);
+            sheetMaterial.setBounds(0, 0, containerView.getWidth(), containerView.getHeight());
         }
     }
 
@@ -1482,7 +1517,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 if (attachedFragment != null) {
                     AndroidUtilities.setLightNavigationBar(getWindowView(), light);
                 } else {
-                    AndroidUtilities.setNavigationBarColor(this, color, false);
+                    AndroidUtilities.setNavigationBarColor(this, isSheetMaterialToEdge() ? Color.TRANSPARENT : color, false);
                     AndroidUtilities.setLightNavigationBar(this, light);
                 }
             }
@@ -1563,7 +1598,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                         .setTopCornersOnly(true);
                 final boolean lensSlot = app.exteraless.appearance.glass.GlassWindowBackdrop.supported();
                 // with the lens the slot at index 1 is filled once the snapshot is ready
-                LayerDrawable material = new LayerDrawable(lensSlot
+                LayerDrawable material = sheetMaterial = new SheetMaterial(lensSlot
                         ? new Drawable[]{shadowDrawable, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT), rim}
                         : new Drawable[]{shadowDrawable, rim});
                 for (int i = 1; i < material.getNumberOfLayers(); i++) {
@@ -1589,10 +1624,13 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 shadowDrawable.setColorFilter(new PorterDuffColorFilter(m3SurfaceLow, PorterDuff.Mode.MULTIPLY));
                 GradientDrawable rim = new GradientDrawable();
                 rim.setColor(0x00000000);
-                final float radius = dp(28);
+                // the corner of sheet_shadow_round, which fills the sheet under this rim
+                final float radius = dp(24);
                 rim.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
                 rim.setStroke(dp(1), dark ? 0xCC49454F : 0xB8CAC4D0);
-                LayerDrawable material = new LayerDrawable(new Drawable[]{shadowDrawable, rim});
+                LayerDrawable material = sheetMaterial = new SheetMaterial(new Drawable[]{shadowDrawable, rim});
+                // by default the rim would also be nested into the shadow's own padding, 6dp inside the sheet
+                material.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
                 material.setLayerInset(1, backgroundPaddingLeft, backgroundPaddingTop,
                         backgroundPaddingLeft, 0);
                 containerView.setBackgroundDrawable(material);
@@ -1601,6 +1639,12 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 }
             } else {
                 containerView.setBackgroundDrawable(shadowDrawable);
+            }
+            if (sheetMaterial != null) {
+                container.setClipChildren(false);
+                if (window != null) {
+                    AndroidUtilities.setNavigationBarColor(this, Color.TRANSPARENT, false);
+                }
             }
             containerView.setPadding(backgroundPaddingLeft, (applyTopPadding ? dp(8) : 0) + backgroundPaddingTop - 1, backgroundPaddingLeft, (applyBottomPadding ? dp(8) : 0));
         }
@@ -2877,7 +2921,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 //            AndroidUtilities.setLightStatusBar(getWindow(), !useLightStatusBar);
 //            AndroidUtilities.setLightNavigationBar(getWindow(), !useLightNavBar);
 //        }
-        AndroidUtilities.setNavigationBarColor(this, overlayDrawNavBarColor);
+        AndroidUtilities.setNavigationBarColor(this, isSheetMaterialToEdge() ? Color.TRANSPARENT : overlayDrawNavBarColor);
         AndroidUtilities.setLightNavigationBar(this, AndroidUtilities.computePerceivedBrightness(overlayDrawNavBarColor) > .721);
     }
 

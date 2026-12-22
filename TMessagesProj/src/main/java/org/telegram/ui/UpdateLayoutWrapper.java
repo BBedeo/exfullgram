@@ -78,6 +78,10 @@ public class UpdateLayoutWrapper extends ViewGroup {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (getMeasuredHeight() == 0) {
+            // the parent does not clip: a hidden bar still painted its strip over the navigation bar
+            return;
+        }
         final int navigationHeight = getPaddingBottom();
         final float alpha = AndroidUtilities.getNavigationBarThirdButtonsFactor(0.1f, 0.75f, navigationHeight);
 
