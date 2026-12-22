@@ -4,7 +4,7 @@ This file is the visual standard for the optional **Liquid Glass** design mode
 (Appearance → Liquid Glass, and the "Max iOS · Liquid Glass" / "Balanced iOS ·
 Liquid Glass" presets). Everything below applies only while
 `LiquidGlassTuning.isActive()` is true. With the setting off the app must look
-exactly like upstream (see `AGENTS.md`).
+exactly like upstream.
 
 Code entry points:
 
@@ -15,7 +15,6 @@ Code entry points:
 | Glass surface without a backdrop capture | `app/exteraless/appearance/glass/GlassSurfaceDrawable.java` |
 | Spring curves, tactile press | `app/exteraless/appearance/glass/GlassMotion.java` |
 | Glass with a real backdrop (AGSL lens) | `BlurredBackgroundDrawable` + `BlurredBackgroundProviderImpl.*` via the fragment's `GlassEngine` factories |
-| Shader and header/menu recipes | `.agents/skills/exfullgram-liquid-glass/` (local) |
 
 ## 1. Optical depth, not a milky fill
 
@@ -47,7 +46,7 @@ Every glass surface has:
   over 28dp: the polished bevel.
 
 In dark themes the catchlight is faint (`0x2E` white at most). A bright white
-rim reads as a chalky outline (see the skill's "no dark-mode vector rim" rule).
+rim reads as a chalky outline.
 AGSL surfaces get their rim from the shader's Fresnel term instead.
 
 ## 3. Three density tiers

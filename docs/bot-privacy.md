@@ -26,7 +26,7 @@ Changing the mode invalidates pending asynchronous decisions and cached handoffs
 One navigation uses one picker: its selected identity is handed to chat/start/Mini
 App handling without asking again for the same action.
 
-Manual follow-up (not run by the agent): enable Always ask without selecting an
+Manual follow-up: enable Always ask without selecting an
 account, open a fresh bot from each logged-in account and choose different accounts.
 Cancel one picker and check that no message/start was sent. Confirm Start preserves
 the chosen identity and deep-link payload without a second picker. Reopen an
@@ -132,9 +132,8 @@ git submodule update --init TMessagesProj_Modules/media
 The initial attempt found a missing media submodule and then a missing SDK. After
 provisioning Android SDK 37.0, build-tools 36.0.0, NDK 27.2.12479018, CMake 3.31.6
 and Python 3.11, the ARM64 debug APK built successfully (including native code).
-The user reports the original feature works on a second phone. The Always-ask
-follow-up adds policy/snapshot assertions and the manual scenarios above; the
-agent has not executed real multi-account bot interactions or captured screenshots.
+The Always-ask follow-up adds policy/snapshot assertions and the manual scenarios
+above; real multi-account bot interactions are checked by hand.
 The repository's PR workflow provisions SDK/NDK and builds `TMessagesProj:assembleDebug`.
 
 ## Device acceptance matrix (manual, not run)

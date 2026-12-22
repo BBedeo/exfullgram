@@ -12,7 +12,6 @@ on:
       - 'scripts/check_voip_glass.py'
       - 'scripts/check_test_mode_parity.py'
       - 'scripts/check_account_profiles.py'
-      - 'AGENTS.md'
       - '.github/workflows/test-mode-parity.yml'
   workflow_dispatch:
 
