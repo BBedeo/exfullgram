@@ -293,7 +293,7 @@ public class ConnectionsManager extends BaseController {
         if (getUserConfig().getCurrentUser() != null) {
             userPremium = getUserConfig().getCurrentUser().premium;
         }
-        init(java.util.Objects.hash(SharedConfig.buildVersion(), TLRPC.LAYER, appVersion), TLRPC.LAYER, NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
+        init(java.util.Objects.hash(SharedConfig.buildVersion(), TLRPC.LAYER, appVersion), TLRPC.LAYER, NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, app.exteraless.demo.DemoBackend.isTestAccount(currentAccount) ? 0 : getUserConfig().getClientUserId(), userPremium, enablePushConnection);
     }
 
     private String getRegId() {
@@ -452,6 +452,12 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onCompleteOrig, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        // A Test account is local: its requests never reach Telegram. The native layer would also keep them and send
+        // them on behalf of the next real account that signs in to this slot.
+        if ((flags & RequestFlagWithoutLogin) == 0 && app.exteraless.demo.DemoBackend.isTestAccount(currentAccount)) {
+            return;
+        }
+
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
@@ -731,6 +737,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public int getConnectionState() {
+        if (app.exteraless.demo.DemoBackend.isTestAccount(currentAccount)) {
+            return ConnectionStateConnected; // nothing to connect to: no endless «Connecting…» in the title
+        }
         if (connectionState == ConnectionStateConnected && isUpdating) {
             return ConnectionStateUpdating;
         }
@@ -738,7 +747,8 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void setUserId(long id) {
-        native_setUserId(currentAccount, id);
+        // with a user id the native layer connects and pings at every start: a Test account must stay offline
+        native_setUserId(currentAccount, app.exteraless.demo.DemoBackend.isTestUserId(id) ? 0 : id);
     }
 
     public void checkConnection() {
@@ -763,6 +773,9 @@ public class ConnectionsManager extends BaseController {
     private volatile Boolean pushConnectionEnabled;
 
     public void setPushConnectionEnabled(boolean value) {
+        if (value && app.exteraless.demo.DemoBackend.isTestAccount(currentAccount)) {
+            return;
+        }
         if (pushConnectionEnabled != null && pushConnectionEnabled == value) {
             return;
         }

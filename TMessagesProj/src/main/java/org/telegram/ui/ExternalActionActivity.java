@@ -415,6 +415,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
             return;
         }
         ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(true, false);
+        app.exteraless.settings.AccountSettingsProfiles.beforeAccountSwitch(UserConfig.selectedAccount, account);
         UserConfig.selectedAccount = account;
         UserConfig.getInstance(0).saveConfig(false);
         if (!ApplicationLoader.mainInterfacePaused) {

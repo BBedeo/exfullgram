@@ -15,7 +15,17 @@ send_method = send.split("public void sendMessage(SendMessageParams originalPara
 backend = (BASE / "app/exteraless/demo/DemoBackend.java").read_text(encoding="utf-8")
 composer = (BASE / "org/telegram/ui/Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
 
+network = (BASE / "org/telegram/tgnet/ConnectionsManager.java").read_text(encoding="utf-8")
+messages = (BASE / "org/telegram/messenger/MessagesController.java").read_text(encoding="utf-8")
+
 checks = {
+    "Test accounts never send requests or connect to Telegram":
+        "DemoBackend.isTestAccount(currentAccount)" in network.split("private void sendRequestInternal(", 1)[1][:900]
+        and "DemoBackend.isTestAccount(currentAccount) ? 0 : getUserConfig().getClientUserId()" in network
+        and "DemoBackend.isTestUserId(id) ? 0 : id" in network,
+    "A logged out Test slot is free for a real account":
+        "DemoBackend.forgetSlot(currentAccount);" in messages
+        and "if (type == 1 && !testAccount) {" in messages,
     "Both live and Test sends use shared ExFullGram transforms":
         send.count("applySharedOutgoingFeatures(sendMessageParams);") == 2,
     "Test send intercept precedes network transport":

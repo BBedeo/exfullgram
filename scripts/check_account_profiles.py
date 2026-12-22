@@ -38,6 +38,13 @@ checks = {
         'AccountSettingsProfiles.beforeAccountSwitch(currentAccount, account)' in launch
         and launch.index('AccountSettingsProfiles.beforeAccountSwitch(currentAccount, account)')
             < launch.index('UserConfig.selectedAccount = account;'),
+    "Every other account switch goes through the profiles too":
+        all('AccountSettingsProfiles.beforeAccountSwitch(' in src(f).split('UserConfig.selectedAccount = account;')[0][-200:]
+            for f in ("org/telegram/messenger/MessagesController.java", "org/telegram/ui/ExternalActionActivity.java")),
+    "Archive folders follow the user, not the slot":
+        '!s.key.equals(key)' in src("app/exteraless/chats/ArchiveFolders.java"),
+    "Compare screen hides API keys":
+        'SettingsBackupHelper.isSecretKey(key)' in profiles,
     "Settings initialized on cold start":
         'AccountSettingsProfiles.initialize(currentAccount);' in launch,
     "Settings caches refreshed when a profile changes":

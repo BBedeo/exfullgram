@@ -323,6 +323,9 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
                 ConnectionsManager.getInstance(a);
             }
             TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+            if (user != null && !app.exteraless.demo.DemoBackend.isTestUserId(user.id)) {
+                app.exteraless.demo.DemoBackend.forgetSlot(a);
+            }
             if (user != null) {
                 MessagesController.getInstance(a).putUser(user, true);
                 SendMessagesHelper.getInstance(a).checkUnsentMessages();
@@ -434,7 +437,6 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         app.exteraless.proxy.ProxyPingController.init();
         app.exteraless.links.LinkCleaner.preloadIfEnabled();
         app.exteraless.appearance.M3CircularProgress.prewarm();
-        app.exteraless.demo.DemoBackend.purgeTestAccountsIfRelease();
 
         //if (BuildConfig.DEBUG_PRIVATE_VERSION) {
         //    Choreographer60FpsContent.getInstance().addFrameCallback(debugEverySecondChecks, 1);
@@ -500,7 +502,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         } else if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else if (!remoteFailed && PushListenerController.getProvider().hasServices()) {
-            return;
+            enabled = false; // also stops the keep-alive service when its setting was just turned off
         } else {
             enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
             SharedPreferences.Editor editor = preferences.edit();

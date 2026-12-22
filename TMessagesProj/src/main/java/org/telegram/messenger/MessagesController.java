@@ -16601,9 +16601,13 @@ public class MessagesController extends BaseController implements NotificationCe
         if (type == 0 && app.exteraless.demo.DemoBackend.isTestSlot(currentAccount)) {
             return;
         }
+        final boolean testAccount = app.exteraless.demo.DemoBackend.isTestAccount(currentAccount);
+        app.exteraless.demo.DemoBackend.forgetSlot(currentAccount);
 
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
+        }
+        if (type == 1 && !testAccount) {
             unregistedPush();
             TLRPC.TL_auth_logOut req = new TLRPC.TL_auth_logOut();
             getConnectionsManager().sendRequest(req, (response, error) -> {
@@ -16642,6 +16646,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
                 if (account != -1) {
+                    app.exteraless.settings.AccountSettingsProfiles.beforeAccountSwitch(currentAccount, account);
                     UserConfig.selectedAccount = account;
                     UserConfig.getInstance(0).saveConfig(false);
                     if (LaunchActivity.instance != null) {

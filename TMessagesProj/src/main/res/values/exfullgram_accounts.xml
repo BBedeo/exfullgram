@@ -26,4 +26,9 @@
     <string name="EFGAccountsEnableFirst">Enable separate settings for each account to compare or merge them.</string>
     <string name="EFGAccountsRestartHint">Some visual changes may only appear after restarting the application.</string>
     <string name="EFGAccountsResetWhich">Choose account to reset</string>
+    <string name="EFGAccountsSlot">Account %1$d</string>
+    <string name="EFGAccountsItems">Items: %1$d</string>
+    <string name="EFGAccountsDefault">Default</string>
+    <string name="EFGAccountsOn">On</string>
+    <string name="EFGAccountsOff">Off</string>
 </resources>

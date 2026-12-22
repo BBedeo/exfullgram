@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 
@@ -24,6 +26,7 @@ import app.exteraless.chats.ChatsConfig;
 import app.exteraless.demo.DemoBackend;
 import app.exteraless.general.GeneralConfig;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
@@ -100,11 +103,11 @@ public final class AccountSettingsProfiles {
 
     public static String labelFor(int slot) {
         TLRPC.User user = UserConfig.getInstance(slot).getCurrentUser();
-        if (user == null) return "Аккаунт " + (slot + 1);
+        if (user == null) return LocaleController.formatString(R.string.EFGAccountsSlot, slot + 1);
         String first = user.first_name == null ? "" : user.first_name.trim();
         String last = user.last_name == null ? "" : user.last_name.trim();
         String label = (first + " " + last).trim();
-        if (label.isEmpty()) label = "Аккаунт " + (slot + 1);
+        if (label.isEmpty()) label = LocaleController.formatString(R.string.EFGAccountsSlot, slot + 1);
         return DemoBackend.isTestAccount(slot) ? "Test · " + label : label;
     }
 
@@ -288,9 +291,9 @@ public final class AccountSettingsProfiles {
         }
 
         public String getLabel() {
-            String value = key.replaceFirst("^OEAppearance", "Оформление · ")
-                    .replaceFirst("^OEChats", "Чаты · ")
-                    .replaceFirst("^OEGeneral", "Общие · ")
+            String value = key.replaceFirst("^OEAppearance", LocaleController.getString(R.string.OpenExteraAppearance) + " · ")
+                    .replaceFirst("^OEChats", LocaleController.getString(R.string.OpenExteraChats) + " · ")
+                    .replaceFirst("^OEGeneral", LocaleController.getString(R.string.OpenExteraGeneral) + " · ")
                     .replaceFirst("^OE", "ExFullGram · ");
             value = value.replaceAll("([a-z0-9])([A-Z])", "$1 $2")
                     .replaceAll("([A-Z])([A-Z][a-z])", "$1 $2")
@@ -299,15 +302,16 @@ public final class AccountSettingsProfiles {
         }
 
         public static String valueLabel(String key, Object value) {
-            if (value == null) return "По умолчанию";
+            if (value == null) return LocaleController.getString(R.string.EFGAccountsDefault);
             String lower = key.toLowerCase(java.util.Locale.ROOT);
             if (lower.contains("token") || lower.contains("apikey") ||
                     lower.contains("api_key") || lower.contains("password") ||
-                    lower.contains("secret") || lower.contains("auth")) {
+                    lower.contains("secret") || lower.contains("auth") ||
+                    SettingsBackupHelper.isSecretKey(key) || SettingsBackupHelper.isDeviceSpecificPushKey(key)) {
                 return "••••••";
             }
-            if (value instanceof Boolean) return (Boolean) value ? "Включено" : "Выключено";
-            if (value instanceof Set) return "Элементов: " + ((Set<?>) value).size();
+            if (value instanceof Boolean) return LocaleController.getString((Boolean) value ? R.string.EFGAccountsOn : R.string.EFGAccountsOff);
+            if (value instanceof Set) return LocaleController.formatString(R.string.EFGAccountsItems, ((Set<?>) value).size());
             String s = String.valueOf(value);
             return s.length() > 80 ? s.substring(0, 77) + "…" : s;
         }

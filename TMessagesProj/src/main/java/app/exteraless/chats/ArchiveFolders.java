@@ -51,10 +51,14 @@ public final class ArchiveFolders {
     }
 
     private static final class State {
+        final String key;
         final ArrayList<Folder> folders = new ArrayList<>();
         final HashMap<Long, Long> assignment = new HashMap<>();
         long selected;
-        boolean loaded;
+
+        State(String key) {
+            this.key = key;
+        }
     }
 
     private static final State[] STATES = new State[UserConfig.MAX_ACCOUNT_COUNT];
@@ -75,15 +79,13 @@ public final class ArchiveFolders {
     }
 
     private static State state(int account) {
+        final String key = key(account);
         State s = STATES[account];
-        if (s == null) {
-            s = new State();
+        if (s == null || !s.key.equals(key)) { // another user may sign in to the same slot
+            s = new State(key);
             STATES[account] = s;
-        }
-        if (!s.loaded) {
-            s.loaded = true;
             try {
-                final String raw = prefs().getString(key(account), null);
+                final String raw = prefs().getString(key, null);
                 if (raw != null) {
                     final JSONObject o = new JSONObject(raw);
                     final JSONArray f = o.optJSONArray("f");
@@ -120,7 +122,7 @@ public final class ArchiveFolders {
                 a.put(String.valueOf(e.getKey()), e.getValue());
             }
             o.put("f", f).put("a", a);
-            prefs().edit().putString(key(account), o.toString()).apply();
+            prefs().edit().putString(s.key, o.toString()).apply();
         } catch (Exception ignore) {
         }
     }

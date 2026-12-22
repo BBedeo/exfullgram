@@ -84,28 +84,11 @@ public final class DemoBackend {
     }
 
     /**
-     * Used to remove local Test accounts in release builds. Test mode is now available in release
-     * builds too, so nothing is removed any more; the method stays for its caller.
+     * The Test account was logged out, or a real account signed in to its slot. Without this the slot
+     * would count as a Test one for good and a real logout from it would be ignored.
      */
-    public static void purgeTestAccountsIfRelease() {
-        if (true) return;
-        boolean changed = false;
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (isTestSlot(a)) {
-                UserConfig.getInstance(a).clearConfig();
-                prefs().edit().remove(KEY_ACCOUNT_READY_PREFIX + a).apply();
-                changed = true;
-            }
-        }
-        if (changed && isTestSlot(UserConfig.selectedAccount)) {
-            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).isClientActivated() && !isTestSlot(a)) {
-                    UserConfig.selectedAccount = a;
-                    UserConfig.getInstance(a).saveConfig(false);
-                    break;
-                }
-            }
-        }
+    public static void forgetSlot(int account) {
+        prefs().edit().remove(KEY_ACCOUNT_READY_PREFIX + account).apply();
     }
 
     public static boolean isTestUserId(long userId) {
@@ -128,7 +111,8 @@ public final class DemoBackend {
      */
     public static boolean isTestSlot(int account) {
         if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) return false;
-        return isTestAccount(account) || prefs().getBoolean(KEY_ACCOUNT_READY_PREFIX + account, false);
+        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        return user != null ? isTestUserId(user.id) : prefs().getBoolean(KEY_ACCOUNT_READY_PREFIX + account, false);
     }
 
     private static String defaultAccountName(int account) {

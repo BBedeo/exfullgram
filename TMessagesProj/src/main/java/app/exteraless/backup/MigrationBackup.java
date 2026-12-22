@@ -307,6 +307,9 @@ public final class MigrationBackup {
             for (Map.Entry<String, ?> entry : context.getSharedPreferences(name, Context.MODE_PRIVATE).getAll().entrySet()) {
                 Object value = entry.getValue();
                 String key = entry.getKey();
+                if (staysOnDevice(key)) {
+                    continue;
+                }
                 if (value instanceof Long) {
                     values.put(key + "_long", value);
                 } else if (value instanceof Float) {
@@ -341,12 +344,26 @@ public final class MigrationBackup {
         }
     }
 
+    /** API keys and this device's push identity: never written to the public file, never wiped by a restore. */
+    private static boolean staysOnDevice(String key) {
+        return SettingsBackupHelper.isSecretKey(key) || SettingsBackupHelper.isDeviceSpecificPushKey(key);
+    }
+
     private static void restoreProfile(Context context, String name, JsonObject values) {
         {
-            SharedPreferences.Editor editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear();
+            SharedPreferences prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE);
+            SharedPreferences.Editor editor = prefs.edit();
+            for (String key : prefs.getAll().keySet()) {
+                if (!staysOnDevice(key)) {
+                    editor.remove(key);
+                }
+            }
             for (Map.Entry<String, JsonElement> item : values.entrySet()) {
                 String key = item.getKey();
                 JsonElement value = item.getValue();
+                if (SettingsBackupHelper.isDeviceSpecificPushKey(key)) {
+                    continue; // an older file may carry another device's push identity
+                }
                 if (key.endsWith("_set") && value.isJsonArray()) {
                     Set<String> set = new HashSet<>();
                     for (JsonElement element : value.getAsJsonArray()) {

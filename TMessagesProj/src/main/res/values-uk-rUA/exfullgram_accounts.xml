@@ -26,4 +26,9 @@
     <string name="EFGAccountsEnableFirst">Щоб порівнювати й переносити налаштування, увімкни окремі профілі.</string>
     <string name="EFGAccountsRestartHint">Деякі зміни оформлення з’являться після перезапуску програми.</string>
     <string name="EFGAccountsResetWhich">Налаштування якого акаунта скинути?</string>
+    <string name="EFGAccountsSlot">Акаунт %1$d</string>
+    <string name="EFGAccountsItems">Елементів: %1$d</string>
+    <string name="EFGAccountsDefault">За замовчуванням</string>
+    <string name="EFGAccountsOn">Увімкнено</string>
+    <string name="EFGAccountsOff">Вимкнено</string>
 </resources>

@@ -26,4 +26,9 @@
     <string name="EFGAccountsEnableFirst">Для сравнения и переноса включи отдельные настройки аккаунтов.</string>
     <string name="EFGAccountsRestartHint">Некоторые изменения оформления появятся после перезапуска приложения.</string>
     <string name="EFGAccountsResetWhich">Какой аккаунт сбросить?</string>
+    <string name="EFGAccountsSlot">Аккаунт %1$d</string>
+    <string name="EFGAccountsItems">Элементов: %1$d</string>
+    <string name="EFGAccountsDefault">По умолчанию</string>
+    <string name="EFGAccountsOn">Включено</string>
+    <string name="EFGAccountsOff">Выключено</string>
 </resources>

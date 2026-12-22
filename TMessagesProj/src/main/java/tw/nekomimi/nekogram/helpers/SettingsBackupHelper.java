@@ -155,7 +155,7 @@ public final class SettingsBackupHelper {
             if ("nkmrcfg".equals(sp) && isDeviceSpecificPushKey(key)) {
                 continue;
             }
-            if (!includeApiKeys && (key.endsWith("Key") || key.contains("Token") || key.contains("AccountID"))) {
+            if (!includeApiKeys && isSecretKey(key)) {
                 continue;
             }
             if (filter != null && !filter.apply(key)) {
@@ -347,7 +347,11 @@ public final class SettingsBackupHelper {
         builder.show();
     }
 
-    private static boolean isDeviceSpecificPushKey(String key) {
+    public static boolean isSecretKey(String key) {
+        return key.endsWith("Key") || key.contains("Token") || key.contains("AccountID");
+    }
+
+    public static boolean isDeviceSpecificPushKey(String key) {
         return key.equals(NaConfig.INSTANCE.getPushServiceTypeUnifiedSimple().getKey())
                 || key.equals(NaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushPrivateKey().getKey())
                 || key.equals(NaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushPublicKey().getKey())
