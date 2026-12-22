@@ -280,6 +280,9 @@ public class BaseFragmentSimpleGlass {
         }
         AndroidUtilities.removeFromParent(header);
         contentView.addView(header, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        if (menuGlassSource != null) {
+            menuGlassSource.setHeader((canvas, position) -> Blur3Utils.captureView(header, canvas, position, contentView));
+        }
         if (header instanceof SimpleActionBar) {
             final SimpleActionBar simpleActionBar = (SimpleActionBar) header;
             simpleActionBar.setExtraHeight(dp(6));

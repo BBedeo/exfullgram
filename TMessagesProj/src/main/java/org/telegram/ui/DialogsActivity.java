@@ -1017,6 +1017,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return result;
         }
 
+        /** What is over the lists and under an open menu of the header: the capture of the glass has only the lists. */
+        private void drawHeaderForMenu(Canvas canvas) {
+            final long drawingTime = getDrawingTime();
+            for (int i = 0, n = getChildCount(); i < n; i++) {
+                final View child = getChildAt(i);
+                if (child.getVisibility() == VISIBLE && (child == actionBar || child == animatedStatusView || child == fragmentSearchField
+                        || child == filterTabsView || child == dialogStoriesCell || child == topPanelLayout)) {
+                    drawChild(canvas, child, drawingTime);
+                }
+            }
+        }
+
         @Override
         public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
@@ -3835,6 +3847,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(
                         iBlur3SourceGlass != null ? iBlur3SourceGlass : iBlur3SourceGlassFrosted,
                         iBlur3SourceGlassFrosted);
+                    menuSource.setHeader((canvas, position) -> {
+                        if (fragmentView instanceof ContentView) {
+                            ((ContentView) fragmentView).drawHeaderForMenu(canvas);
+                        }
+                    });
                     final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(menuSource);
                     menuFactory.setLiquidGlassEffectAllowed(true);
                     menuFactory.setOutset(dp(16));

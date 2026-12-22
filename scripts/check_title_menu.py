@@ -29,6 +29,15 @@ if (JAVA / "ActionBar/ActionBar.java").read_text(encoding="utf-8").count(
 # search hides the title, so the menu that grew from it goes at once and does not pour back over the field
 need("Components/ChatAvatarContainer.java", "options.dismissNow();\n                    openSearch();")
 need("Components/ItemOptions.java", "public void dismissNow() {", "actionBarPopupWindow.dismiss(false);")
+# the header stays visible under an open menu: the captures of the glass have only the content of the screen
+need("../utils/glass/source/GlassSourceCrossfade.java", "public void setHeader(", "header.capture(c, headerPosition);")
+need("ChatActivity.java", "menuSource.setHeader(", "child == topPanelLayout")
+need("DialogsActivity.java", "menuSource.setHeader(")
+need("ProfileActivity.java", "buttonsGlass.menuSource.setHeader(")
+need("../utils/glass/BaseFragmentSimpleGlass.java", "menuGlassSource.setHeader(")
+# the mute menu: one timed row, its picker has the times; the last picked times came twice when they were the same
+if "muteForLastSelected" in (JAVA / "Components/ChatNotificationsPopupWrapper.java").read_text(encoding="utf-8"):
+    errors.append("ChatNotificationsPopupWrapper: no quick rows of the last picked times")
 
 if errors:
     sys.exit("\n".join(errors))

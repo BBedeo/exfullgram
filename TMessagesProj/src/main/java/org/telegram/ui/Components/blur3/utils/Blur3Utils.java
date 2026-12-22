@@ -79,6 +79,20 @@ public class Blur3Utils {
         }
     }
 
+    /** A whole view as its parent draws it: at its place in {@code parent}, with its own scale, scroll and alpha. */
+    public static void captureView(@Nullable View view, Canvas canvas, RectF position, ViewGroup parent) {
+        if (view == null || view.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        captureRelativeParent((c, p) -> {
+            c.save();
+            c.scale(view.getScaleX(), view.getScaleY(), view.getPivotX(), view.getPivotY());
+            c.translate(-view.getScrollX(), -view.getScrollY());
+            view.draw(c);
+            c.restore();
+        }, canvas, position, view, parent, (int) (0xFF * view.getAlpha()));
+    }
+
     public static Drawable wrapCenteredDrawable(Drawable drawable, int w, int h) {
         return new Drawable() {
             @Override

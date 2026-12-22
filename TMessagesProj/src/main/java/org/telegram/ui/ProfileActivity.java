@@ -9055,6 +9055,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         simpleActionBar.setButtonsGlass(buttonsGlass.headerFactory);
         simpleActionBar.setMenuGlassStroke(false);
         glass.setViews(contentView, simpleActionBar, resourcesProvider);
+        // the texts and the buttons of the header: its images are in the capture already
+        buttonsGlass.menuSource.setHeader((canvas, position) -> {
+            Blur3Utils.captureView(actionsView, canvas, position, contentView);
+            Blur3Utils.captureView(musicView, canvas, position, contentView);
+            Blur3Utils.captureView(nameTextView, canvas, position, contentView);
+            Blur3Utils.captureView(onlineTextView, canvas, position, contentView);
+            Blur3Utils.captureView(simpleActionBar, canvas, position, contentView);
+        });
         simpleActionBar.setMenuGlass(buttonsGlass.menuFactory, buttonsGlass.menuSource);
         simpleActionBar.setBackground(null);
         headerMenuGlassColors = BlurredBackgroundProviderImpl.simpleActionBar(resourcesProvider);

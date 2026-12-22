@@ -3104,6 +3104,11 @@ public class ChatActivity extends BaseFragment implements
             final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(
                 glassBackgroundSourceRenderNode != null ? glassBackgroundSourceRenderNode : glassBackgroundSourceFrostedRenderNode,
                 glassBackgroundSourceFrostedRenderNode);
+            menuSource.setHeader((canvas, position) -> {
+                if (contentView != null) {
+                    contentView.drawHeaderForMenu(canvas);
+                }
+            });
             final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(menuSource);
             menuFactory.setLiquidGlassEffectAllowed(true);
             menuFactory.setGlassEngine(getGlassEngine());
@@ -19816,6 +19821,18 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 chatListView.drawChatForegroundElements(blurCanvas, position);
+            }
+        }
+
+        /** What is over the chat and under an open menu of the header: the capture of the glass has only the chat. */
+        private void drawHeaderForMenu(Canvas canvas) {
+            final long drawingTime = getDrawingTime();
+            for (int i = 0, n = getChildCount(); i < n; i++) {
+                final View child = getChildAt(i);
+                if (child.getVisibility() == VISIBLE && (child == actionBar || child == topPanelLayout || child == topicsTabs
+                        || child == floatingDateView || child == floatingTopicSeparator)) {
+                    drawChild(canvas, child, drawingTime);
+                }
             }
         }
 
