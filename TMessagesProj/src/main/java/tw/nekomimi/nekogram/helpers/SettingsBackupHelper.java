@@ -348,7 +348,7 @@ public final class SettingsBackupHelper {
     }
 
     public static boolean isSecretKey(String key) {
-        return key.endsWith("Key") || key.contains("Token") || key.contains("AccountID");
+        return app.exteraless.backup.CloudBackupFilter.isSecretKey(key);
     }
 
     public static boolean isDeviceSpecificPushKey(String key) {

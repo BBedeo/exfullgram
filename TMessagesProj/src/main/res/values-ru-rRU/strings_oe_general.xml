@@ -59,6 +59,8 @@
 
     <!-- Settings Management -->
     <string name="OEGeneralExportEtgSettings">Экспорт настроек</string>
+    <string name="OEGeneralBackupSaveApiKeys">Сохранять ключи API в аккаунте Google</string>
+    <string name="OEGeneralBackupSaveApiKeysInfo">Ключи ИИ, распознавания речи и перевода попадают в облачную копию Android вместе с настройками. Если выключить, настройки сохраняются без ключей.</string>
     <string name="OEGeneralImportEtgSettings">Импорт настроек</string>
     <string name="OEGeneralExportFormatFull">Все настройки (.json)</string>
     <string name="OEGeneralExportFormatExtera">Формат exteraGram (.extera)</string>

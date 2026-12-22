@@ -1,6 +1,7 @@
 package app.exteraless.general
 
 import android.content.SharedPreferences
+import app.exteraless.backup.CloudBackupFilter
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLog
 import tw.nekomimi.nekogram.NekoConfig
@@ -88,6 +89,9 @@ object GeneralConfig {
 
     @JvmField
     val contentCapture = addConfig("OEGeneralContentCapture", ConfigItem.configTypeBool, false)
+
+    @JvmField
+    val backupSaveApiKeys = addConfig(CloudBackupFilter.SAVE_API_KEYS, ConfigItem.configTypeBool, true)
 
     @JvmStatic
     fun contentCapture(): Boolean {

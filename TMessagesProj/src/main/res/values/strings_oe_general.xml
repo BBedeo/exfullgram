@@ -63,6 +63,8 @@
 
     <!-- Settings Management -->
     <string name="OEGeneralExportEtgSettings">Export settings</string>
+    <string name="OEGeneralBackupSaveApiKeys">Save API keys to the Google account</string>
+    <string name="OEGeneralBackupSaveApiKeysInfo">AI, speech recognition and translation keys go to the Android cloud copy together with the settings. When off, settings are saved without them.</string>
     <string name="OEGeneralImportEtgSettings">Import settings</string>
     <string name="OEGeneralExportFormatFull">All settings (.json)</string>
     <string name="OEGeneralExportFormatExtera">exteraGram format (.extera)</string>

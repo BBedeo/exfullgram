@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.BackupAgent;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
@@ -92,6 +93,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     private int backupHeaderRow;
     private int exportEtgRow;
     private int importEtgRow;
+    private int backupSaveApiKeysRow;
     private int etgDividerRow;
     private int glyphRow;
     private int glyphDividerRow;
@@ -157,6 +159,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         backupHeaderRow = addRow("backupHeader");
         exportEtgRow = addRow("exportEtgSettings");
         importEtgRow = addRow("importEtgSettings");
+        backupSaveApiKeysRow = addRow("backupSaveApiKeys");
         etgDividerRow = addRow();
 
         glyphRow = -1;
@@ -209,6 +212,9 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         } else if (position == contentCaptureRow) {
             toggleCheck(view, GeneralConfig.contentCapture);
             GeneralHelper.applyContentCapture(getParentActivity());
+        } else if (position == backupSaveApiKeysRow) {
+            toggleCheck(view, GeneralConfig.backupSaveApiKeys);
+            BackupAgent.requestBackup();
         } else if (position == nagramSettingsRow) {
             boolean enabled = GeneralConfig.showNagramSettings.toggleConfigBool();
             if (view instanceof TextCheckCell) {
@@ -542,7 +548,11 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         cell.setIcon(R.drawable.msg_settings);
                     } else {
                         cell.setIcon(0);
-                        if (position == localPremiumRow) {
+                        if (position == backupSaveApiKeysRow) {
+                            cell.setTextAndValueAndCheck(getString(R.string.OEGeneralBackupSaveApiKeys),
+                                    getString(R.string.OEGeneralBackupSaveApiKeysInfo),
+                                    GeneralConfig.backupSaveApiKeys.Bool(), true, false);
+                        } else if (position == localPremiumRow) {
                             cell.setTextAndValueAndCheck(getString(R.string.localPremium),
                                     getString(R.string.OELocalPremiumInfo), NekoConfig.localPremium.Bool(), true, true);
                         } else if (position == unlimitedPinnedDialogsRow) {
@@ -576,7 +586,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndIcon(getString(R.string.OEGeneralExportEtgSettings), R.drawable.msg_shareout, true);
                     } else if (position == importEtgRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndIcon(getString(R.string.OEGeneralImportEtgSettings), R.drawable.msg_download, false);
+                        cell.setTextAndIcon(getString(R.string.OEGeneralImportEtgSettings), R.drawable.msg_download, true);
                     } else if (position == glyphRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setText(getString(R.string.OEGlyphTitle), false);
