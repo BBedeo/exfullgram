@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "TMessagesProj/src/main"
 JAVA = MAIN / "java"
 HELPER = JAVA / "tw/nekomimi/nekogram/helpers/SettingsHelper.java"
-SETTINGS_HOME = JAVA / "app/exteraless/settings/OpenExteraSettingsActivity.java"
+SETTINGS_HOME = JAVA / "org/telegram/ui/SettingsActivity.java"
 ACTION_BAR = JAVA / "org/telegram/ui/ActionBar/ActionBar.java"
 ACTION_BAR_MENU = JAVA / "org/telegram/ui/ActionBar/ActionBarMenu.java"
 
@@ -131,17 +131,22 @@ def main() -> int:
         if marker not in helper_text:
             failures.append(f"SettingsHelper lost `{marker}`")
 
-    # Search UI must stay reachable and animated: the ExFullGram settings home keeps an
-    # inline search field, the glass pill has to wrap that field (not collapse to zero
-    # while the field is open), and the index must be warmed before the animation runs.
+    # There is one settings list: the main one opens every section, the Telegram pages open
+    # the themed subpages. The glass pill has to wrap the search field on pages that have it.
     settings_home = read(SETTINGS_HOME)
     action_bar = read(ACTION_BAR)
     action_bar_menu = read(ACTION_BAR_MENU)
 
-    if ".setIsSearchField(true)" not in settings_home or "onSearchExpand" not in settings_home:
-        failures.append("OpenExteraSettingsActivity lost its inline search field wiring")
-    if "scheduleSearchIndexBuild" not in settings_home or "enterInlineSearch" not in settings_home:
-        failures.append("OpenExteraSettingsActivity must prebuild the search index off the animation frame")
+    for page in ("OpenExteraAppearanceActivity", "OpenExteraChatsActivity", "OpenExteraAyuMomentsActivity",
+                 "PluginsActivity", "OpenExteraOtherActivity", "OpenExteraSettingsActivity"):
+        if f"{page}()" not in settings_home:
+            failures.append(f"the main settings list does not open {page}")
+    for host, screen in (("FiltersSetupActivity", "OpenExteraGeneralActivity()"),
+                         ("PrivacySettingsActivity", "SCREEN_PRIVACY"),
+                         ("NotificationsSettingsActivity", "SCREEN_NOTIFICATIONS"),
+                         ("DataSettingsActivity", "SCREEN_DATA")):
+        if screen not in read(JAVA / f"org/telegram/ui/{host}.java"):
+            failures.append(f"{host} does not open {screen}")
     if "getSearchItemWidth" not in action_bar_menu:
         failures.append("ActionBarMenu lost getSearchItemWidth()")
     if "menu.getSearchItemWidth()" not in action_bar:
@@ -156,12 +161,6 @@ def main() -> int:
     # The field is laid out at full width at once, so the pill has to clip it while it springs.
     if "menu.getSearchItemLeft()" not in action_bar or "getSearchItemLeft" not in action_bar_menu:
         failures.append("ActionBar must clip the search field to the growing pill")
-    # A row of the section root has the same title as the section: "ExFullGram > ExFullGram".
-    if "parentPath(fragment, e_title, f_title)" not in helper_text:
-        failures.append("SettingsHelper must not repeat the section name in the result path")
-    if alias_map.get("OpenExtera:messageHistory") != "OEGeneralAyuMoments":
-        failures.append("OpenExtera:messageHistory must resolve to its localized title")
-
     # A closed page stays finished and its back arrow goes dead: every opened result needs a new page.
     search = helper_text.split("onCreateSearchArray(Callback callback)", 1)[-1]
     for opened in re.finditer(r"callback\.presentFragment\((\w+)\)", search):

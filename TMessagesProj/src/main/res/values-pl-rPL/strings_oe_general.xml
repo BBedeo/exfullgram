@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OEGeneralTitle">Ogólne</string>
-    <string name="OEGeneralOtherTitle">Inne</string>
-    <string name="OEGeneralTranslateHeader">Tłumaczenie wiadomości</string>
     <string name="OEGeneralTranslateButton">Przycisk tłumaczenia</string>
     <string name="OEGeneralTranslateWholeChat">Tłumacz cały czat</string>
     <string name="OEGeneralTranslationProvider">Dostawca tłumaczeń</string>
@@ -11,7 +8,6 @@
     <string name="OEGeneralDoNotTranslate">Nie tłumacz</string>
     <string name="OEGeneralTranslateInfo">Przycisk „Przetłumacz” pojawi się w menu kontekstowym wiadomości.</string>
     <string name="OEBottomNavigationModeFloating">Pływający</string>
-    <string name="OEGeneralSectionHeader">Ogólne</string>
     <string name="OEGeneralDisableNumberRounding">Wyłącz zaokrąglanie liczb</string>
     <string name="OEGeneralDisableNumberRoundingValue">1.23K → 1,234</string>
     <string name="OEGeneralFormatTimeWithSeconds">Pokazuj godzinę z sekundami</string>
@@ -57,14 +53,11 @@
     <string name="DeepLFormalityDefault">Ton: jak w oryginale</string>
     <string name="DeepLFormalityInformal">Ton: nieformalny</string>
     <string name="DeepLFormalityFormal">Ton: formalny</string>
-    <string name="OEGeneralNagramHeader">Dodatki</string>
-    <string name="OEGeneralNagramSettings">Ustawienia NagramX</string>
     <string name="OEGeneralAyuMoments">Historia wiadomości</string>
     <string name="OEGeneralAyuMomentsInfo">Zapisywanie usuniętych i edytowanych wiadomości, tryb ducha i filtry regex. Funkcje działają dalej, nawet gdy nie otwierasz tego ekranu.</string>
     <string name="OEGeneralAyuMomentsDisableAll">Wyłącz wszystkie funkcje AyuMoments</string>
     <string name="OELastActivityFormatted">ostatnia aktywność %1$s</string>
     <string name="OELastActivityDateFormatted">ostatnia aktywność %1$s</string>
-    <string name="OEGeneralNotificationsHeader">Powiadomienia</string>
     <string name="OEGeneralPushStatus">Stan powiadomień push</string>
     <string name="OEGeneralPushStatusBlocked">zablokowane przez system</string>
     <string name="OEGeneralPushStatusNoToken">brak tokenu</string>
@@ -86,7 +79,6 @@
     <string name="OEGeneralMapPreview">Podglądy lokalizacji</string>
     <string name="OEGeneralMapDriftingFix">Popraw przesunięcie mapy</string>
     <string name="OECrashTitle">ExFullGram uległ awarii</string>
-    <string name="OEGeneralNetworkHeader">Sieć</string>
     <string name="OEPrivacyFalseBottom">Podwójne dno</string>
     <string name="OEPrivacyFalseBottomShowIn">Pokazuj w sekcji „%1$s”</string>
     <string name="OEAyuSaveReadDate">Zapisuj datę przeczytania</string>
@@ -144,4 +136,20 @@
     <string name="OEUpdaterAllReleases">Wszystkie wydania na GitHubie</string>
     <string name="OELiteFollowSystemSaver">Zgodnie z systemowym oszczędzaniem baterii</string>
     <string name="OELiteFollowSystemSaverInfo">Oszczędzanie energii włącza się razem z systemowym trybem oszczędzania baterii.</string>
+    <string name="OEGeneralPrivacyTitle">Prywatność aplikacji</string>
+    <string name="OEGeneralDeliveryTitle">Dostarczanie i działanie w tle</string>
+    <string name="OEGeneralDataTitle">Szybkość, sieć i mapy</string>
+    <string name="OEGeneralBackupTitle">Kopia zapasowa i reset</string>
+    <string name="OEGeneralDisplayHeader">Wyświetlanie</string>
+    <string name="OEGeneralDeliveryHeader">Dostarczanie</string>
+    <string name="OEGeneralBackgroundHeader">Działanie w tle</string>
+    <string name="OEGeneralBehaviorHeader">Zachowanie</string>
+    <string name="OESettingsAppearanceInfo">Motywy, szkło, ikony, czcionki</string>
+    <string name="OESettingsChatsInfo">Wiadomości, menu, multimedia, naklejki</string>
+    <string name="OESettingsHistoryInfo">Usunięte i edytowane wiadomości, tryb ducha</string>
+    <string name="OESettingsPluginsInfo">Dodatki i ich ustawienia</string>
+    <string name="OESettingsBackupInfo">Chmura, plik, ustawienia kont</string>
+    <string name="OESettingsAboutInfo">Wersja, aktualizacje, linki</string>
+    <string name="OEAppearanceThemes">Motywy, tapeta i rozmiar tekstu</string>
+    <string name="OEAppearanceThemesInfo">Kolory, tryb nocny, rogi wiadomości</string>
 </resources>

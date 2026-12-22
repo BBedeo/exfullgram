@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OEGeneralTitle">General</string>
-    <string name="OEGeneralOtherTitle">Other</string>
 
     <!-- Translate Messages -->
-    <string name="OEGeneralTranslateHeader">Translate Messages</string>
     <string name="OEGeneralTranslateButton">Translate Button</string>
     <string name="OEGeneralTranslateWholeChat">Translate Whole Chat</string>
     <string name="OEGeneralTranslationProvider">Translation Provider</string>
@@ -17,7 +14,6 @@
     <string name="OEBottomNavigationModeFloating">Floating</string>
 
     <!-- General -->
-    <string name="OEGeneralSectionHeader">General</string>
     <string name="OEGeneralDisableNumberRounding">Disable Number Rounding</string>
     <string name="OEGeneralDisableNumberRoundingValue">1.23K → 1,234</string>
     <string name="OEGeneralFormatTimeWithSeconds">Format Time with Seconds</string>
@@ -78,8 +74,6 @@
     <string name="DeepLFormalityDefault">Tone: as it comes</string>
     <string name="DeepLFormalityInformal">Tone: informal</string>
     <string name="DeepLFormalityFormal">Tone: formal</string>
-    <string name="OEGeneralNagramHeader">Extras</string>
-    <string name="OEGeneralNagramSettings">NagramX settings</string>
     <string name="OEGeneralAyuMoments">Message History</string>
     <string name="OEGeneralAyuMomentsInfo">Saving deleted and edited messages, ghost mode and regex filters. The features keep working while they are on, whether or not you open this screen.</string>
     <string name="OEGeneralAyuMomentsDisableAll">Turn off message history</string>
@@ -89,7 +83,6 @@
     <string name="OEHistoryEdited">Edited</string>
     <string name="OELastActivityFormatted">last activity %1$s</string>
     <string name="OELastActivityDateFormatted">last activity %1$s</string>
-    <string name="OEGeneralNotificationsHeader">Notifications</string>
     <string name="OEGeneralPushStatus">Push status</string>
     <string name="OEGeneralPushStatusBlocked">blocked by system</string>
     <string name="OEGeneralPushStatusNoToken">no token</string>
@@ -117,7 +110,6 @@
     <string name="OEGeneralMapPreview">Location previews</string>
     <string name="OEGeneralMapDriftingFix">Fix map drifting</string>
     <string name="OECrashTitle">ExFullGram crashed</string>
-    <string name="OEGeneralNetworkHeader">Network</string>
     <string name="OEGeneralDnsOverHttps" translatable="false">DNS over HTTPS</string>
     <string name="OEPrivacyFalseBottom">False Bottom</string>
     <string name="OEPrivacyFalseBottomShowIn">Show in %1$s</string>
@@ -310,4 +302,20 @@
     <string name="OEGlassSandboxStatusBridgeOff">Level A · bridge off · %1$.2f ms</string>
     <string name="OEGlassSandboxStatusMotionOff">Animations disabled — changes apply instantly</string>
     <string name="OEGlassSandboxStatusLegacy">Legacy comparator (350 ms ease-out quint)</string>
+    <string name="OEGeneralPrivacyTitle">App privacy</string>
+    <string name="OEGeneralDeliveryTitle">Delivery and background</string>
+    <string name="OEGeneralDataTitle">Speed, network and maps</string>
+    <string name="OEGeneralBackupTitle">Backup and reset</string>
+    <string name="OEGeneralDisplayHeader">Display</string>
+    <string name="OEGeneralDeliveryHeader">Delivery</string>
+    <string name="OEGeneralBackgroundHeader">Background</string>
+    <string name="OEGeneralBehaviorHeader">Behavior</string>
+    <string name="OESettingsAppearanceInfo">Themes, glass, icons, fonts</string>
+    <string name="OESettingsChatsInfo">Messages, menus, media, stickers</string>
+    <string name="OESettingsHistoryInfo">Deleted and edited messages, ghost mode</string>
+    <string name="OESettingsPluginsInfo">Add-ons and their settings</string>
+    <string name="OESettingsBackupInfo">Cloud, file, settings per account</string>
+    <string name="OESettingsAboutInfo">Version, updates, links</string>
+    <string name="OEAppearanceThemes">Themes, wallpaper and text size</string>
+    <string name="OEAppearanceThemesInfo">Colors, night mode, message corners</string>
 </resources>

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OEGeneralTitle">General</string>
-    <string name="OEGeneralOtherTitle">Otros</string>
-    <string name="OEGeneralTranslateHeader">Traducir mensajes</string>
     <string name="OEGeneralTranslateButton">Botón de traducir</string>
     <string name="OEGeneralTranslateWholeChat">Traducir todo el chat</string>
     <string name="OEGeneralTranslationProvider">Proveedor de traducción</string>
@@ -11,7 +8,6 @@
     <string name="OEGeneralDoNotTranslate">No traducir</string>
     <string name="OEGeneralTranslateInfo">El botón «Traducir» aparecerá en el menú contextual del mensaje.</string>
     <string name="OEBottomNavigationModeFloating">Flotante</string>
-    <string name="OEGeneralSectionHeader">General</string>
     <string name="OEGeneralDisableNumberRounding">Desactivar el redondeo de números</string>
     <string name="OEGeneralDisableNumberRoundingValue">1.23K → 1,234</string>
     <string name="OEGeneralFormatTimeWithSeconds">Mostrar la hora con segundos</string>
@@ -57,14 +53,11 @@
     <string name="DeepLFormalityDefault">Tono: como venga</string>
     <string name="DeepLFormalityInformal">Tono: informal</string>
     <string name="DeepLFormalityFormal">Tono: formal</string>
-    <string name="OEGeneralNagramHeader">Extras</string>
-    <string name="OEGeneralNagramSettings">Ajustes de NagramX</string>
     <string name="OEGeneralAyuMoments">Historial de mensajes</string>
     <string name="OEGeneralAyuMomentsInfo">Guardado de mensajes eliminados y editados, modo fantasma y filtros regex. Las funciones siguen activas aunque no abras esta pantalla.</string>
     <string name="OEGeneralAyuMomentsDisableAll">Desactivar todas las funciones de AyuMoments</string>
     <string name="OELastActivityFormatted">última actividad %1$s</string>
     <string name="OELastActivityDateFormatted">última actividad %1$s</string>
-    <string name="OEGeneralNotificationsHeader">Notificaciones</string>
     <string name="OEGeneralPushStatus">Estado de push</string>
     <string name="OEGeneralPushStatusBlocked">bloqueadas por el sistema</string>
     <string name="OEGeneralPushStatusNoToken">sin token</string>
@@ -86,7 +79,6 @@
     <string name="OEGeneralMapPreview">Vistas previas de ubicación</string>
     <string name="OEGeneralMapDriftingFix">Corregir el desplazamiento del mapa</string>
     <string name="OECrashTitle">ExFullGram se cerró inesperadamente</string>
-    <string name="OEGeneralNetworkHeader">Red</string>
     <string name="OEPrivacyFalseBottom">Doble fondo</string>
     <string name="OEPrivacyFalseBottomShowIn">Mostrar en %1$s</string>
     <string name="OEAyuSaveReadDate">Guardar fecha de lectura</string>
@@ -144,4 +136,20 @@
     <string name="OEUpdaterAllReleases">Todas las versiones en GitHub</string>
     <string name="OELiteFollowSystemSaver">Seguir el ahorro de batería del sistema</string>
     <string name="OELiteFollowSystemSaverInfo">El ahorro de energía se activa junto con el ahorro de batería del sistema.</string>
+    <string name="OEGeneralPrivacyTitle">Privacidad de la app</string>
+    <string name="OEGeneralDeliveryTitle">Entrega y segundo plano</string>
+    <string name="OEGeneralDataTitle">Velocidad, red y mapas</string>
+    <string name="OEGeneralBackupTitle">Copia de seguridad y restablecimiento</string>
+    <string name="OEGeneralDisplayHeader">Visualización</string>
+    <string name="OEGeneralDeliveryHeader">Entrega</string>
+    <string name="OEGeneralBackgroundHeader">Segundo plano</string>
+    <string name="OEGeneralBehaviorHeader">Comportamiento</string>
+    <string name="OESettingsAppearanceInfo">Temas, cristal, iconos, fuentes</string>
+    <string name="OESettingsChatsInfo">Mensajes, menús, multimedia, stickers</string>
+    <string name="OESettingsHistoryInfo">Mensajes eliminados y editados, modo fantasma</string>
+    <string name="OESettingsPluginsInfo">Complementos y sus ajustes</string>
+    <string name="OESettingsBackupInfo">Nube, archivo, ajustes por cuenta</string>
+    <string name="OESettingsAboutInfo">Versión, actualizaciones, enlaces</string>
+    <string name="OEAppearanceThemes">Temas, fondo y tamaño del texto</string>
+    <string name="OEAppearanceThemesInfo">Colores, modo nocturno, esquinas de mensajes</string>
 </resources>

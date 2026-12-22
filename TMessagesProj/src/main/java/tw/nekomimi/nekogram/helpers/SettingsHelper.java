@@ -13,6 +13,7 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LiteModeSettingsActivity;
 import org.telegram.ui.PrivacySettingsActivity;
+import org.telegram.ui.SettingsActivity;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -82,13 +83,12 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:dismissMenuOnDragOut", "OEChatsDismissMenuOnDragOut");
         SEARCH_TITLE_ALIASES.put("OEChats:liveTypingPreview", "OEChatsLiveTypingPreview");
         SEARCH_TITLE_ALIASES.put("OEChats:transcribeProvider", "PremiumPreviewVoiceToText");
-        SEARCH_TITLE_ALIASES.put("OEGeneral:translator", "TranslatorSettings");
-        SEARCH_TITLE_ALIASES.put("OEGeneral:translateInSheet", "OEChatsTranslateInSheet");
         SEARCH_TITLE_ALIASES.put("OEGeneral:glyph", "OEGlyphTitle");
         SEARCH_TITLE_ALIASES.put("OpenExtera:channel", "ProfileChannel");
-        // Строка списка называется «История сообщений» (R.string.OEGeneralAyuMoments), а ключ
-        // messageHistory — не имя ресурса, поэтому без алиаса поиск показывал «Message History».
-        SEARCH_TITLE_ALIASES.put("OpenExtera:messageHistory", "OEGeneralAyuMoments");
+        SEARCH_TITLE_ALIASES.put("OpenExtera:localPremium", "localPremium");
+        SEARCH_TITLE_ALIASES.put("OpenExtera:glassSandbox", "OEGeneralGlassSandbox");
+        SEARCH_TITLE_ALIASES.put("OEGeneral:cloud", "OECloudTitle");
+        SEARCH_TITLE_ALIASES.put("OEGeneral:accounts", "OpenExteraAccounts");
         SEARCH_TITLE_ALIASES.put("OEGeneral:downloadSpeed", "OEGeneralSpeedHeader");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Styles", "OEAppearanceMaterialDesign3");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Loading", "OEAppearanceNewLoadingStyle");
@@ -139,8 +139,22 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("EFGAccounts:separateSettings", "EFGAccountsSeparateSettings");
         SEARCH_TITLE_ALIASES.put("EFGAccounts:compare", "EFGAccountsCompare");
         MOVED_ROWS.put("chats:translateInSheet", "general");
-        MOVED_ROWS.put("other:unlimitedPinnedDialogs", "general");
-        MOVED_ROWS.put("other:glyph", "general");
+        moveRows("general", "chatlist", "sortByUnread", "SortByUnread", "unlimitedPinnedDialogs", "UnlimitedPinnedDialogs",
+                "hideArchive", "archiveOnPull", "disableUnarchiveSwipe", "relativeLastSeen", "disableNumberRounding",
+                "formatTimeWithSeconds", "filterZalgo");
+        moveRows("general", "appprivacy", "botPrivacyAccount", "OEBotPrivacyAccount", "hidePhone", "showIdAndDc");
+        moveRows("general", "delivery", "inAppVibration", "pushServiceType", "PushServiceType",
+                "pushServiceTypeUnifiedGateway", "PushServiceTypeUnifiedGateway", "pushServiceTypeInAppDialog",
+                "PushServiceTypeInAppDialog", "backgroundKeepAlive", "romAutostart", "disableNotificationBubbles",
+                "pushStatus", "batteryOptimization", "glyph");
+        moveRows("general", "network", "downloadSpeed", "uploadBoost", "IPv6", "dnsType", "DnsType", "customDoH",
+                "CustomDoH", "saveToChatSubfolder", "SaveToChatSubfolder", "savePath", "mapProvider",
+                "mapDriftingFix", "mapPreview");
+        moveRows("other", "chatlist", "unlimitedPinnedDialogs", "UnlimitedPinnedDialogs");
+        moveRows("other", "delivery", "glyph");
+        moveRows("other", "appprivacy", "crashReports", "contentCapture", "sensitiveDisableFiltering",
+                "SensitiveDisableFiltering");
+        moveRows("other", "about", "localPremium", "glassSandbox");
         moveRows("chats", "menus", "bottomButton", "adminShortcuts", "chatMenu", "messageMenu",
                 "groupedMessageMenu", "textStyle", "TextStyle", "mediaViewerMenu", "actionBarButtons",
                 "defaultDeleteMenu", "DefaultDeleteMenu");
@@ -165,6 +179,8 @@ public class SettingsHelper {
         TRANSLATOR_ROWS.put("translateButton", "showTranslate");
         TRANSLATOR_ROWS.put("translateChatButton", "TelegramUIAutoTranslate");
         TRANSLATOR_ROWS.put("translationProvider", "translationProvider");
+        TRANSLATOR_ROWS.put("translator", "translationProvider");
+        TRANSLATOR_ROWS.put("translateInSheet", "OEChatsTranslateInSheet");
         TRANSLATOR_ROWS.put("translateToLang", "TranslateTo");
         TRANSLATOR_ROWS.put("doNotTranslate", "DoNotTranslate");
         NAGRAM_ROWS.put("HidePremiumSection", "appearance");
@@ -189,7 +205,8 @@ public class SettingsHelper {
 
     private static final Set<String> EXTERALESS_SCREENS = new HashSet<>(Arrays.asList(
             "settings", "general", "appearance", "chats", "plugins", "pillstack", "other",
-            "ayumoments", "navigation", "menus", "media", "hiding", "glasssandbox"));
+            "ayumoments", "navigation", "menus", "media", "hiding", "glasssandbox",
+            "about", "chatlist", "appprivacy", "delivery", "network"));
 
     public static boolean isDeepLink(String path) {
         if (path == null) {
@@ -210,9 +227,15 @@ public class SettingsHelper {
         }
         switch (key) {
             case "exteraless":
-                return HOST_EXTERALESS + "/settings";
-            case "exteraless_general":
-                return HOST_EXTERALESS + "/general";
+                return HOST_EXTERALESS + "/about";
+            case "exteraless_chatlist":
+                return HOST_EXTERALESS + "/chatlist";
+            case "exteraless_privacy":
+                return HOST_EXTERALESS + "/appprivacy";
+            case "exteraless_notifications":
+                return HOST_EXTERALESS + "/delivery";
+            case "exteraless_data":
+                return HOST_EXTERALESS + "/network";
             case "exteraless_appearance":
                 return HOST_EXTERALESS + "/appearance";
             case "exteraless_chats":
@@ -279,7 +302,22 @@ public class SettingsHelper {
         if (screen != null) {
             switch (screen) {
                 case "settings":
+                    fragment = new SettingsActivity();
+                    break;
+                case "about":
                     fragment = neko_fragment = new OpenExteraSettingsActivity();
+                    break;
+                case "chatlist":
+                    fragment = neko_fragment = new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_CHAT_LIST);
+                    break;
+                case "appprivacy":
+                    fragment = neko_fragment = new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_PRIVACY);
+                    break;
+                case "delivery":
+                    fragment = neko_fragment = new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_NOTIFICATIONS);
+                    break;
+                case "network":
+                    fragment = neko_fragment = new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_DATA);
                     break;
                 case "accounts":
                     fragment = neko_fragment = new AccountSettingsActivity();
@@ -289,7 +327,7 @@ public class SettingsHelper {
                         fragment = nekox_fragment = new NekoTranslatorSettingsActivity();
                         row = TRANSLATOR_ROWS.get(row);
                     } else {
-                        fragment = neko_fragment = new OpenExteraGeneralActivity();
+                        fragment = new SettingsActivity();
                     }
                     break;
                 case "appearance":
@@ -352,7 +390,7 @@ public class SettingsHelper {
                     fragment = nekox_fragment = new NekoTranslatorSettingsActivity();
                     break;
                 case "exteraless":
-                    fragment = neko_fragment = new OpenExteraSettingsActivity();
+                    fragment = new SettingsActivity();
                     break;
                 case "exteraless_accounts":
                     fragment = neko_fragment = new AccountSettingsActivity();
@@ -362,7 +400,7 @@ public class SettingsHelper {
                         fragment = nekox_fragment = new NekoTranslatorSettingsActivity();
                         row = TRANSLATOR_ROWS.get(row);
                     } else {
-                        fragment = neko_fragment = new OpenExteraGeneralActivity();
+                        fragment = new SettingsActivity();
                     }
                     break;
                 case "exteraless_appearance":
@@ -537,19 +575,6 @@ public class SettingsHelper {
                 capitalized + "Info", capitalized + "Sub", capitalized + "Desc");
     }
 
-    /**
-     * Второй сегмент подписи «раздел > экран». У корневого экрана раздела заголовок совпадает
-     * с названием раздела (ExFullGram → ExFullGram), и подпись выходила эхом «ExFullGram > ExFullGram»:
-     * такие пункты называют раздел один раз, как в поиске Telegram.
-     */
-    private static String parentPath(BaseNekoSettingsActivity fragment, String section, String fragmentTitle) {
-        if (fragmentTitle == null || fragment instanceof OpenExteraSettingsActivity
-                || TextUtils.equals(section, fragmentTitle)) {
-            return null;
-        }
-        return fragmentTitle;
-    }
-
     private static String humanize(String key) {
         StringBuilder sb = new StringBuilder(key.length() + 6);
         for (int i = 0; i < key.length(); i++) {
@@ -595,7 +620,10 @@ public class SettingsHelper {
         List<Supplier<BaseNekoSettingsActivity>> exteralessPages = Arrays.asList(
                 OpenExteraSettingsActivity::new,
                 AccountSettingsActivity::new,
-                OpenExteraGeneralActivity::new,
+                () -> new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_CHAT_LIST),
+                () -> new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_PRIVACY),
+                () -> new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_NOTIFICATIONS),
+                () -> new OpenExteraGeneralActivity(OpenExteraGeneralActivity.SCREEN_DATA),
                 OpenExteraAppearanceActivity::new,
                 OpenExteraChatsActivity::new,
                 () -> new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS),
@@ -608,7 +636,6 @@ public class SettingsHelper {
                 OpenExteraAboutActivity::new,
                 AiSettingsActivity::new);
 
-        String e_title = getString(R.string.OpenExtera);
         for (Supplier<BaseNekoSettingsActivity> page : exteralessPages) {
             BaseNekoSettingsActivity fragment = page.get();
             try {
@@ -619,6 +646,7 @@ public class SettingsHelper {
             int uid = fragment.getSearchGuid();
             int drawable = fragment.getSearchIcon();
             String f_title = fragment.getSearchTitle();
+            String parent = fragment instanceof OpenExteraGeneralActivity general ? general.getParentTitle() : null;
             for (Map.Entry<Integer, String> entry : fragment.getSearchRows().entrySet()) {
                 String key = entry.getValue();
                 if (key == null || key.endsWith("Header") || key.equals(String.valueOf(entry.getKey()))) {
@@ -634,12 +662,12 @@ public class SettingsHelper {
                     AndroidUtilities.runOnUIThread(() -> target.scrollToRow(key, null));
                 };
                 items.add(new SettingsSearchResult(
-                        uid + entry.getKey(), title, e_title, parentPath(fragment, e_title, f_title), drawable, open)
+                        uid + entry.getKey(), title, parent != null ? parent : f_title, parent != null ? f_title : null, drawable, open)
                         .setSubtitle(rowSubtitle(fragment, key)));
             }
         }
 
-        items.add(new SettingsSearchResult(29000, getString(R.string.OEAppearanceUseSystemEmoji), e_title,
+        items.add(new SettingsSearchResult(29000, getString(R.string.OEAppearanceUseSystemEmoji), getString(R.string.OpenExteraAppearance),
                 getString(R.string.EmojiSets), R.drawable.msg_emoji_smiles, () -> {
                     NekoEmojiSettingsActivity emoji = new NekoEmojiSettingsActivity();
                     callback.presentFragment(emoji);

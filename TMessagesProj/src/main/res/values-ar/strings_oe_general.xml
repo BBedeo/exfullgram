@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OEGeneralTitle">عام</string>
-    <string name="OEGeneralOtherTitle">أخرى</string>
-    <string name="OEGeneralTranslateHeader">ترجمة الرسائل</string>
     <string name="OEGeneralTranslateButton">زر الترجمة</string>
     <string name="OEGeneralTranslateWholeChat">ترجمة المحادثة بالكامل</string>
     <string name="OEGeneralTranslationProvider">مزوّد الترجمة</string>
@@ -11,7 +8,6 @@
     <string name="OEGeneralDoNotTranslate">عدم الترجمة</string>
     <string name="OEGeneralTranslateInfo">سيظهر زر «ترجمة» في قائمة سياق الرسالة.</string>
     <string name="OEBottomNavigationModeFloating">عائم</string>
-    <string name="OEGeneralSectionHeader">عام</string>
     <string name="OEGeneralDisableNumberRounding">تعطيل تقريب الأرقام</string>
     <string name="OEGeneralDisableNumberRoundingValue">1.23K → 1,234</string>
     <string name="OEGeneralFormatTimeWithSeconds">عرض الوقت مع الثواني</string>
@@ -57,14 +53,11 @@
     <string name="DeepLFormalityDefault">النبرة: كما هي</string>
     <string name="DeepLFormalityInformal">النبرة: غير رسمية</string>
     <string name="DeepLFormalityFormal">النبرة: رسمية</string>
-    <string name="OEGeneralNagramHeader">إضافات</string>
-    <string name="OEGeneralNagramSettings">إعدادات NagramX</string>
     <string name="OEGeneralAyuMoments">سجل الرسائل</string>
     <string name="OEGeneralAyuMomentsInfo">حفظ الرسائل المحذوفة والمعدّلة، ووضع الشبح، وفلاتر التعابير النمطية. تستمر الميزات في العمل ما دامت مفعّلة، سواء فتحت هذه الشاشة أم لا.</string>
     <string name="OEGeneralAyuMomentsDisableAll">إيقاف جميع ميزات AyuMoments</string>
     <string name="OELastActivityFormatted">آخر نشاط %1$s</string>
     <string name="OELastActivityDateFormatted">آخر نشاط %1$s</string>
-    <string name="OEGeneralNotificationsHeader">الإشعارات</string>
     <string name="OEGeneralPushStatus">حالة الإشعارات الفورية</string>
     <string name="OEGeneralPushStatusBlocked">محظورة من النظام</string>
     <string name="OEGeneralPushStatusNoToken">لا يوجد رمز</string>
@@ -86,7 +79,6 @@
     <string name="OEGeneralMapPreview">معاينات المواقع</string>
     <string name="OEGeneralMapDriftingFix">إصلاح انزياح الخريطة</string>
     <string name="OECrashTitle">تعطّل ExFullGram</string>
-    <string name="OEGeneralNetworkHeader">الشبكة</string>
     <string name="OEPrivacyFalseBottom">القاع الزائف</string>
     <string name="OEPrivacyFalseBottomShowIn">إظهار في %1$s</string>
     <string name="AskBeforeOpeningStory">السؤال قبل فتح القصة</string>
@@ -175,4 +167,20 @@
     <string name="OEUpdaterAllReleases">جميع الإصدارات على GitHub</string>
     <string name="OELiteFollowSystemSaver">اتباع موفر البطارية في النظام</string>
     <string name="OELiteFollowSystemSaverInfo">يُفعَّل توفير الطاقة مع تفعيل موفر البطارية في النظام.</string>
+    <string name="OEGeneralPrivacyTitle">خصوصية التطبيق</string>
+    <string name="OEGeneralDeliveryTitle">التسليم والعمل في الخلفية</string>
+    <string name="OEGeneralDataTitle">السرعة والشبكة والخرائط</string>
+    <string name="OEGeneralBackupTitle">النسخ الاحتياطي وإعادة الضبط</string>
+    <string name="OEGeneralDisplayHeader">العرض</string>
+    <string name="OEGeneralDeliveryHeader">التسليم</string>
+    <string name="OEGeneralBackgroundHeader">العمل في الخلفية</string>
+    <string name="OEGeneralBehaviorHeader">السلوك</string>
+    <string name="OESettingsAppearanceInfo">السمات والزجاج والأيقونات والخطوط</string>
+    <string name="OESettingsChatsInfo">الرسائل والقوائم والوسائط والملصقات</string>
+    <string name="OESettingsHistoryInfo">الرسائل المحذوفة والمعدلة ووضع الشبح</string>
+    <string name="OESettingsPluginsInfo">الإضافات وإعداداتها</string>
+    <string name="OESettingsBackupInfo">السحابة والملف وإعدادات كل حساب</string>
+    <string name="OESettingsAboutInfo">الإصدار والتحديثات والروابط</string>
+    <string name="OEAppearanceThemes">السمات والخلفية وحجم النص</string>
+    <string name="OEAppearanceThemesInfo">الألوان والوضع الليلي وزوايا الرسائل</string>
 </resources>

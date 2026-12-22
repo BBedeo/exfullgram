@@ -293,7 +293,7 @@ public final class AccountSettingsProfiles {
         public String getLabel() {
             String value = key.replaceFirst("^OEAppearance", LocaleController.getString(R.string.OpenExteraAppearance) + " · ")
                     .replaceFirst("^OEChats", LocaleController.getString(R.string.OpenExteraChats) + " · ")
-                    .replaceFirst("^OEGeneral", LocaleController.getString(R.string.OpenExteraGeneral) + " · ")
+                    .replaceFirst("^OEGeneral", LocaleController.getString(R.string.Settings) + " · ")
                     .replaceFirst("^OE", "ExFullGram · ");
             value = value.replaceAll("([a-z0-9])([A-Z])", "$1 $2")
                     .replaceAll("([A-Z])([A-Z][a-z])", "$1 $2")

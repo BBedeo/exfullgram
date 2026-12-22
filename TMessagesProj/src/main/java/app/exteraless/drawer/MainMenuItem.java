@@ -28,7 +28,6 @@ public enum MainMenuItem {
     GHOST_MODE(107),
     RECENT_CHATS(108),
     WALLET(109),
-    EXTERALESS_SETTINGS(110),
     KILL_APP(111);
 
     private final int id;

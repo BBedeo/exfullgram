@@ -152,6 +152,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
     private int badgeNumberSection2Row;
     private int androidAutoAlertRow;
     private int repeatRow;
+    private int deliveryRow;
     private int resetSection2Row;
     private int resetSectionRow;
     @Keep
@@ -219,6 +220,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         notificationsServiceConnectionRow = rowCount++;
         androidAutoAlertRow = -1;
         repeatRow = rowCount++;
+        deliveryRow = rowCount++;
         resetSection2Row = rowCount++;
         resetSectionRow = rowCount++;
         resetNotificationsRow = rowCount++;
@@ -785,6 +787,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     updateVibrate = true;
                     adapter.notifyItemChanged(position);
                 }));
+            } else if (position == deliveryRow) {
+                presentFragment(new app.exteraless.settings.OpenExteraGeneralActivity(app.exteraless.settings.OpenExteraGeneralActivity.SCREEN_NOTIFICATIONS));
             } else if (position == repeatRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(getString("RepeatNotifications", R.string.RepeatNotifications));
@@ -1195,8 +1199,10 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                         } else {
                             value = LocaleController.formatPluralString("Hours", minutes / 60);
                         }
-                        textCell.setTextAndValue(getString("RepeatNotifications", R.string.RepeatNotifications), value, updateRepeatNotifications, false);
+                        textCell.setTextAndValue(getString("RepeatNotifications", R.string.RepeatNotifications), value, updateRepeatNotifications, true);
                         updateRepeatNotifications = false;
+                    } else if (position == deliveryRow) {
+                        textCell.setText(getString(R.string.OEGeneralDeliveryTitle), false);
                     }
                     break;
                 }

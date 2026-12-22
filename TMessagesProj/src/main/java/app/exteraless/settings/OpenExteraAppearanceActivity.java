@@ -198,6 +198,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
     // Links
     private int linksHeaderRow;
+    private int themesRow;
     private int appNavigationRow;
     private int appIconsRow;
     private int iconPacksRow;
@@ -269,6 +270,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         // Порядок как в 12.9.0: строки-переходы идут сразу после «Chat Folders»,
         // до секции общего вида.
         linksHeaderRow = addRow("linksHeader");
+        themesRow = addRow("themes");
         appNavigationRow = addRow("appNavigation");
         appIconsRow = addRow("appIcon");
         iconPacksRow = addRow("iconPacks");
@@ -1137,6 +1139,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         } else if (position == playerStyleRow) {
             app.exteraless.player.PlayerSheet.openStyleEditor(this);
             return;
+        } else if (position == themesRow) {
+            presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_BASIC));
         } else if (position == appNavigationRow) {
             presentFragment(new OpenExteraAppNavigationActivity());
             return;
@@ -1996,7 +2000,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 case TYPE_DETAIL_SETTINGS: {
                     // Иконка слева, подпись под заголовком.
                     TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
-                    if (position == appNavigationRow) {
+                    if (position == themesRow) {
+                        cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceThemes), getString(R.string.OEAppearanceThemesInfo), R.drawable.msg_colors, true);
+                    } else if (position == appNavigationRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceNavigation), getString(R.string.OEAppearanceNavigationSub), R.drawable.msg_newphone, true);
                     } else if (position == appIconsRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceAppIcon), app.exteraless.appicons.AppIcons.title(app.exteraless.appicons.AppIcons.current()).toString(), R.drawable.msg_theme, true);
@@ -2103,7 +2109,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 return TYPE_INFO_PRIVACY;
             } else if (position == fabShapeRow) {
                 return TYPE_FAB_SHAPE;
-            } else if (position == appNavigationRow || position == appIconsRow || position == iconPacksRow
+            } else if (position == themesRow || position == appNavigationRow || position == appIconsRow || position == iconPacksRow
                     || position == emojiSetsRow || position == pillStackRow || position == playerStyleRow || position == hidingRow) {
                 return TYPE_DETAIL_SETTINGS;
             } else if (position == md3GroupRow || position == iosGroupRow) {

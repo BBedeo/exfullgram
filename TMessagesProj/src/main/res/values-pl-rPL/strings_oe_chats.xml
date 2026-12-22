@@ -81,8 +81,8 @@
     <string name="OEChatsPauseRound">Wiadomości wideo</string>
     <string name="OEChatsAiChat">Czat AI</string>
     <string name="OEChatsAiChatInfo">Skonfiguruj usługi, role i historię</string>
-    <string name="OEChatsChatSettings">Ustawienia czatów</string>
-    <string name="OEChatsChatSettingsInfo">Ustawienia mediów, ikona aplikacji i inne</string>
+    <string name="OEChatsChatSettings">Gesty, wysyłanie i przeglądarka</string>
+    <string name="OEChatsChatSettingsInfo">Przesuwanie w czacie, wysyłanie Enterem, naklejki</string>
     <string name="OEStickerSizeSmall">Małe</string>
     <string name="OEStickerSizeLarge">Duże</string>
     <string name="OEChatsChannelPosts">Posty na kanałach</string>

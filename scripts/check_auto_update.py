@@ -2,7 +2,7 @@
 """Guard: automatic updates stay opt-in, Wi-Fi aware and never install silently.
 
 * the setting is off by default and the Wi-Fi-only option is on by default;
-* the settings page is reachable from the ExFullGram home and registered for search and deep links;
+* the settings page is reachable from the About page and registered for search and deep links;
 * an automatic download only starts when the setting allows it, and ends with a notification or
   a sheet that asks the user to install: the installer starts only after a tap in that sheet;
 * "Remind me at the next update" (postpone) keeps working for downloaded updates.
@@ -53,7 +53,7 @@ def main() -> int:
 
     home = read(JAVA / "app/exteraless/settings/OpenExteraSettingsActivity.java")
     if 'addRow("updates")' not in home or "new OpenExteraUpdatesActivity()" not in home:
-        failures.append("the ExFullGram home must have a version and updates row that opens the page")
+        failures.append("the About page must have a version and updates row that opens the page")
     helper = read(JAVA / "tw/nekomimi/nekogram/helpers/SettingsHelper.java")
     if helper.count("OpenExteraUpdatesActivity") < 3:
         failures.append("the updates page must be imported, listed for search and handled by deep links")

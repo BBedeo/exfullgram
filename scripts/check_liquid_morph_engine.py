@@ -222,9 +222,9 @@ def main() -> int:
     if "beginRecording(" in sandbox:
         errors.append("GlassSandboxActivity must not call GlassSourceBitmap.beginRecording()")
 
-    other = read(MAIN / "java/app/exteraless/settings/OpenExteraOtherActivity.java")
+    other = read(MAIN / "java/app/exteraless/settings/OpenExteraSettingsActivity.java")
     for token in ("glassSandboxRow", "new GlassSandboxActivity()"):
-        need(other, token, f"OpenExteraOtherActivity missing {token}")
+        need(other, token, f"OpenExteraSettingsActivity missing {token}")
 
     helper = read(MAIN / "java/tw/nekomimi/nekogram/helpers/SettingsHelper.java")
     for token in ('"glasssandbox"', "new GlassSandboxActivity()"):

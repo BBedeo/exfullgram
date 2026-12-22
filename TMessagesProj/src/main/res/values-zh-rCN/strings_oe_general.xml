@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OEGeneralTitle">通用</string>
-    <string name="OEGeneralOtherTitle">其他</string>
-    <string name="OEGeneralTranslateHeader">翻译消息</string>
     <string name="OEGeneralTranslateButton">翻译按钮</string>
     <string name="OEGeneralTranslateWholeChat">翻译整个对话</string>
     <string name="OEGeneralTranslationProvider">翻译服务</string>
@@ -11,7 +8,6 @@
     <string name="OEGeneralDoNotTranslate">不翻译</string>
     <string name="OEGeneralTranslateInfo">「翻译」按钮会出现在消息的长按菜单中。</string>
     <string name="OEBottomNavigationModeFloating">悬浮</string>
-    <string name="OEGeneralSectionHeader">通用</string>
     <string name="OEGeneralDisableNumberRounding">关闭数字缩写</string>
     <string name="OEGeneralDisableNumberRoundingValue">1.23K → 1,234</string>
     <string name="OEGeneralFormatTimeWithSeconds">时间显示到秒</string>
@@ -57,14 +53,11 @@
     <string name="DeepLFormalityDefault">语气：随原文</string>
     <string name="DeepLFormalityInformal">语气：非正式</string>
     <string name="DeepLFormalityFormal">语气：正式</string>
-    <string name="OEGeneralNagramHeader">附加功能</string>
-    <string name="OEGeneralNagramSettings">NagramX 设置</string>
     <string name="OEGeneralAyuMoments">消息历史</string>
     <string name="OEGeneralAyuMomentsInfo">保存已删除和已编辑的消息、幽灵模式与正则过滤。功能开启后会持续工作，无需打开此页面。</string>
     <string name="OEGeneralAyuMomentsDisableAll">关闭所有 AyuMoments 功能</string>
     <string name="OELastActivityFormatted">最后活跃于 %1$s</string>
     <string name="OELastActivityDateFormatted">最后活跃于 %1$s</string>
-    <string name="OEGeneralNotificationsHeader">通知</string>
     <string name="OEGeneralPushStatus">推送状态</string>
     <string name="OEGeneralPushStatusBlocked">被系统阻止</string>
     <string name="OEGeneralPushStatusNoToken">无令牌</string>
@@ -86,7 +79,6 @@
     <string name="OEGeneralMapPreview">位置预览</string>
     <string name="OEGeneralMapDriftingFix">修正地图偏移</string>
     <string name="OECrashTitle">ExFullGram 已崩溃</string>
-    <string name="OEGeneralNetworkHeader">网络</string>
     <string name="OEPrivacyFalseBottom">私密空间</string>
     <string name="OEPrivacyFalseBottomShowIn">在“%1$s”中显示</string>
     <string name="OEAyuSaveReadDate">保存已读时间</string>
@@ -144,4 +136,20 @@
     <string name="OEUpdaterAllReleases">GitHub 上的所有版本</string>
     <string name="OELiteFollowSystemSaver">跟随系统省电模式</string>
     <string name="OELiteFollowSystemSaverInfo">开启系统省电模式时，自动开启省电模式。</string>
+    <string name="OEGeneralPrivacyTitle">应用隐私</string>
+    <string name="OEGeneralDeliveryTitle">推送与后台运行</string>
+    <string name="OEGeneralDataTitle">速度、网络与地图</string>
+    <string name="OEGeneralBackupTitle">备份与重置</string>
+    <string name="OEGeneralDisplayHeader">显示</string>
+    <string name="OEGeneralDeliveryHeader">推送</string>
+    <string name="OEGeneralBackgroundHeader">后台运行</string>
+    <string name="OEGeneralBehaviorHeader">行为</string>
+    <string name="OESettingsAppearanceInfo">主题、玻璃、图标、字体</string>
+    <string name="OESettingsChatsInfo">消息、菜单、媒体、贴纸</string>
+    <string name="OESettingsHistoryInfo">已删除和已编辑的消息、幽灵模式</string>
+    <string name="OESettingsPluginsInfo">插件及其设置</string>
+    <string name="OESettingsBackupInfo">云端、文件、各账号设置</string>
+    <string name="OESettingsAboutInfo">版本、更新、链接</string>
+    <string name="OEAppearanceThemes">主题、壁纸与文字大小</string>
+    <string name="OEAppearanceThemesInfo">颜色、夜间模式、消息圆角</string>
 </resources>

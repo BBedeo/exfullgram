@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OpenExteraAccounts">Аккаунты и настройки</string>
-    <string name="EFGAccountsTitle">Настройки аккаунтов</string>
+    <string name="OpenExteraAccounts">Настройки по аккаунтам</string>
+    <string name="EFGAccountsTitle">Настройки по аккаунтам</string>
     <string name="EFGAccountsIntro">Индивидуальные настройки ExFullGram, Nagram и Neko для каждого аккаунта, включая Test Mode.</string>
     <string name="EFGAccountsCurrent">Текущий профиль</string>
     <string name="EFGAccountsOptions">Профили</string>

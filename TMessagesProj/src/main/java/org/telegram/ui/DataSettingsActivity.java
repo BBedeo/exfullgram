@@ -80,6 +80,7 @@ public class DataSettingsActivity extends BaseFragment {
     private int roamingRow;
     private int wifiRow;
     private int storageNumRow;
+    private int networkRow;
     @Keep
     private int resetDownloadRow = -1;
     private int mediaDownloadSection2Row;
@@ -146,6 +147,7 @@ public class DataSettingsActivity extends BaseFragment {
         if (storageDirs.size() > 1) {
             storageNumRow = rowCount++;
         }
+        networkRow = rowCount++;
         usageSection2Row = rowCount++;
         mediaDownloadSectionRow = rowCount++;
         mobileRow = rowCount++;
@@ -486,6 +488,8 @@ public class DataSettingsActivity extends BaseFragment {
                 dlg.show();
             } else if (position == dataUsageRow) {
                 presentFragment(new DataUsage2Activity());
+            } else if (position == networkRow) {
+                presentFragment(new app.exteraless.settings.OpenExteraGeneralActivity(app.exteraless.settings.OpenExteraGeneralActivity.SCREEN_DATA));
             } else if (position == storageNumRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(LocaleController.getString(R.string.StoragePath));
@@ -683,6 +687,8 @@ public class DataSettingsActivity extends BaseFragment {
                             statsController.getSentBytesCount(2, StatsController.TYPE_TOTAL)
                         );
                         textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.NetworkUsage), AndroidUtilities.formatFileSize(size), true, R.drawable.msg_filled_datausage, 0xFF55CA47, 0xFF27B434, false);
+                    } else if (position == networkRow) {
+                        textCell.setTextAndValueAndColorfulIcon(LocaleController.getString(R.string.OEGeneralDataTitle), "", false, R.drawable.msg_filled_data_received, 0xFF4F85F6, 0xFF3568E8, false);
                     } else if (position == storageNumRow) {
                         String dir = storageDirs.get(0).getAbsolutePath();
                         if (!TextUtils.isEmpty(SharedConfig.storageCacheDir)) {
@@ -895,7 +901,7 @@ public class DataSettingsActivity extends BaseFragment {
         public boolean isRowEnabled(int position) {
             return position == mobileRow || position == roamingRow || position == wifiRow || position == storageUsageRow || position == useLessDataForCallsRow || position == dataUsageRow || position == proxyRow || position == clearDraftsRow ||
                     position == enableCacheStreamRow || position == enableStreamRow || position == enableAllStreamRow || position == enableMkvRow || position == autoplayVideoRow || position == autoplayGifsRow ||
-                    position == storageNumRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow || position == resetDownloadRow;
+                    position == storageNumRow || position == networkRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow || position == resetDownloadRow;
         }
 
         @Override
@@ -946,7 +952,7 @@ public class DataSettingsActivity extends BaseFragment {
                 return 4;
             } else if (position == mobileRow || position == wifiRow || position == roamingRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow) {
                 return 5;
-            } else if (position == storageUsageRow || position == dataUsageRow || position == storageNumRow) {
+            } else if (position == storageUsageRow || position == dataUsageRow || position == storageNumRow || position == networkRow) {
                 return 6;
             } else {
                 return 1;

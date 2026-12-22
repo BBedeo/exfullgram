@@ -89,8 +89,8 @@
     <string name="OEChatsPauseRound">Кружки</string>
     <string name="OEChatsAiChat">ИИ-чат</string>
     <string name="OEChatsAiChatInfo">Сервисы, роли и история</string>
-    <string name="OEChatsChatSettings">Настройки чатов</string>
-    <string name="OEChatsChatSettingsInfo">Медиа, значок приложения и другое</string>
+    <string name="OEChatsChatSettings">Жесты, отправка и браузер</string>
+    <string name="OEChatsChatSettingsInfo">Свайп по чату, отправка по Enter, стикеры</string>
     <string name="OEStickerSizeSmall">Маленький</string>
     <string name="OEStickerSizeLarge">Большой</string>
     <string name="OEChatsChannelPosts">Посты в каналах</string>

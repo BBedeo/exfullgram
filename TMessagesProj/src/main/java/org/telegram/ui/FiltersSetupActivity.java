@@ -692,6 +692,8 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             items.add(ItemInner.asButton(LocaleController.getString(R.string.CreateNewFilter)));
         }
         items.add(ItemInner.asShadow(null));
+        items.add(ItemInner.asLink(LocaleController.getString(R.string.OEGeneralArchiveHeader)));
+        items.add(ItemInner.asShadow(null));
         folderTagsPosition = items.size();
         showTagsRow = items.size();
         items.add(ItemInner.asCheck(LocaleController.getString(R.string.FolderShowTags)));
@@ -833,6 +835,8 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 }
             } else if (item.viewType == VIEW_TYPE_BUTTON) {
                 createFolder(getParentLayout());
+            } else if (item.viewType == VIEW_TYPE_LINK) {
+                presentFragment(new app.exteraless.settings.OpenExteraGeneralActivity());
             }
         });
 
@@ -906,6 +910,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
     private static final int VIEW_TYPE_BUTTON = 4;
     private static final int VIEW_TYPE_FILTER_SUGGESTION = 5;
     private static final int VIEW_TYPE_CHECK = 6;
+    private static final int VIEW_TYPE_LINK = 7;
 
     private int shiftDp = -4;
 
@@ -943,6 +948,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             i.text = text;
             return i;
         }
+        public static ItemInner asLink(CharSequence text) {
+            ItemInner i = new ItemInner(VIEW_TYPE_LINK);
+            i.text = text;
+            return i;
+        }
         public static ItemInner asSuggested(TLRPC.TL_dialogFilterSuggested suggested) {
             ItemInner i = new ItemInner(VIEW_TYPE_FILTER_SUGGESTION);
             i.suggested = suggested;
@@ -966,7 +976,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             if (other.viewType != viewType) {
                 return false;
             }
-            if (viewType == VIEW_TYPE_HEADER || viewType == VIEW_TYPE_BUTTON || viewType == VIEW_TYPE_SHADOW || viewType == VIEW_TYPE_CHECK) {
+            if (viewType == VIEW_TYPE_HEADER || viewType == VIEW_TYPE_BUTTON || viewType == VIEW_TYPE_LINK || viewType == VIEW_TYPE_SHADOW || viewType == VIEW_TYPE_CHECK) {
                 if (!TextUtils.equals(text, other.text)) {
                     return false;
                 }
@@ -1091,6 +1101,9 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 case VIEW_TYPE_SHADOW:
                     view = new TextInfoPrivacyCell(mContext);
                     break;
+                case VIEW_TYPE_LINK:
+                    view = new org.telegram.ui.Cells.TextCell(mContext);
+                    break;
                 case VIEW_TYPE_BUTTON:
                     view = new TextCell(mContext);
                     break;
@@ -1192,6 +1205,10 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                         cell.setText(item.text);
                     }
                     cell.setBottomPadding(last ? 32 : 17);
+                    break;
+                }
+                case VIEW_TYPE_LINK: {
+                    ((org.telegram.ui.Cells.TextCell) holder.itemView).setTextAndIcon(item.text, R.drawable.msg_archive, false);
                     break;
                 }
                 case VIEW_TYPE_BUTTON: {

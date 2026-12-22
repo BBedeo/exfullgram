@@ -83,8 +83,8 @@
     <string name="OEChatsPauseRound">الفيديو الدائري</string>
     <string name="OEChatsAiChat">محادثة الذكاء الاصطناعي</string>
     <string name="OEChatsAiChatInfo">إعداد الخدمات والأدوار والسجل</string>
-    <string name="OEChatsChatSettings">إعدادات المحادثة</string>
-    <string name="OEChatsChatSettingsInfo">إعدادات الوسائط وأيقونة التطبيق وغيرها</string>
+    <string name="OEChatsChatSettings">الإيماءات والإرسال والمتصفح</string>
+    <string name="OEChatsChatSettingsInfo">السحب في المحادثات والإرسال بـ Enter والملصقات</string>
     <string name="OEStickerSizeSmall">صغير</string>
     <string name="OEStickerSizeLarge">كبير</string>
     <string name="OEChatsChannelPosts">منشورات القنوات</string>

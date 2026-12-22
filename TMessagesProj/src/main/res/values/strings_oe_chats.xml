@@ -93,8 +93,8 @@
     <string name="OEChatsPauseRound">Round</string>
     <string name="OEChatsAiChat">AI Chat</string>
     <string name="OEChatsAiChatInfo">Setup Services, Roles, and History</string>
-    <string name="OEChatsChatSettings">Chat Settings</string>
-    <string name="OEChatsChatSettingsInfo">Media Settings, App Icon and other</string>
+    <string name="OEChatsChatSettings">Gestures, sending and browser</string>
+    <string name="OEChatsChatSettingsInfo">Swipe in chats, send by Enter, sticker settings</string>
     <string name="OEStickerSizeSmall">Small</string>
     <string name="OEStickerSizeLarge">Large</string>
     <string name="OEChatsChannelPosts">Channel posts</string>

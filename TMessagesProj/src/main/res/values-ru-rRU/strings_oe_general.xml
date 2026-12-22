@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OEGeneralTitle">Основные</string>
-    <string name="OEGeneralOtherTitle">Прочее</string>
 
     <!-- Translate Messages -->
-    <string name="OEGeneralTranslateHeader">Перевод сообщений</string>
     <string name="OEGeneralTranslateButton">Кнопка перевода</string>
     <string name="OEGeneralTranslateWholeChat">Перевод всего чата</string>
     <string name="OEGeneralTranslationProvider">Сервис перевода</string>
@@ -14,7 +11,6 @@
     <string name="OEGeneralTranslateInfo">Кнопка «Перевести» появится в контекстном меню сообщения.</string>
 
     <!-- General -->
-    <string name="OEGeneralSectionHeader">Основные</string>
     <string name="OEGeneralDisableNumberRounding">Не округлять числа</string>
     <string name="OEGeneralDisableNumberRoundingValue">1,23 тыс. → 1 234</string>
     <string name="OEGeneralFormatTimeWithSeconds">Показывать секунды</string>
@@ -75,8 +71,6 @@
     <string name="DeepLFormalityInformal">Тон: неформальный</string>
     <string name="DeepLFormalityFormal">Тон: формальный</string>
     <string name="OEGeneralSavePathInfoFolder">Файлы сохраняются в Downloads/%1$s. Только буквы, цифры, пробел, точка, дефис и подчёркивание.</string>
-    <string name="OEGeneralNagramHeader">Дополнительно</string>
-    <string name="OEGeneralNagramSettings">Настройки NagramX</string>
     <string name="OEGeneralAyuMoments">История сообщений</string>
     <string name="OEGeneralAyuMomentsInfo">Сохранение удалённых и изменённых сообщений, режим призрака и regex-фильтры. Функции работают, пока включены, — даже если не открывать этот экран.</string>
     <string name="OEGeneralAyuMomentsDisableAll">Отключить историю сообщений</string>
@@ -87,7 +81,6 @@
     <string name="OELastActivityFormatted">последняя активность %1$s</string>
     <string name="OELastActivityDateFormatted">последняя активность %1$s</string>
     <string name="OEBottomNavigationModeFloating">Плавающая</string>
-    <string name="OEGeneralNotificationsHeader">Уведомления</string>
     <string name="OEGeneralPushStatus">Состояние пушей</string>
     <string name="OEGeneralPushStatusBlocked">заблокированы системой</string>
     <string name="OEGeneralPushStatusNoToken">нет токена</string>
@@ -115,7 +108,6 @@
     <string name="OEGeneralMapPreview">Превью локаций</string>
     <string name="OEGeneralMapDriftingFix">Исправлять смещение карты</string>
     <string name="OECrashTitle">ExFullGram аварийно завершился</string>
-    <string name="OEGeneralNetworkHeader">Сеть</string>
     <string name="OEPrivacyFalseBottom">Двойное дно</string>
     <string name="OEPrivacyFalseBottomShowIn">Показывать в разделе «%1$s»</string>
     <string name="AskBeforeOpeningStory">Спрашивать перед открытием истории</string>
@@ -307,4 +299,20 @@
     <string name="OEGlassSandboxStatusBridgeOff">Уровень A · без перемычки · %1$.2f мс</string>
     <string name="OEGlassSandboxStatusMotionOff">Анимации выкл. — переключения мгновенные</string>
     <string name="OEGlassSandboxStatusLegacy">Legacy-режим (350 мс ease-out quint)</string>
+    <string name="OEGeneralPrivacyTitle">Приватность приложения</string>
+    <string name="OEGeneralDeliveryTitle">Доставка и работа в фоне</string>
+    <string name="OEGeneralDataTitle">Скорость, сеть и карты</string>
+    <string name="OEGeneralBackupTitle">Резервная копия и сброс</string>
+    <string name="OEGeneralDisplayHeader">Отображение</string>
+    <string name="OEGeneralDeliveryHeader">Доставка</string>
+    <string name="OEGeneralBackgroundHeader">Работа в фоне</string>
+    <string name="OEGeneralBehaviorHeader">Поведение</string>
+    <string name="OESettingsAppearanceInfo">Темы, стекло, иконки, шрифты</string>
+    <string name="OESettingsChatsInfo">Сообщения, меню, медиа, стикеры</string>
+    <string name="OESettingsHistoryInfo">Удалённые и изменённые, режим призрака</string>
+    <string name="OESettingsPluginsInfo">Дополнения и их настройки</string>
+    <string name="OESettingsBackupInfo">Облако, файл, настройки по аккаунтам</string>
+    <string name="OESettingsAboutInfo">Версия, обновления, ссылки</string>
+    <string name="OEAppearanceThemes">Темы, обои и размер текста</string>
+    <string name="OEAppearanceThemesInfo">Цвета, ночной режим, углы сообщений</string>
 </resources>

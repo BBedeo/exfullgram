@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OpenExteraAccounts">Accounts and settings</string>
-    <string name="EFGAccountsTitle">Account settings</string>
+    <string name="OpenExteraAccounts">Settings per account</string>
+    <string name="EFGAccountsTitle">Settings per account</string>
     <string name="EFGAccountsIntro">Give each Telegram or Test account its own ExFullGram, Nagram and Neko settings profile.</string>
     <string name="EFGAccountsCurrent">Current profile</string>
     <string name="EFGAccountsOptions">Profiles</string>

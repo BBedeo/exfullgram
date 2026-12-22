@@ -81,8 +81,8 @@
     <string name="OEChatsPauseRound">视频消息</string>
     <string name="OEChatsAiChat">AI 对话</string>
     <string name="OEChatsAiChatInfo">配置服务、角色和历史记录</string>
-    <string name="OEChatsChatSettings">对话设置</string>
-    <string name="OEChatsChatSettingsInfo">媒体设置、应用图标等</string>
+    <string name="OEChatsChatSettings">手势、发送与浏览器</string>
+    <string name="OEChatsChatSettingsInfo">聊天滑动、回车发送、贴纸</string>
     <string name="OEStickerSizeSmall">小</string>
     <string name="OEStickerSizeLarge">大</string>
     <string name="OEChatsChannelPosts">频道帖子</string>

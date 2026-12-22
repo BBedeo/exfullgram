@@ -43,23 +43,16 @@ import java.util.UUID;
 import app.exteraless.backup.EtgBackup;
 import app.exteraless.backup.EtgBackupUi;
 import app.exteraless.general.GeneralConfig;
-import com.google.firebase.crashlytics.FirebaseCrashlytics;
 
 import app.exteraless.general.GeneralHelper;
-import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
-import xyz.nextalone.nagram.NaConfig;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 import tw.nekomimi.nekogram.utils.AlertUtil;
-import tw.nekomimi.nekogram.utils.AndroidUtil;
 
-/**
- * Экран «Other» раздела openExtera — повторяет Other из exteraGram
- * (секция Google + управление настройками).
- */
+/** Резервная копия, настройки по аккаунтам и сброс. */
 public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
     /** Кнопка удаления остаётся заблокированной 30 секунд. */
@@ -67,36 +60,16 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
     private static final int ETG_IMPORT_REQUEST_CODE = 22;
 
-    private int googleHeaderRow;
-    private int crashReportsRow;
-    private int contentCaptureRow;
-    private int googleDividerRow;
-    private int nagramHeaderRow;
-    private int nagramSettingsRow;
-    private int ayuMomentsRow;
-    private int nagramDividerRow;
-
-    private int experimentalHeaderRow;
-    private int localPremiumRow;
-    private int unlimitedPinnedDialogsRow;
-    private int voiceEnhancementsRow;
-    private int enhancedVideoBitrateRow;
-    private int sensitiveContentRow;
-    private int experimentalDividerRow;
-    private boolean sensitiveEnabled;
-    private boolean sensitiveCanChange;
-
-    private int debugHeaderRow;
-    private int glassSandboxRow;
-    private int debugDividerRow;
-
     private int backupHeaderRow;
+    private int cloudRow;
     private int exportEtgRow;
     private int importEtgRow;
     private int backupSaveApiKeysRow;
-    private int etgDividerRow;
-    private int glyphRow;
-    private int glyphDividerRow;
+    private int backupDividerRow;
+
+    private int accountsRow;
+    private int accountsDividerRow;
+
     private int resetSettingsRow;
     private int deleteAccountRow;
     private int bottomDividerRow;
@@ -114,12 +87,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        checkSensitiveContent();
-    }
-
-    @Override
     public void onFragmentDestroy() {
         cancelDeleteAccountTimer();
         super.onFragmentDestroy();
@@ -129,41 +96,15 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
-        // Секции Google (Analytics + Crashlytics) здесь больше нет. Отправлять
-        // было нечего: shouldEnableCrashlytics требует applicationId
-        // «nu.gpu.nagram», а у нас com.exteraless.app — переключатель стоял
-        // мёртвым. На его месте вход в настройки NagramX, выключенный по
-        // умолчанию.
-        googleHeaderRow = addRow("googleHeader");
-        crashReportsRow = addRow("crashReports");
-        contentCaptureRow = addRow("contentCapture");
-        googleDividerRow = addRow();
-
-        nagramHeaderRow = -1;
-        nagramSettingsRow = -1;
-        ayuMomentsRow = -1;
-        nagramDividerRow = -1;
-
-        experimentalHeaderRow = addRow("experimentalHeader");
-        localPremiumRow = addRow("localPremium");
-        unlimitedPinnedDialogsRow = -1;
-        voiceEnhancementsRow = -1;
-        enhancedVideoBitrateRow = -1;
-        sensitiveContentRow = addRow("sensitiveDisableFiltering", "SensitiveDisableFiltering");
-        experimentalDividerRow = addRow();
-
-        debugHeaderRow = addRow("debugHeader");
-        glassSandboxRow = addRow("glassSandbox");
-        debugDividerRow = addRow();
-
         backupHeaderRow = addRow("backupHeader");
+        cloudRow = addRow("cloud");
         exportEtgRow = addRow("exportEtgSettings");
         importEtgRow = addRow("importEtgSettings");
         backupSaveApiKeysRow = addRow("backupSaveApiKeys");
-        etgDividerRow = addRow();
+        backupDividerRow = addRow();
 
-        glyphRow = -1;
-        glyphDividerRow = -1;
+        accountsRow = addRow("accounts");
+        accountsDividerRow = addRow();
 
         resetSettingsRow = addRow("resetSettings");
         deleteAccountRow = addRow("deleteAccount");
@@ -172,7 +113,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected String getActionBarTitle() {
-        return getString(R.string.OEGeneralOtherTitle);
+        return getString(R.string.OEGeneralBackupTitle);
     }
 
     @Override
@@ -182,7 +123,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
     @Override
     public int getSearchIcon() {
-        return R.drawable.msg_fave;
+        return R.drawable.cloud_sync;
     }
 
     @Override
@@ -202,53 +143,17 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == crashReportsRow) {
-            boolean enabled = GeneralConfig.crashReports.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(enabled);
-            }
-            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(
-                    AndroidUtil.shouldEnableCrashlytics());
-        } else if (position == contentCaptureRow) {
-            toggleCheck(view, GeneralConfig.contentCapture);
-            GeneralHelper.applyContentCapture(getParentActivity());
-        } else if (position == backupSaveApiKeysRow) {
+        if (position == backupSaveApiKeysRow) {
             toggleCheck(view, GeneralConfig.backupSaveApiKeys);
             BackupAgent.requestBackup();
-        } else if (position == nagramSettingsRow) {
-            boolean enabled = GeneralConfig.showNagramSettings.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(enabled);
-            }
-            // Строка появляется и исчезает в общем списке настроек, а он уже
-            // построен и на свои уведомления её не пересобирает — поэтому
-            // пересобираем вьюхи стека целиком, как это делают остальные
-            // настройки, меняющие чужие экраны.
-            if (getParentLayout() != null) {
-                getParentLayout().rebuildAllFragmentViews(false, false);
-            }
-        } else if (position == ayuMomentsRow) {
-            presentFragment(new OpenExteraAyuMomentsActivity());
-        } else if (position == localPremiumRow) {
-            toggleCheck(view, NekoConfig.localPremium);
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-        } else if (position == unlimitedPinnedDialogsRow) {
-            toggleCheck(view, NekoConfig.unlimitedPinnedDialogs);
-        } else if (position == voiceEnhancementsRow) {
-            toggleCheck(view, NaConfig.INSTANCE.getNoiseSuppressAndVoiceEnhance());
-        } else if (position == enhancedVideoBitrateRow) {
-            toggleCheck(view, NaConfig.INSTANCE.getEnhancedVideoBitrate());
-        } else if (position == sensitiveContentRow) {
-            toggleSensitiveContent(view);
-        } else if (position == glassSandboxRow) {
-            presentFragment(new GlassSandboxActivity());
+        } else if (position == cloudRow) {
+            presentFragment(new OpenExteraCloudActivity());
+        } else if (position == accountsRow) {
+            presentFragment(new AccountSettingsActivity());
         } else if (position == exportEtgRow) {
             exportEtgSettings();
         } else if (position == importEtgRow) {
             openEtgFilePicker();
-        } else if (position == glyphRow) {
-            presentFragment(new OpenExteraGlyphActivity());
         } else if (position == resetSettingsRow) {
             showResetSettingsDialog();
         } else if (position == deleteAccountRow) {
@@ -260,53 +165,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         boolean enabled = config.toggleConfigBool();
         if (view instanceof TextCheckCell) {
             ((TextCheckCell) view).setChecked(enabled);
-        }
-    }
-
-    private void checkSensitiveContent() {
-        TL_account.contentSettings cached = getMessagesController().getContentSettings();
-        if (cached != null) {
-            applySensitiveContent(cached);
-        } else {
-            sensitiveEnabled = getMessagesController().showSensitiveContent();
-            bindSensitiveCell();
-        }
-        getMessagesController().getContentSettings(settings -> {
-            if (settings != null) {
-                applySensitiveContent(settings);
-            }
-        });
-    }
-
-    private void applySensitiveContent(TL_account.contentSettings settings) {
-        if (sensitiveEnabled == settings.sensitive_enabled && sensitiveCanChange == settings.sensitive_can_change) {
-            return;
-        }
-        sensitiveEnabled = settings.sensitive_enabled;
-        sensitiveCanChange = settings.sensitive_can_change;
-        bindSensitiveCell();
-    }
-
-    private void bindSensitiveCell() {
-        if (listView == null || sensitiveContentRow < 0) {
-            return;
-        }
-        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(sensitiveContentRow);
-        if (holder != null && holder.itemView instanceof TextCheckCell) {
-            TextCheckCell cell = (TextCheckCell) holder.itemView;
-            cell.setChecked(sensitiveEnabled);
-            cell.setEnabled(sensitiveCanChange, null);
-        }
-    }
-
-    private void toggleSensitiveContent(View view) {
-        if (!sensitiveCanChange || getParentActivity() == null) {
-            return;
-        }
-        sensitiveEnabled = !sensitiveEnabled;
-        getMessagesController().setContentSettings(sensitiveEnabled);
-        if (view instanceof TextCheckCell) {
-            ((TextCheckCell) view).setChecked(sensitiveEnabled);
         }
     }
 
@@ -519,77 +377,33 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     if (position == backupHeaderRow) {
                         cell.setText(getString(R.string.OEGeneralBackupHeader));
-                    } else if (position == nagramHeaderRow) {
-                        cell.setText(getString(R.string.OEGeneralNagramHeader));
-                    } else if (position == experimentalHeaderRow) {
-                        cell.setText(getString(R.string.Experimental));
-                    } else if (position == debugHeaderRow) {
-                        cell.setText(getString(R.string.OEGeneralDebugHeader));
-                    } else if (position == googleHeaderRow) {
-                        cell.setText(getString(R.string.OEGeneralGoogleHeader));
                     }
                     break;
                 }
                 case TYPE_CHECK: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    cell.setEnabled(true, null);
-                    if (position == crashReportsRow) {
-                        cell.setTextAndCheck(getString(R.string.OEGeneralCrashReports),
-                                GeneralConfig.crashReports(), true);
-                        cell.setIcon(R.drawable.msg_report);
-                    } else if (position == contentCaptureRow) {
-                        cell.setTextAndValueAndCheck(getString(R.string.OEGeneralContentCapture),
-                                getString(R.string.OEGeneralContentCaptureInfo), GeneralConfig.contentCapture(), true, false);
-                        cell.setIcon(R.drawable.msg_photo_text_framed3);
-                    } else if (position == nagramSettingsRow) {
-                        cell.setTextAndCheck(getString(R.string.OEGeneralNagramSettings),
-                                GeneralConfig.showNagramSettings(), true);
-                        // setIcon после setTextAndCheck — тот сбрасывает отступы текста.
-                        cell.setIcon(R.drawable.msg_settings);
-                    } else {
-                        cell.setIcon(0);
-                        if (position == backupSaveApiKeysRow) {
-                            cell.setTextAndValueAndCheck(getString(R.string.OEGeneralBackupSaveApiKeys),
-                                    getString(R.string.OEGeneralBackupSaveApiKeysInfo),
-                                    GeneralConfig.backupSaveApiKeys.Bool(), true, false);
-                        } else if (position == localPremiumRow) {
-                            cell.setTextAndValueAndCheck(getString(R.string.localPremium),
-                                    getString(R.string.OELocalPremiumInfo), NekoConfig.localPremium.Bool(), true, true);
-                        } else if (position == unlimitedPinnedDialogsRow) {
-                            cell.setTextAndValueAndCheck(getString(R.string.UnlimitedPinnedDialogs),
-                                    getString(R.string.UnlimitedPinnedDialogsAbout),
-                                    NekoConfig.unlimitedPinnedDialogs.Bool(), true, true);
-                        } else if (position == voiceEnhancementsRow) {
-                            cell.setTextAndCheck(getString(R.string.NoiseSuppressAndVoiceEnhance),
-                                    NaConfig.INSTANCE.getNoiseSuppressAndVoiceEnhance().Bool(), true);
-                        } else if (position == enhancedVideoBitrateRow) {
-                            cell.setTextAndCheck(getString(R.string.EnhancedVideoBitrate),
-                                    NaConfig.INSTANCE.getEnhancedVideoBitrate().Bool(), true);
-                        } else if (position == sensitiveContentRow) {
-                            cell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering),
-                                    getString(R.string.SensitiveAbout), sensitiveEnabled, true, false);
-                            cell.setEnabled(sensitiveCanChange, null);
-                        }
+                    if (position == backupSaveApiKeysRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OEGeneralBackupSaveApiKeys),
+                                getString(R.string.OEGeneralBackupSaveApiKeysInfo),
+                                GeneralConfig.backupSaveApiKeys.Bool(), true, false);
+                        cell.setIcon(R.drawable.msg_permissions);
                     }
                     break;
                 }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
-                    if (position == glassSandboxRow) {
+                    if (position == cloudRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndIcon(getString(R.string.OEGeneralGlassSandbox), R.drawable.msg_photo_settings, false);
-                    } else if (position == ayuMomentsRow) {
+                        cell.setTextAndIcon(getString(R.string.OECloudTitle), R.drawable.cloud_sync, true);
+                    } else if (position == accountsRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setTextAndIcon(getString(R.string.OEGeneralAyuMoments), R.drawable.ayu_ghost, false);
+                        cell.setTextAndIcon(getString(R.string.OpenExteraAccounts), R.drawable.msg_contacts, false);
                     } else if (position == exportEtgRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGeneralExportEtgSettings), R.drawable.msg_shareout, true);
                     } else if (position == importEtgRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGeneralImportEtgSettings), R.drawable.msg_download, true);
-                    } else if (position == glyphRow) {
-                        cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
-                        cell.setText(getString(R.string.OEGlyphTitle), false);
                     } else if (position == resetSettingsRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon(getString(R.string.OEGeneralResetSettings), R.drawable.msg_reset, true);
@@ -601,17 +415,9 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_INFO_PRIVACY: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    boolean bottom = position == bottomDividerRow;
-                    if (position == googleDividerRow) {
-                        cell.setText(getString(R.string.OEGeneralCrashReportsInfo));
-                    } else if (position == glyphDividerRow) {
-                        cell.setText(getString(R.string.OEGlyphInfo));
-                    } else {
-                        cell.setText(null);
-                    }
+                    cell.setText(null);
                     cell.setBackground(Theme.getThemedDrawable(mContext,
-                            bottom ? R.drawable.greydivider_bottom : R.drawable.greydivider,
-                            Theme.key_windowBackgroundGrayShadow));
+                            R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                     break;
                 }
             }
@@ -619,23 +425,16 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == nagramHeaderRow || position == googleHeaderRow
-                    || position == experimentalHeaderRow || position == debugHeaderRow
-                    || position == backupHeaderRow) {
+            if (position == backupHeaderRow) {
                 return TYPE_HEADER;
-            } else if (position == nagramDividerRow || position == experimentalDividerRow
-                    || position == debugDividerRow || position == etgDividerRow) {
+            } else if (position == backupDividerRow || position == accountsDividerRow) {
                 return TYPE_SHADOW;
-            } else if (position == googleDividerRow || position == glyphDividerRow
-                    || position == bottomDividerRow) {
+            } else if (position == bottomDividerRow) {
                 return TYPE_INFO_PRIVACY;
-            } else if (position == exportEtgRow || position == importEtgRow
-                    || position == resetSettingsRow || position == deleteAccountRow
-                    || position == glyphRow || position == ayuMomentsRow
-                    || position == glassSandboxRow) {
-                return TYPE_TEXT;
+            } else if (position == backupSaveApiKeysRow) {
+                return TYPE_CHECK;
             }
-            return TYPE_CHECK;
+            return TYPE_TEXT;
         }
     }
 }

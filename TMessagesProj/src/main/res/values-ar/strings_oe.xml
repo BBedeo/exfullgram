@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OpenExteraInfo">اجعل التطبيق خاصًا بك حقًا</string>
     <string name="OpenExteraChats">المحادثات</string>
     <string name="AddCommaAfterMention">إضافة فاصلة بعد الإشارة</string>
-    <string name="OpenExteraCategories">الفئات</string>
-    <string name="OpenExteraGeneral">عام</string>
     <string name="OpenExteraAppearance">المظهر</string>
-    <string name="OpenExteraOther">أخرى</string>
     <string name="OpenExteraLinks">الروابط</string>
     <string name="OpenExteraSource">الشيفرة المصدرية</string>
     <string name="QrTitleLink">رابط</string>
@@ -19,7 +15,6 @@
     <string name="QrWifiUnknownNetwork">اسم الشبكة غير موجود في الرمز</string>
     <string name="QrLoginHint">هذا الرمز يسجّل الدخول إلى حساب. استخدم الإعدادات ← الأجهزة ← ربط جهاز سطح المكتب، فهذه الشاشة تتحقق من الرمز وتحمي حسابك.</string>
     <string name="QrLoginConfirm">هذا الرمز يسجّل دخول جهاز جديد إلى حسابك. اسمح بذلك فقط إذا كنت تسجّل الدخول بنفسك على جهازك.</string>
-    <string name="OpenExteraPreferences">تفضيلات ExFullGram</string>
     <string name="OpenExteraDesignSection">التصميم</string>
     <string name="OpenExteraDesigner">الأيقونات والتصميم</string>
     <string name="OpenExteraDesignStudio">استوديو التصميم</string>

@@ -23,7 +23,7 @@ public final class ClassAliases {
             {"com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet", "com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet"},
             {"com.exteragram.messenger.utils.system.SystemUtils", "com.exteragram.messenger.utils.system.SystemUtils"},
             {"com.exteragram.messenger.utils.SystemUtils", "com.exteragram.messenger.utils.system.SystemUtils"},
-            {"com.exteragram.messenger.preferences.MainPreferencesActivity", "app.exteraless.settings.OpenExteraSettingsActivity"},
+            {"com.exteragram.messenger.preferences.MainPreferencesActivity", "org.telegram.ui.SettingsActivity"},
             {"com.exteragram.messenger.preferences.GeneralPreferencesActivity", "app.exteraless.settings.OpenExteraGeneralActivity"},
             {"com.exteragram.messenger.preferences.AppearancePreferencesActivity", "app.exteraless.settings.OpenExteraAppearanceActivity"},
             {"com.exteragram.messenger.preferences.ChatsPreferencesActivity", "app.exteraless.settings.OpenExteraChatsActivity"},

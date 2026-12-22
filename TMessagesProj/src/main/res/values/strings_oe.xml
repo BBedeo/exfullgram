@@ -2,17 +2,13 @@
 <!-- Строки фич, перенесённых из exteraGram. -->
 <resources>
     <string name="OpenExtera" translatable="false">ExFullGram</string>
-    <string name="OpenExteraInfo">Make the client truly yours</string>
 
 
     <string name="OpenExteraChats">Chats</string>
     <string name="AddCommaAfterMention">Add Comma after Mention</string>
 
 
-    <string name="OpenExteraCategories">Categories</string>
-    <string name="OpenExteraGeneral">General</string>
     <string name="OpenExteraAppearance">Appearance</string>
-    <string name="OpenExteraOther">Other</string>
 
     <string name="OpenExteraLinks">Links</string>
     <string name="OpenExteraSource">Source Code</string>
@@ -75,7 +71,6 @@
     <string name="AppIconInfoPremium"><!-- сюда подпись --></string>
     <string name="AppIconInfoTurbo"><!-- сюда подпись --></string>
     <string name="AppIconInfoNox"><!-- сюда подпись --></string>
-    <string name="OpenExteraPreferences">ExFullGram Preferences</string>
     <string name="OpenExteraDesignSection">Design</string>
     <string name="OpenExteraDesigner">Icons and design</string>
     <string name="OpenExteraDesignStudio">Design studio</string>

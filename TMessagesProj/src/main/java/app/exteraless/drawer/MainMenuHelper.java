@@ -44,7 +44,6 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.SettingsActivity;
 import app.exteraless.plugins.ui.PluginsActivity;
-import app.exteraless.settings.OpenExteraSettingsActivity;
 
 import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.WebAppDisclaimerAlert;
@@ -331,9 +330,6 @@ public final class MainMenuHelper {
                 }
                 return new MenuItemInfo(R.drawable.ic_gram, LocaleController.getString(R.string.WalletTitle),
                         () -> fragment.presentFragment(new WalletActivity()), null);
-            case EXTERALESS_SETTINGS:
-                return new MenuItemInfo(R.drawable.exteraless_icon_tile, LocaleController.getString(R.string.OpenExteraPreferences),
-                        () -> fragment.presentFragment(new OpenExteraSettingsActivity()), null);
             case KILL_APP:
                 return new MenuItemInfo(R.drawable.msg_leave, LocaleController.getString(R.string.OEKillApp),
                         () -> killApplication(fragment), null);
@@ -481,7 +477,6 @@ public final class MainMenuHelper {
             case WALLET -> isWalletAvailable(UserConfig.selectedAccount)
                     ? new MenuItemInfo(R.drawable.ic_gram, LocaleController.getString(R.string.WalletTitle), null, null)
                     : null;
-            case EXTERALESS_SETTINGS -> new MenuItemInfo(R.drawable.exteraless_icon_tile, LocaleController.getString(R.string.OpenExteraPreferences), null, null);
             case KILL_APP -> new MenuItemInfo(R.drawable.msg_leave, LocaleController.getString(R.string.OEKillApp), null, null);
             default -> null;
         };

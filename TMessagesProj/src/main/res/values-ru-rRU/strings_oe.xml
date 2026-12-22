@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="OpenExteraInfo">Настройте клиент под себя</string>
 
 
     <string name="OpenExteraChats">Чаты</string>
     <string name="AddCommaAfterMention">Запятая после упоминания</string>
 
 
-    <string name="OpenExteraCategories">Категории</string>
-    <string name="OpenExteraGeneral">Основные</string>
     <string name="OpenExteraAppearance">Оформление</string>
     <string name="RoundVideoShowFps">Отображать частоту кадров</string>
     <string name="RoundVideoShowFpsInfo">Отображать кадры в секунду (FPS) во время записи кружочков.</string>
-    <string name="OpenExteraOther">Ещё</string>
 
     <string name="OpenExteraLinks">Ссылки</string>
     <string name="OpenExteraSource">Исходный код</string>
@@ -32,7 +28,6 @@
     <string name="AppIconNya" translatable="false">Nya</string>
     <string name="AppIconAyu" translatable="false">Ayu</string>
     <string name="AppIconQuack" translatable="false">Quack</string>
-    <string name="OpenExteraPreferences">Настройки ExFullGram</string>
     <string name="OpenExteraDesignSection">Дизайн</string>
     <string name="OpenExteraDesigner">Иконки и дизайн</string>
     <string name="OpenExteraDesignStudio">Студия дизайна</string>

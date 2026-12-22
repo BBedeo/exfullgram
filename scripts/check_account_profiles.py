@@ -17,7 +17,7 @@ def src(relative):
 profiles = src("app/exteraless/settings/AccountSettingsProfiles.java")
 settings = src("app/exteraless/settings/AccountSettingsActivity.java")
 compare = src("app/exteraless/settings/AccountSettingsCompareActivity.java")
-home = src("app/exteraless/settings/OpenExteraSettingsActivity.java")
+home = src("app/exteraless/settings/OpenExteraOtherActivity.java")
 helper = src("tw/nekomimi/nekogram/helpers/SettingsHelper.java")
 launch = src("org/telegram/ui/LaunchActivity.java")
 cloud = src("tw/nekomimi/nekogram/helpers/CloudSettingsHelper.java")

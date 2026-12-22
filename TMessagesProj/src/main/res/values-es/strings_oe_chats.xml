@@ -81,8 +81,8 @@
     <string name="OEChatsPauseRound">Mensajes de video</string>
     <string name="OEChatsAiChat">Chat con IA</string>
     <string name="OEChatsAiChatInfo">Configura servicios, roles e historial</string>
-    <string name="OEChatsChatSettings">Ajustes de chats</string>
-    <string name="OEChatsChatSettingsInfo">Ajustes multimedia, icono de la app y más</string>
+    <string name="OEChatsChatSettings">Gestos, envío y navegador</string>
+    <string name="OEChatsChatSettingsInfo">Deslizar en chats, enviar con Enter, stickers</string>
     <string name="OEStickerSizeSmall">Pequeño</string>
     <string name="OEStickerSizeLarge">Grande</string>
     <string name="OEChatsChannelPosts">Publicaciones de canales</string>
