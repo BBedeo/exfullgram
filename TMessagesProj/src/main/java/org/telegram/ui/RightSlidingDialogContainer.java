@@ -224,7 +224,8 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
             currentFragmentView.setTranslationX((getMeasuredWidth() - AndroidUtilities.dp(getRightPaddingSize())) * (1f - openedProgress));
         }
         if (currentActionBarView != null) {
-            currentActionBarView.setTranslationX(AndroidUtilities.dp(48) * (1f - openedProgress));
+            // glass headers cross-fade in place: a shifted one shows a second back button
+            currentActionBarView.setTranslationX(currentActionBarView.isGlassMode() ? 0 : AndroidUtilities.dp(48) * (1f - openedProgress));
         }
         if (currentFragment != null) {
             currentFragment.setPreviewOpenedProgress(openedProgress);
@@ -240,11 +241,11 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         if (currentFragmentView != null) {
             LayoutParams layoutParams = (LayoutParams) currentFragmentView.getLayoutParams();
             layoutParams.leftMargin = AndroidUtilities.dp(getRightPaddingSize());
-            layoutParams.topMargin = ActionBar.getCurrentActionBarHeight() + stausBarHeight + fragmentViewPadding;
+            layoutParams.topMargin = isUnderHeader() ? 0 : ActionBar.getCurrentActionBarHeight() + stausBarHeight + fragmentViewPadding;
         }
         if (currentActionBarView != null) {
             LayoutParams layoutParams = (LayoutParams) currentActionBarView.getLayoutParams();
-            layoutParams.topMargin = stausBarHeight;
+            layoutParams.topMargin = currentActionBarView.getOccupyStatusBar() ? 0 : stausBarHeight;
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         int size = getMeasuredHeight() + getMeasuredWidth() << 16;
@@ -447,7 +448,8 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
     public void setCurrentTop(int top) {
         currentTop = top;
         if (currentFragmentView != null) {
-            currentFragmentView.setTranslationY(top - currentFragmentView.getTop() + fragmentViewPadding);
+            final int header = isUnderHeader() ? ActionBar.getCurrentActionBarHeight() + (getOccupyStatusbar() ? AndroidUtilities.statusBarHeight : 0) : currentFragmentView.getTop();
+            currentFragmentView.setTranslationY(top - header + fragmentViewPadding);
         }
         if (currentFragmentFullscreenView != null) {
             currentFragmentFullscreenView.setTranslationY(top - currentFragmentFullscreenView.getTop());
@@ -459,6 +461,11 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
     }
 
     abstract boolean getOccupyStatusbar();
+
+    /** The fragment fills the panel up to the top, its list goes under the glass header. */
+    private boolean isUnderHeader() {
+        return currentFragment instanceof TopicsFragment && ((TopicsFragment) currentFragment).hasGlassHeader();
+    }
 
     public void openAnimationStarted(boolean open) {
 

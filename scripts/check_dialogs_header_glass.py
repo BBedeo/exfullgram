@@ -79,6 +79,8 @@ menu_overlay = read(JAVA / "org/telegram/ui/ActionBar/SimpleActionBarMenuOverlay
 item_options = read(JAVA / "org/telegram/ui/Components/ItemOptions.java")
 search_field = read(JAVA / "org/telegram/ui/Components/FragmentSearchField.java")
 dialogs = read(JAVA / "org/telegram/ui/DialogsActivity.java")
+topics = read(JAVA / "org/telegram/ui/TopicsFragment.java")
+side_panel = read(JAVA / "org/telegram/ui/RightSlidingDialogContainer.java")
 popup_window = read(JAVA / "org/telegram/ui/ActionBar/ActionBarPopupWindow.java")
 menu_item = read(JAVA / "org/telegram/ui/ActionBar/ActionBarMenuItem.java")
 menu_sub_item = read(JAVA / "org/telegram/ui/ActionBar/ActionBarMenuSubItem.java")
@@ -200,9 +202,10 @@ checks = {
     ),
     "DialogsActivity wires morphing menu overlay, dynamic blur capture expansion, and synchronized EASE_OUT_QUINT search": (
         "private boolean shouldUseDialogsHeaderGlass()" in dialogs
-        and "actionBar.setupGlass(iBlur3FactoryLiquidGlass, BlurredBackgroundProviderImpl.dialogsHeaderGlass(resourceProvider), false);" in dialogs
+        and "setupHeaderGlass(actionBar, iBlur3FactoryLiquidGlass, iBlur3SourceGlass, iBlur3SourceGlassFrosted, glassEngine," in dialogs
+        and "bar.setupGlass(factory, BlurredBackgroundProviderImpl.dialogsHeaderGlass(resourceProvider), isForum);" in dialogs
         and "actionBar.setCompactGlassTitlePill(true);" in dialogs
-        and "actionBar.setMenuGlass(menuFactory, menuSource);" in dialogs
+        and "bar.setMenuGlass(menuFactory, menuSource);" in dialogs
         and "BlurredBackgroundProviderImpl.dialogsMenuGlass(resourceProvider)" in dialogs
         and "showDialogsOptionsMenu(ItemOptions io)" in dialogs
         and "optionsItem.setDragOpenMenu(true);" in dialogs
@@ -214,6 +217,16 @@ checks = {
         and "checkUi_searchFieldStyle();" in dialogs
         and "getRightSlidingProgress()" in dialogs
         and "(headerGlass && (child instanceof ViewPage || child == searchViewPager))" in dialogs
+    ),
+    "Forum topics: the list goes under a glass header, in the side panel on the glass of the chat list that captures both lists": (
+        "glassHeader = app.exteraless.appearance.LiquidGlassTuning.isActive() && !app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome()" in topics
+        and "parentDialogsActivity.setupPanelHeaderGlass(actionBar, recyclerListView);" in topics
+        and "DialogsActivity.setupHeaderGlass(actionBar, iBlur3FactoryLiquidGlass," in topics
+        and "top += getGlassHeaderHeight();" in topics
+        and "panel.captureUnderHeader(canvas, position, contentView, 255 - searchViewAlpha);" in dialogs
+        and "glassEngine.addScrolledView(list);" in dialogs
+        and "canvas.restoreToCount(saveCount); // the list leaves a save of its own open" in dialogs
+        and "isUnderHeader() ? 0 :" in side_panel
     ),
     "Header glass tames 3x slate over-saturation, preserves continuous crystal menu morph without corner glare artifacts, hover uses directional glass pill, and drag-out dismisses menus per ChatsConfig": (
         "clamp(optHalf / 23.0, 1.0, 3.6)" in header_shader

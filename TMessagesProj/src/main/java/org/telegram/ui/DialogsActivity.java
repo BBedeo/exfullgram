@@ -694,6 +694,43 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return !onlySelect && !inPreviewMode;
     }
 
+    /** Puts a header and its menus on the glass of the given sources. */
+    static void setupHeaderGlass(ActionBar bar, BlurredBackgroundDrawableViewFactory factory, @Nullable GlassSourceRenderNode glass,
+                                 @Nullable GlassSourceRenderNode frosted, GlassEngine engine, IBlur3Capture header,
+                                 Theme.ResourcesProvider resourceProvider, boolean isForum) {
+        bar.setupGlass(factory, BlurredBackgroundProviderImpl.dialogsHeaderGlass(resourceProvider), isForum);
+        bar.setHeaderGlassLens(true);
+        if (frosted != null) {
+            final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(glass != null ? glass : frosted, frosted);
+            menuSource.setHeader(header);
+            final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(menuSource);
+            menuFactory.setLiquidGlassEffectAllowed(true);
+            menuFactory.setOutset(dp(16));
+            menuFactory.setGlassEngine(engine);
+            bar.setMenuGlass(menuFactory, menuSource);
+        }
+        bar.setMenuGlassColorProvider(BlurredBackgroundProviderImpl.dialogsMenuGlass(resourceProvider));
+        bar.setMenuRise(dp(8));
+    }
+
+    boolean hasHeaderGlass() {
+        return shouldUseDialogsHeaderGlass();
+    }
+
+    /** The header of the side panel is over both lists, so it is on the glass of this screen. */
+    void setupPanelHeaderGlass(ActionBar bar, RecyclerListView list) {
+        setupHeaderGlass(bar, iBlur3FactoryLiquidGlass, iBlur3SourceGlass, iBlur3SourceGlassFrosted, glassEngine,
+            (canvas, position) -> Blur3Utils.captureView(bar, canvas, position, (ViewGroup) fragmentView), resourceProvider, true);
+        glassEngine.addScrolledView(list);
+    }
+
+    /** The topics in the side panel while their list goes under the header. */
+    @Nullable
+    private TopicsFragment getGlassHeaderPanel() {
+        final BaseFragment panel = rightSlidingDialogContainer != null ? rightSlidingDialogContainer.getFragment() : null;
+        return panel instanceof TopicsFragment && ((TopicsFragment) panel).hasGlassHeader() ? (TopicsFragment) panel : null;
+    }
+
     private boolean isMaterial3OpaqueHeader() {
         return app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome();
     }
@@ -1186,7 +1223,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateStoriesViewAlpha(storiesAlpha);
             if (dialogsTopFadeView != null) {
                 final float topFadeAlpha = shouldUseDialogsHeaderGlass() && !isMaterial3OpaqueHeader()
-                        ? (1f - Math.min(1f, getRightSlidingProgress()))
+                        ? (getGlassHeaderPanel() != null ? 1f : 1f - Math.min(1f, getRightSlidingProgress()))
                         : 0f;
                 dialogsTopFadeView.setAlpha(topFadeAlpha);
                 dialogsTopFadeView.setVisibility(topFadeAlpha > 0.01f ? View.VISIBLE : View.GONE);
@@ -3838,28 +3875,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setCastShadows(false);
             actionBar.setClipContent(true);
             if (shouldUseDialogsHeaderGlass()) {
-                actionBar.setupGlass(iBlur3FactoryLiquidGlass, BlurredBackgroundProviderImpl.dialogsHeaderGlass(resourceProvider), false);
-                actionBar.setHeaderGlassLens(true);
+                setupHeaderGlass(actionBar, iBlur3FactoryLiquidGlass, iBlur3SourceGlass, iBlur3SourceGlassFrosted, glassEngine, (canvas, position) -> {
+                    if (fragmentView instanceof ContentView) {
+                        ((ContentView) fragmentView).drawHeaderForMenu(canvas);
+                    }
+                }, resourceProvider, false);
                 actionBar.setCompactGlassTitlePill(true);
                 actionBar.setClipContent(false);
                 actionBar.setClipToPadding(false);
-                if (iBlur3SourceGlassFrosted != null) {
-                    final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(
-                        iBlur3SourceGlass != null ? iBlur3SourceGlass : iBlur3SourceGlassFrosted,
-                        iBlur3SourceGlassFrosted);
-                    menuSource.setHeader((canvas, position) -> {
-                        if (fragmentView instanceof ContentView) {
-                            ((ContentView) fragmentView).drawHeaderForMenu(canvas);
-                        }
-                    });
-                    final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(menuSource);
-                    menuFactory.setLiquidGlassEffectAllowed(true);
-                    menuFactory.setOutset(dp(16));
-                    menuFactory.setGlassEngine(glassEngine);
-                    actionBar.setMenuGlass(menuFactory, menuSource);
-                }
-                actionBar.setMenuGlassColorProvider(BlurredBackgroundProviderImpl.dialogsMenuGlass(resourceProvider));
-                actionBar.setMenuRise(dp(8));
                 actionBar.setOnActionModeFactorChangeListener(() -> {
                     checkUi_itemBackButtonVisibility();
                     if (fragmentView != null) {
@@ -4454,22 +4477,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final int searchViewAlpha = searchViewPager != null ? (int) (searchViewPager.getAlpha() * 255) : 0;
 
             for (ViewPage viewPage : viewPages) {
-                if (viewPage != null && viewPage.getVisibility() == View.VISIBLE && viewPage.getAlpha() > 0f) {
+                if (viewPage != null && viewPage.getVisibility() == View.VISIBLE && viewPage.getAlpha() > 0f && searchViewAlpha < 255) {
                     float rp = getRightSlidingProgress();
                     if (viewPage.animationSupportListView != null && rp > 0) {
                         if (!ViewPositionWatcher.computeCoordinatesInParent(viewPage.listView, contentView, tmpPoint)) {
                             return;
                         }
 
-                        canvas.save();
+                        final int saveCount = canvas.save();
                         canvas.clipRect(position);
                         canvas.translate(tmpPoint.x, tmpPoint.y);
                         viewPage.listView.dispatchDraw(canvas);
-                        canvas.restore();
+                        canvas.restoreToCount(saveCount); // the list leaves a save of its own open
                     } else {
                         Blur3Utils.captureRelativeParent(viewPage.listView, canvas, position, viewPage.listView, contentView, 255 - searchViewAlpha);
                     }
                 }
+            }
+            final TopicsFragment panel = getGlassHeaderPanel();
+            if (panel != null) {
+                panel.captureUnderHeader(canvas, position, contentView, 255 - searchViewAlpha);
             }
             if (searchViewPager != null && searchViewPager.getVisibility() == View.VISIBLE && searchViewPager.getAlpha() > 0f) {
                 Blur3Utils.captureRelativeParent(searchViewPager, canvas, position, searchViewPager, contentView, searchViewAlpha);
@@ -7899,8 +7926,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (hasShownSheet()) {
             if (invoked) closeSheet();
             return false;
-        } else if (rightSlidingDialogContainer.hasFragment() && rightSlidingDialogContainer.getFragment().onBackPressed(invoked)) {
-            if (invoked) {
+        } else if (rightSlidingDialogContainer.hasFragment()) {
+            // false: the panel closed its own menu or selection
+            if (rightSlidingDialogContainer.getFragment().onBackPressed(invoked) && invoked) {
                 rightSlidingDialogContainer.finishPreview();
                 if (searchViewPager != null) {
                     searchViewPager.updateTabs();
@@ -15328,7 +15356,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 + dp(30);
 
             int captureBottom = lerp(actionBarHeight, actionBarHeightSearch, animatorSearchVisible.getFloatValue());
-            if (actionBar != null && actionBar.getOpenMenuOverlay() != null) {
+            final TopicsFragment panel = getGlassHeaderPanel();
+            if (actionBar.getOpenMenuOverlay() != null || panel != null && panel.getActionBar().getOpenMenuOverlay() != null) {
                 captureBottom = Math.max(captureBottom, Math.min(Math.max(0, fragmentView.getMeasuredHeight() - additionalList), dp(640)));
             }
             final boolean miniPlayerOnTop = !miniPlayerGlassArea.isEmpty()

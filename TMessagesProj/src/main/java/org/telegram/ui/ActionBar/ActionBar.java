@@ -3797,6 +3797,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int menuBottom = b;
         int menuAlphaInt = 0;
         boolean menuHugsAvatar = false;
+        boolean titleEndsAtMenu = false;
         if (hasMenuBounds) {
             menuLeft = getWidth() - Math.max(s, menuWidth) - p * 2;
             final ChatAvatarContainer avatarContainer = findGlassAvatarContainer();
@@ -3831,6 +3832,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 } else {
                     menuLeft = Math.min(menuLeft, Math.round(cx) - half);
                 }
+                titleEndsAtMenu = !isSearchFieldVisible && searchFactor == 0f;
             }
             if (!menuPillInOverlay) {
                 if (avatarContainer != null && avatarContainer.isAvatarCentered()) {
@@ -3941,7 +3943,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int jellyX = Math.round(dp(3.0f) * titleJelly);
                 final int jellyY = Math.round(-dp(1.4f) * titleJelly);
                 final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
-                final int rightDefault = menuHugsAvatar
+                final int rightDefault = titleEndsAtMenu
                         ? Math.min(getWidth() - rightOffset, menuLeft + p)
                         : getWidth() - rightOffset;
                 final int widthDefault = rightDefault - leftDefault;

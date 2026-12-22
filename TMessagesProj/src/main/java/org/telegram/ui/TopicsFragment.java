@@ -129,11 +129,14 @@ import org.telegram.ui.Components.StickerEmptyView;
 import org.telegram.ui.Components.UnreadCounterTextView;
 import org.telegram.ui.Components.ViewPagerFixed;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.ViewGroupPartRenderer;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
@@ -408,6 +411,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     public View createView(Context context) {
         additionNavigationBarHeight = parentDialogsActivity != null && parentDialogsActivity.hasMainTabs && !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
         additionFloatingButtonOffset = parentDialogsActivity != null && parentDialogsActivity.hasMainTabs && !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp()) : 0;
+        glassHeader = app.exteraless.appearance.LiquidGlassTuning.isActive() && !app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome()
+            && (parentDialogsActivity != null ? parentDialogsActivity.hasHeaderGlass() : !inPreviewMode);
+        glassHeaderHeight = -1;
 
         fragmentView = contentView = new SizeNotifierFrameLayout(context) {
             {
@@ -426,7 +432,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                if (child == actionBar && !isInPreviewMode()) {
+                if (child == actionBar && !isInPreviewMode() && !glassHeader) {
                     int y = (int) (actionBar.getY() + getActionBarFullHeight());
                     getParentLayout().drawHeaderShadow(canvas, (int) (255 * (1f - searchAnimationProgress)), y);
                     if (searchAnimationProgress > 0) {
@@ -456,6 +462,12 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                     bottomOverlayContainer.setPadding(0, 0, 0, navigationBarHeight);
                     ignoreLayout = false;
                 }
+                if (glassHeader && glassHeaderHeight != getGlassHeaderHeight()) {
+                    glassHeaderHeight = getGlassHeaderHeight();
+                    ignoreLayout = true;
+                    checkUi_listViewPadding();
+                    ignoreLayout = false;
+                }
 
                 int actionBarHeight = 0;
                 for (int i = 0; i < getChildCount(); i++) {
@@ -471,7 +483,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                         if (child.getFitsSystemWindows()) {
                             measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0);
                         } else {
-                            measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, actionBarHeight);
+                            measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, glassHeader ? (isBelowGlassHeader(child) ? glassHeaderHeight : 0) : actionBarHeight);
                         }
                     }
                 }
@@ -544,7 +556,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                             case Gravity.TOP:
                             default:
                                 childTop = parentTop + lp.topMargin;
-                                if (!(child instanceof ActionBar) && !isInPreviewMode()) {
+                                if (glassHeader) {
+                                    childTop += isBelowGlassHeader(child) ? glassHeaderHeight : 0;
+                                } else if (!(child instanceof ActionBar) && !isInPreviewMode()) {
                                     childTop += actionBar.getTop() + actionBar.getMeasuredHeight();
                                 }
                         }
@@ -631,8 +645,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundWhite, getResourceProvider());
         actionBar.setAddToContainer(false);
         actionBar.setCastShadows(false);
-        actionBar.setClipContent(true);
-        actionBar.setOccupyStatusBar((!AndroidUtilities.isTablet() || parentLayout != null && parentLayout.isSheet()) && !inPreviewMode);
+        actionBar.setClipContent(!glassHeader);
+        final boolean occupyStatusBar = glassHeader && parentDialogsActivity != null ? parentDialogsActivity.getActionBar().getOccupyStatusBar()
+            : (!AndroidUtilities.isTablet() || parentLayout != null && parentLayout.isSheet()) && !inPreviewMode;
+        actionBar.setOccupyStatusBar(occupyStatusBar);
         if (inPreviewMode) {
             actionBar.setBackgroundColor(Color.TRANSPARENT);
             actionBar.setInterceptTouches(false);
@@ -863,9 +879,13 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
                 }
             });
-            searchItem.setSearchPaddingStart(56);
+            searchItem.setSearchPaddingStart(glassHeader ? 7 : 56);
+            actionBar.setSearchHugsBack(glassHeader);
             searchItem.setSearchFieldHint(getString(R.string.Search));
             EditTextBoldCursor editText = searchItem.getSearchField();
+            if (glassHeader) {
+                editText.setPadding(dp(8), 0, 0, 0);
+            }
             ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
             ThemeBind.hintTextColor(editText, Theme.key_player_time, getResourceProvider());
             ThemeBind.cursorColor(editText, Theme.key_chat_messagePanelCursor, getResourceProvider());
@@ -879,14 +899,32 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         reportSubmenu = other.addSubItem(report, R.drawable.msg_report, getString(R.string.ReportChat));
         deleteChatSubmenu = other.addSubItem(delete_chat_id, R.drawable.msg_leave, getString(R.string.LeaveMegaMenu), themeDelegate);
 
-        avatarContainer = new ChatAvatarContainer(context, this, false, resourceProvider);
-        avatarContainer.getAvatarImageView().setRoundRadius(AndroidUtilities.dp(16));
-        avatarContainer.setOccupyStatusBar((!AndroidUtilities.isTablet() || parentLayout != null && parentLayout.isSheet()) && !inPreviewMode);
+        final boolean centeredTitle = glassHeader && app.exteraless.appearance.AppearanceConfig.iosChatHeader();
+        avatarContainer = new ChatAvatarContainer(context, this, false, resourceProvider) {
+            @Override
+            protected boolean isCentered() {
+                return centeredTitle;
+            }
+        };
+        if (glassHeader) {
+            app.exteraless.appearance.ChatHeaderUiHelper.setupGlassAvatarContainer(avatarContainer);
+        } else {
+            avatarContainer.getAvatarImageView().setRoundRadius(AndroidUtilities.dp(16));
+        }
+        avatarContainer.setOccupyStatusBar(occupyStatusBar);
         avatarContainer.allowDrawStories = getDialogId() < 0;
         avatarContainer.setClipChildren(false);
-        actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 56, 0, 86, 0));
+        actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, glassHeader ? 52 : 56, 0, centeredTitle ? 0 : glassHeader ? 100 : 86, 0));
 
-        if (!openedForSelect) {
+        if (centeredTitle) {
+            // as in a chat, the avatar on the right opens the menu
+            menu.setCenteredTitle(true);
+            other.setForceHidden(true);
+            if (!openedForSelect) {
+                avatarContainer.setAvatarOptionsMenuItem(other);
+                avatarContainer.getAvatarImageView().setOnClickListener(v -> other.performClick());
+            }
+        } else if (!openedForSelect) {
             avatarContainer.getAvatarImageView().setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -913,8 +951,12 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
         };
 
-        iBlur3FactoryLiquidGlass.setSourceRootView(new ViewPositionWatcher(contentView), contentView);
-        iBlur3Capture = new ViewGroupPartRenderer(recyclerListView, parentDialogsActivity != null ? (ViewGroup) parentDialogsActivity.getFragmentView() : contentView, recyclerListView::drawChild);
+        // the capture is in the coordinates of this root, so is the glass
+        final ViewGroup glassRoot = parentDialogsActivity != null ? (ViewGroup) parentDialogsActivity.getFragmentView() : contentView;
+        iBlur3FactoryLiquidGlass.setSourceRootView(new ViewPositionWatcher(contentView), glassRoot);
+        iBlur3Capture = glassHeader && parentDialogsActivity == null
+            ? (canvas, position) -> Blur3Utils.captureRelativeParent(recyclerListView, canvas, position, recyclerListView, contentView, (int) (255 * (1f - searchAnimationProgress)))
+            : new ViewGroupPartRenderer(recyclerListView, glassRoot, recyclerListView::drawChild);
         recyclerListView.addEdgeEffectListener(() -> recyclerListView.postOnAnimation(this::blur3_InvalidateBlur));
 
         SpannableString generalIcon = new SpannableString("#");
@@ -1297,6 +1339,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
         contentView.addView(recyclerListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         ((ViewGroup.MarginLayoutParams) recyclerListView.getLayoutParams()).topMargin = -AndroidUtilities.dp(100);
+        if (glassHeader) {
+            setupGlassHeader(context);
+        }
         floatingButton = new FragmentFloatingButton(getContext(), resourceProvider);
         contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
         floatingButton.setupGlass(iBlur3FactoryLiquidGlass);
@@ -1422,13 +1467,18 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
         ThemeBind.backgroundColor(searchContainer, Theme.key_windowBackgroundWhite, getResourceProvider());
 
-        actionBar.setDrawBlurBackground(contentView);
+        if (!glassHeader) {
+            actionBar.setDrawBlurBackground(contentView);
+        }
 
         getMessagesStorage().loadChatInfo(chatId, true, null, true, false, 0);
 
         topPanelLayout = new DialogsActivityTopPanelLayout(context);
         topPanelLayout.setPadding(dp(11), dp(21), dp(11), dp(21));
-        BlurredBackgroundDrawable topPanelLayoutBackground = iBlur3FactoryLiquidGlass.create(topPanelLayout, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+        BlurredBackgroundDrawable topPanelLayoutBackground = iBlur3FactoryLiquidGlass.create(topPanelLayout, glassHeader
+            ? BlurredBackgroundProviderImpl.dialogsHeaderGlass(resourceProvider)
+            : BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+        topPanelLayoutBackground.setHeaderGlassLens(glassHeader);
         topPanelLayoutBackground.setRadius(dp(24));
         topPanelLayoutBackground.setPadding(dp(7));
         topPanelLayout.setBlurredBackground(topPanelLayoutBackground);
@@ -1521,6 +1571,77 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         return fragmentView;
     }
 
+    private boolean glassHeader;
+    private int glassHeaderHeight;
+    private BlurredBackgroundWithFadeDrawable topFadeDrawable;
+
+    /** The header is glass pills and the list goes under it. */
+    boolean hasGlassHeader() {
+        return glassHeader;
+    }
+
+    private int getGlassHeaderHeight() {
+        return ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+    }
+
+    private boolean isBelowGlassHeader(View child) {
+        return child == topPanelLayout || child == emptyViewContainer || child == fullscreenView;
+    }
+
+    private void setupGlassHeader(Context context) {
+        if (parentDialogsActivity != null) {
+            parentDialogsActivity.setupPanelHeaderGlass(actionBar, recyclerListView);
+        } else {
+            if (iBlur3SourceGlass != null) {
+                iBlur3SourceGlass.setUnderSource(iBlur3SourceColor);
+                iBlur3SourceGlassFrosted.setUnderSource(iBlur3SourceColor);
+            }
+            DialogsActivity.setupHeaderGlass(actionBar, iBlur3FactoryLiquidGlass, iBlur3SourceGlass, iBlur3SourceGlassFrosted, glassEngine,
+                (canvas, position) -> Blur3Utils.captureView(actionBar, canvas, position, contentView), resourceProvider, true);
+        }
+        actionBar.setOnActionModeFactorChangeListener(this::updateGlassTitleVisibility);
+        actionBar.setExtraHeight(dp(6));
+        actionBar.setAllowMenuOverlayFallback(true);
+        actionBar.setMenuOverlayProvider(parentDialogsActivity != null ? parentDialogsActivity::getSimpleMenuOverlay : this::getSimpleMenuOverlay);
+
+        final View topFadeView = new View(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(getGlassHeaderHeight() + dp(12), MeasureSpec.EXACTLY));
+            }
+        };
+        topFadeDrawable = new BlurredBackgroundWithFadeDrawable(new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor).create(topFadeView, null));
+        topFadeDrawable.setFadeHeight(-dp(54), true);
+        topFadeDrawable.setAlpha(225);
+        topFadeView.setBackground(topFadeDrawable);
+        contentView.addView(topFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+    }
+
+    private void updateGlassTitleVisibility() {
+        final float alpha = (1f - searchAnimationProgress) * actionBar.getNormalHeaderFade();
+        avatarContainer.setAlpha(alpha);
+        avatarContainer.setVisibility(alpha > 0f ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private void updateGlassHeaderColors() {
+        BaseFragmentSimpleGlass.applyAdaptiveHeaderColors(actionBar, resourceProvider);
+        avatarContainer.setTitleColors(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        topFadeDrawable.setOverrideFadeColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        topFadeDrawable.invalidateSelf();
+    }
+
+    /** What the panel has under the header, for the glass of the chat list. */
+    void captureUnderHeader(Canvas canvas, RectF position, ViewGroup root, int alpha) {
+        if (alpha <= 0 || !ViewPositionWatcher.computeRectInParent(contentView, root, AndroidUtilities.rectTmp)) {
+            return;
+        }
+        canvas.save();
+        canvas.clipRect(AndroidUtilities.rectTmp);
+        canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        Blur3Utils.captureRelativeParent(recyclerListView, canvas, position, recyclerListView, root, alpha);
+        canvas.restore();
+    }
+
     private void updateTopicsEmptyViewText() {
         if (topicsEmptyView == null || topicsEmptyView.subtitle == null) {
             return;
@@ -1552,9 +1673,13 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         bottomOverlayProgress.setProgressColor(getThemedColor(Theme.key_chat_fieldOverlayText));
         floatingButton.updateColors();
         bottomOverlayContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-        actionBar.setActionModeColor(getThemedColor(Theme.key_windowBackgroundWhite));
-        if (!inPreviewMode) {
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+        if (glassHeader) {
+            updateGlassHeaderColors();
+        } else {
+            actionBar.setActionModeColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            if (!inPreviewMode) {
+                actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+            }
         }
         searchContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
     }
@@ -1609,6 +1734,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             if (topPanelLayout != null) {
                 top += topPanelLayout.getAnimatedHeightWithPadding(dp(14));
             }
+        }
+
+        if (glassHeader) {
+            top += getGlassHeaderHeight();
         }
 
         final int bottom = navigationBarHeight + additionNavigationBarHeight
@@ -2190,8 +2319,12 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         searchAnimationProgress = value;
         updateSearchProgressColors();
         searchProgressColorsApplied = true;
-        avatarContainer.getTitleTextView().setAlpha(1f - value);
-        avatarContainer.getSubtitleTextView().setAlpha(1f - value);
+        if (glassHeader) {
+            updateGlassTitleVisibility();
+        } else {
+            avatarContainer.getTitleTextView().setAlpha(1f - value);
+            avatarContainer.getSubtitleTextView().setAlpha(1f - value);
+        }
         if (searchTabsView != null) {
             searchTabsView.setTranslationY(-AndroidUtilities.dp(16) * (1f - value));
             searchTabsView.setAlpha(value);
@@ -2213,6 +2346,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     }
 
     private void updateSearchProgressColors() {
+        if (glassHeader) {
+            return;
+        }
         int color1 = getThemedColor(Theme.key_actionBarDefaultIcon);
         actionBar.setItemsColor(ColorUtils.blendARGB(color1, getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress), false);
         actionBar.setItemsColor(ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarActionModeDefaultIcon), getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress), true);
@@ -2583,7 +2719,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                 avatarContainer.setTitle(getString(R.string.SelectTopic));
             }
             searchItem.setVisibility(View.GONE);
-            if (avatarContainer != null && avatarContainer.getLayoutParams() != null) {
+            if (avatarContainer != null && avatarContainer.getLayoutParams() != null && !avatarContainer.isAvatarCentered()) {
                 ((ViewGroup.MarginLayoutParams) avatarContainer.getLayoutParams()).rightMargin = AndroidUtilities.dp(searchItem.getVisibility() == View.VISIBLE ? 86 : 40);
             }
             avatarContainer.updateSubtitle();
@@ -4101,6 +4237,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public boolean onBackPressed(boolean invoked) {
+        if (actionBar.isMenuOverlayOpened()) {
+            if (invoked) actionBar.closeMenuOverlay(true);
+            return false;
+        }
         if (!selectedTopics.isEmpty()) {
             if (invoked) clearSelectedTopics();
             return false;
@@ -4157,6 +4297,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public void setPreviewOpenedProgress(float progress) {
+        if (glassHeader) {
+            actionBar.setAlpha(progress);
+            return;
+        }
         if (avatarContainer != null) {
             avatarContainer.setAlpha(progress);
             other.setAlpha(progress);
@@ -4250,6 +4394,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
 
         iBlur3PositionActionBar.set(0, -additionalList, fragmentView.getMeasuredWidth(), actionBar.getMeasuredHeight() + additionalList + additionalSearch );
+        if (glassHeader && parentDialogsActivity == null && this.actionBar.getOpenMenuOverlay() != null) {
+            iBlur3PositionActionBar.bottom = Math.max(iBlur3PositionActionBar.bottom, Math.min(fragmentView.getMeasuredHeight(), dp(640)));
+        }
         boolean hasBottomBlur = parentDialogsActivity != null;
         if (hasBottomBlur) {
             app.exteraless.appearance.MainTabsUiHelper.setBlurBounds(iBlur3PositionMainTabs, fragmentView, navigationBarHeight);
@@ -4314,7 +4461,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     private void updateThemeColorsExtra() {
         try {
-            if (actionBar != null) {
+            if (glassHeader) {
+                updateGlassHeaderColors();
+            } else if (actionBar != null) {
                 actionBar.setActionModeColor(getThemedColor(Theme.key_windowBackgroundWhite));
             }
             if (pullForegroundDrawable != null) {

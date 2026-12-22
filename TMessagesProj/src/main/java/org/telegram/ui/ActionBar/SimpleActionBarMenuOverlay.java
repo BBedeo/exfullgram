@@ -560,7 +560,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int width = MeasureSpec.getSize(widthMeasureSpec), height = MeasureSpec.getSize(heightMeasureSpec);
         setMeasuredDimension(width, height);
-        if (content != null && content.getParent() == this) {
+        if (bar != null && content != null && content.getParent() == this) { // a closed menu keeps its content
             computeStartRect();
             final int maxHeight = pillBelow
                 ? (int) (startRect.bottom - AndroidUtilities.statusBarHeight - dp(16))
@@ -571,7 +571,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        if (content != null && content.getParent() == this) {
+        if (bar != null && content != null && content.getParent() == this) {
             computeStartRect();
             final int w = content.getMeasuredWidth(), h = content.getMeasuredHeight();
             if (pillBelow) {
