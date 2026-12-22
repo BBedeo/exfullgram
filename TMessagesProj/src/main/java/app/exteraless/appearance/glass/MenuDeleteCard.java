@@ -72,7 +72,7 @@ public final class MenuDeleteCard {
                 onOutside, onDelete);
         question.cut = popup.addBottomCard(question.card);
         if (question.cut < 0 && question.compact()) {
-            // a short menu (someone else's message has fewer items): the title alone says what the question asked
+            // a short menu (someone else's message has fewer items): the question alone says what the title does
             question.cut = popup.addBottomCard(question.card);
         }
         if (question.cut < 0) {
@@ -159,14 +159,14 @@ public final class MenuDeleteCard {
         panel.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
-    /** Drops the question under the title and tightens the buttons; false when there is nothing left to drop. */
+    /** Drops the title, never the question: only the question says that the message goes for everyone. */
     private boolean compact() {
         if (titleView == null || warningView == null) {
             return false;
         }
-        panel.removeView(warningView);
-        warningView = null;
-        titleView.setPadding(dp(18), dp(12), dp(18), dp(6));
+        panel.removeView(titleView);
+        titleView = null;
+        warningView.setPadding(dp(18), dp(12), dp(18), dp(6));
         buttons.setPadding(dp(12), dp(4), dp(12), dp(10));
         return true;
     }

@@ -64,9 +64,10 @@ if ask >= 0:
                     "BoostingGiveawayDeleteMsgText"):
         if not 0 <= alerts.rfind(earlier, 0, ask):
             errors.append(f"AlertsCreator: {earlier} must be decided before the menu is asked")
-# someone else's message has a shorter menu: the question drops its second line before falling back to the dialog
-if "question.cut < 0 && question.compact()" not in card or "panel.removeView(warningView)" not in card:
-    errors.append("MenuDeleteCard: a short menu must try the compact question before the dialog")
+# someone else's message has a shorter menu: the card drops its title, never the question («for everyone»)
+if "question.cut < 0 && question.compact()" not in card or "panel.removeView(titleView)" not in card \
+        or "panel.removeView(warningView)" in card:
+    errors.append("MenuDeleteCard: a short menu must drop the title, not the question, before the dialog")
 
 # a menu with two items is shorter than even the compact question: it grows by the difference instead of the dialog
 for needle in ("question.cut = question.growFor();", "card.getMeasuredHeight() - popup.bottomCardRoom()"):
