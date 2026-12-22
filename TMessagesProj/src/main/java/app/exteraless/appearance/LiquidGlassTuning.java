@@ -20,6 +20,11 @@ public final class LiquidGlassTuning {
                 && !isPowerSaverBlocking();
     }
 
+    /** Any glass, Telegram's own or ours: ours may stay on while Power Saving masks the LiteMode flag. */
+    public static boolean isGlassOn() {
+        return LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) || isActive();
+    }
+
     /** The effective style participates in GlassEngine's invalidation state. */
     public static int material() {
         return isActive() ? AppearanceConfig.liquidGlassMaterial() : -1;

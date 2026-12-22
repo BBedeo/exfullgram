@@ -1280,7 +1280,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
 
-            if (shouldDrawBlur) {
+            if (shouldDrawBlur && !GlassTokens.isActive()) {
+                canvas.translate(inset, inset + thisHeight);
+                float fraction = !isPulledDown && !blurView.isUsingRenderNode() && avatarsViewPager.getRealPosition() != 0 ? 1f : (1f - blurSizeFraction);
+                blurView.draw(canvas, this, thisWidth - inset * 2f, thisHeight - inset * 2f, true, fraction, alpha);
+            } else if (shouldDrawBlur) {
                 canvas.translate(inset, inset + thisHeight);
                 float fraction = !isPulledDown && !blurView.isUsingRenderNode() && avatarsViewPager.getRealPosition() != 0 ? 1f : (1f - blurSizeFraction);
                 // fades out early while the photo collapses, otherwise a hard-edged blurred strip lingers behind the buttons
@@ -2281,7 +2285,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final float minLeft = GlassTokens.isActive() ? dp(6f + 46f + 8f) : dp(8f);
             indicatorRect.right = Math.max(minLeft + pillBoxWidth, rightBound);
             indicatorRect.left = indicatorRect.right - pillBoxWidth;
-            final int statusBar = GlassTokens.isActive() ? (actionBar != null && actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) : AndroidUtilities.statusBarHeight;
+            final int statusBar = actionBar != null && actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
             indicatorRect.top = statusBar + dp(15f);
             indicatorRect.bottom = indicatorRect.top + dp(26);
             setPivotX(indicatorRect.centerX());

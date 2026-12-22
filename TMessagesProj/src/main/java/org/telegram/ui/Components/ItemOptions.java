@@ -1997,6 +1997,9 @@ public class ItemOptions {
     }
 
     public static void setGapCollapsedForGlass(View view, boolean collapsed) {
+        if (collapsed && !LiquidGlassTuning.isActive()) {
+            return; // without Liquid Glass the menus keep the separators of their groups
+        }
         if (view instanceof ActionBarPopupWindow.GapView) {
             final ActionBarPopupWindow.GapView gap = (ActionBarPopupWindow.GapView) view;
             gap.setCollapsedForGlass(collapsed);
@@ -2013,7 +2016,7 @@ public class ItemOptions {
     }
 
     public ItemOptions setGapCollapsedForGlass(boolean collapsed) {
-        collapseGapsForGlass = collapsed;
+        collapseGapsForGlass = collapsed && LiquidGlassTuning.isActive();
         if (layout != null) {
             setGapCollapsedForGlass(layout, collapsed);
         }

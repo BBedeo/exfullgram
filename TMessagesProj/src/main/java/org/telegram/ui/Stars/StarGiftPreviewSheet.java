@@ -40,7 +40,6 @@ import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -197,7 +196,7 @@ public class StarGiftPreviewSheet extends BottomSheetWithRecyclerListView {
 
             glassFactory = new BlurredBackgroundDrawableViewFactory(glassSourceRenderNode);
             glassFactory.setLiquidGlassEffectAllowed(true);
-            glassFactory.setOutset(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? dp(8) : dp(48));
+            glassFactory.setOutset(app.exteraless.appearance.LiquidGlassTuning.isGlassOn() ? dp(8) : dp(48));
         } else {
             scrollableViewNoiseSuppressor = null;
             glassSourceRenderNode = null;

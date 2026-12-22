@@ -772,7 +772,8 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         private void drawScrollDownHint(Canvas canvas) {
-            if (bottomCard != null || itemsAlpha <= 0.05f || backScaleX <= 0.1f || backScaleY <= 0.1f
+            if (!app.exteraless.appearance.LiquidGlassTuning.isActive()
+                    || bottomCard != null || itemsAlpha <= 0.05f || backScaleX <= 0.1f || backScaleY <= 0.1f
                     || getMeasuredWidth() <= 0 || getMeasuredHeight() <= 0) {
                 scrollDownHintAlpha = 0f;
                 scrollDownHintLastTime = 0L;

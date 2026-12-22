@@ -2976,7 +2976,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlass, iBlur3SourceGlassFrosted, iBlur3SourceColor);
             iBlur3FactoryLiquidGlass.setLiquidGlassEffectAllowed(true);
-            iBlur3FactoryLiquidGlass.setOutset((LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) || app.exteraless.appearance.LiquidGlassTuning.isActive()) ? dp(8) : dp(48));
+            iBlur3FactoryLiquidGlass.setOutset(app.exteraless.appearance.LiquidGlassTuning.isGlassOn() ? dp(8) : dp(48));
 
             iBlur3FactoryFrostedLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted);
             iBlur3FactoryFrostedLiquidGlass.setLiquidGlassEffectAllowed(true);
@@ -5339,7 +5339,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             BlurredBackgroundWithFadeDrawable fadeDrawable = new BlurredBackgroundWithFadeDrawable(
                     iBlur3FactoryFade.create(chatInputViewsContainer, null));
-            if (!SharedConfig.chatBlurEnabled() || LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
+            if (!SharedConfig.chatBlurEnabled() || app.exteraless.appearance.LiquidGlassTuning.isGlassOn()) {
                 fadeDrawable.setFadeHeight(dp(72), true);
             }
 
@@ -7332,6 +7332,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public void switchToCurrentSelectedMode(boolean animated) {
+        if (animated) {
+            showMainTabsAfterScroll(); // the next folder may be too short to scroll the bar back
+        }
         for (int a = 0; a < viewPages.length; a++) {
             viewPages[a].listView.stopScroll();
         }
@@ -15339,14 +15342,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             boolean hasBottomBlur = false;
             if (hasMainTabs && MainTabsLayout.isBottomNavigationVisible()) {
                 app.exteraless.appearance.MainTabsUiHelper.setBlurBounds(iBlur3PositionMainTabs, fragmentView, navigationBarHeight);
-                iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+                iBlur3PositionMainTabs.inset(0, app.exteraless.appearance.LiquidGlassTuning.isGlassOn() ? 0 : -dp(48));
 
                 hasBottomBlur = true;
             } else if (commentView != null && chatInputViewsContainer != null) {
                 iBlur3PositionMainTabs.set(0,
                     fragmentView.getMeasuredHeight() - calculateListViewPaddingBottom(),
                     fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
-                iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+                iBlur3PositionMainTabs.inset(0, app.exteraless.appearance.LiquidGlassTuning.isGlassOn() ? 0 : -dp(48));
 
                 hasBottomBlur = true;
             }

@@ -55,7 +55,7 @@ public class BlurredBackgroundProviderImpl {
                 if (!checkBlurEnabled(r) || app.exteraless.appearance.MainTabsUiHelper.isMaterial3NavigationBar()) {
                     return m3Surface(r, isDark, 1);
                 }
-                final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
             .setShadowColor(0x20000000, 0x24000000)
@@ -80,7 +80,7 @@ public class BlurredBackgroundProviderImpl {
                 if (!checkBlurEnabled(r)) {
                     return m3Surface(r, isDark, 1);
                 }
-                final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
             .setStrokeColorTop(0x11000000, 0)
@@ -95,7 +95,7 @@ public class BlurredBackgroundProviderImpl {
     private static boolean isHeaderLiquidShaderActive(Theme.ResourcesProvider r) {
         return Build.VERSION.SDK_INT >= 33
             && checkBlurEnabled(r)
-            && (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) || LiquidGlassTuning.isActive());
+            && LiquidGlassTuning.isGlassOn();
     }
 
     public static BlurredBackgroundProvider dialogsHeaderGlass(Theme.ResourcesProvider resourcesProvider) {
@@ -187,7 +187,7 @@ public class BlurredBackgroundProviderImpl {
                         : ColorUtils.blendARGB(colorSubmenu, 0xFFFFFFFF, 0.78f);
                     return ColorUtils.setAlphaComponent(tinted, MathUtils.clamp(Math.round(255f * alpha), isDark ? 24 : 34, isDark ? 115 : 145));
                 }
-                final float baseAlpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.72f : 0.80f;
+                final float baseAlpha = LiquidGlassTuning.isGlassOn() ? 0.72f : 0.80f;
                 final float alpha = LiquidGlassTuning.tintAlphaMenu(isDark, baseAlpha);
                 final int tinted = isDark
                     ? ColorUtils.blendARGB(colorSubmenu, 0xFF1A232E, 0.25f)
@@ -221,7 +221,7 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, r), 255);
                     }
 
-                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -306,7 +306,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider attachMenuSearch(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -343,7 +343,7 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(crystal, MathUtils.clamp(Math.round(255f * alpha), 20, 128));
                     }
 
-                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                     final int colorBg = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -411,7 +411,7 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(crystal, MathUtils.clamp(Math.round(255f * alpha), isDark ? 32 : 42, isDark ? 118 : 140));
                     }
 
-                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                    final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -530,7 +530,7 @@ public class BlurredBackgroundProviderImpl {
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                 }
 
-                final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                final float alpha = LiquidGlassTuning.tintAlpha(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                 final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                 return Theme.multAlpha(colorBg, alpha);
             })
@@ -566,7 +566,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider bulletin(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                final float alpha = LiquidGlassTuning.tintAlphaOverlay(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                final float alpha = LiquidGlassTuning.tintAlphaOverlay(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                 final int colorBg = Theme.getColor(Theme.key_undo_background, r);
                 return Theme.multAlpha(colorBg, alpha);
             })
@@ -582,7 +582,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider hint(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                final float alpha = LiquidGlassTuning.tintAlphaOverlay(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.82f : 0.76f);
+                final float alpha = LiquidGlassTuning.tintAlphaOverlay(isDark, LiquidGlassTuning.isGlassOn() ? 0.82f : 0.76f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = 0xFF282828;
                 return isDark ? Theme.multAlpha(0xFF111111, 0.9f) : solveSrcColor(colorBg, colorTarget, alpha);
@@ -602,7 +602,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider inputFieldShareAlert(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiquidGlassTuning.tintAlphaMenu(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                    final float alpha = LiquidGlassTuning.tintAlphaMenu(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     final int colorTarget = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                     return solveSrcColor(colorBg, colorTarget, alpha);
@@ -618,7 +618,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider photoViewer(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
-                    final float alpha = LiquidGlassTuning.tintAlphaOverlay(isDark, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+                    final float alpha = LiquidGlassTuning.tintAlphaOverlay(isDark, LiquidGlassTuning.isGlassOn() ? 0.85f : 0.76f);
                     final int colorBg = 0xFF000000;
                     final int colorTarget = 0xFF1A1A1A;
                     return 0; // solveSrcColor(colorBg, colorTarget, alpha);

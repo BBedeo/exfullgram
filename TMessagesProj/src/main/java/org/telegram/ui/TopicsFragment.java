@@ -59,7 +59,6 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -4254,7 +4253,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         boolean hasBottomBlur = parentDialogsActivity != null;
         if (hasBottomBlur) {
             app.exteraless.appearance.MainTabsUiHelper.setBlurBounds(iBlur3PositionMainTabs, fragmentView, navigationBarHeight);
-            iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+            iBlur3PositionMainTabs.inset(0, app.exteraless.appearance.LiquidGlassTuning.isGlassOn() ? 0 : -dp(48));
         }
         if (floatingButton != null && floatingButton.getVisibility() == View.VISIBLE && floatingButton.getAlpha() > 0.01f
                 && floatingButton.getWidth() > 0 && floatingButton.getHeight() > 0

@@ -251,7 +251,9 @@ checks = {
                 and "((GapView) view).isCollapsedForGlass()" in popup_window
                 and "((GapView) child).isCollapsedForGlass()" in popup_window
                 and "ItemOptions.setGapCollapsedForGlass(" in menu_overlay
-                and "ItemOptions.setGapBackgroundColor(" not in menu_overlay
+                # with Liquid Glass off the groups keep their upstream separators
+                and "LiquidGlassTuning.isActive()) {\n            ItemOptions.setGapCollapsedForGlass(page, true);" in menu_overlay
+                and "if (collapsed && !LiquidGlassTuning.isActive()) {" in item_options
                 and "collapseGapsForGlass" in item_options
                 and "setGapCollapsedForGlass(" in item_options
                 and "LiquidGlassTuning.isActive()" in item_options

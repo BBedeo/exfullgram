@@ -1449,10 +1449,13 @@ public class ActionBarMenuItem extends FrameLayout {
             popupLayout.setTopView(null);
         }
 
-        if (subMenuFactory != null) {
+        if (subMenuFactory != null && app.exteraless.appearance.LiquidGlassTuning.isActive()) {
             ItemOptions.setGapCollapsedForGlass(popupLayout, true);
         } else {
             ItemOptions.setGapCollapsedForGlass(popupLayout, false);
+            if (subMenuFactory != null) {
+                ItemOptions.setGapBackgroundColor(popupLayout, Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), 0.06f));
+            }
         }
 
         popupWindow = new ActionBarPopupWindow(container, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);

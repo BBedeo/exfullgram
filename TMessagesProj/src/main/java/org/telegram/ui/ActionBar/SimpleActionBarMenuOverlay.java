@@ -393,6 +393,15 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
+    private void styleGaps(ActionBarPopupWindow.ActionBarPopupWindowLayout page) {
+        if (app.exteraless.appearance.LiquidGlassTuning.isActive()) {
+            ItemOptions.setGapCollapsedForGlass(page, true);
+        } else {
+            ItemOptions.setGapCollapsedForGlass(page, false); // glass was turned off since the last open
+            ItemOptions.setGapBackgroundColor(page, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, bar.getMenuResourcesProvider()), 0.06f));
+        }
+    }
+
     private void prepareContent(ActionBarPopupWindow.ActionBarPopupWindowLayout content) {
         content.resetDragHover();
         content.setDragSelectEnabled(true);
@@ -403,7 +412,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         content.setAlpha(1f);
         // the items are out of the view tree while closed: a theme switch since the last open has not reached them
         ThemeBind.updateTree(content, false);
-        ItemOptions.setGapCollapsedForGlass(content, true);
+        styleGaps(content);
         content.updateRadialSelectors();
         final PopupSwipeBackLayout swipeBack = content.getSwipeBack();
         if (swipeBack != null) {
@@ -421,7 +430,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                     // the padding of the popup's background: the rows go to the edges of the glass as on the main page
                     takeOffPopupLook(page, 0);
                     ThemeBind.updateTree(page, false);
-                    ItemOptions.setGapCollapsedForGlass(page, true);
+                    styleGaps(page);
                 }
             }
         }
@@ -659,7 +668,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // from the color of the button's glass (a tinted header) to the menu's
             glassColorsFactor = pillGlass || ownStart ? Utilities.clamp01(m) : 1f;
             // keep mostly crisp optical refraction (like the bottom pill) with only gentle frost for text contrast
-            bar.setMenuGlassFrostedProgress(glassColorsFactor * MENU_FROST);
+            bar.setMenuGlassFrostedProgress(glassColorsFactor * (app.exteraless.appearance.LiquidGlassTuning.isActive() ? MENU_FROST : 1f));
             glass.updateColors();
             // the stroke's width goes over too: the buttons' glass may have thinner or thicker lines than the menu's
             glass.setStrokeWidth(

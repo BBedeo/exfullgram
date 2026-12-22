@@ -33,7 +33,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
@@ -154,7 +153,7 @@ public class BookmarkManagerActivity extends BaseFragment {
             tabsBackgroundSourceFrosted.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
             tabsBackgroundSourceFrosted.setUnderSource(tabsBackgroundSourceColor);
 
-            if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
+            if (app.exteraless.appearance.LiquidGlassTuning.isGlassOn()) {
                 tabsBackgroundSourceGlass = new GlassSourceRenderNode(tabsBackgroundSourceColor);
                 tabsBackgroundSourceGlass.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
                 tabsBackgroundSourceGlass.setUnderSource(tabsBackgroundSourceColor);
@@ -163,7 +162,7 @@ public class BookmarkManagerActivity extends BaseFragment {
                 tabsBackgroundSourceGlass = null;
                 tabsBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(tabsBackgroundSourceFrosted);
             }
-            tabsBackgroundDrawableFactory.setLiquidGlassEffectAllowed(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+            tabsBackgroundDrawableFactory.setLiquidGlassEffectAllowed(app.exteraless.appearance.LiquidGlassTuning.isGlassOn());
         } else {
             scrollableViewNoiseSuppressor = null;
             tabsBackgroundSourceFrosted = null;
@@ -912,7 +911,7 @@ public class BookmarkManagerActivity extends BaseFragment {
 
         blur3PositionActionBar.set(0, -additional, width, actionBarHeight + additional);
         blur3PositionTabs.set(0, topContentOffset, width, topContentOffset + tabsHeight);
-        if (!LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
+        if (!app.exteraless.appearance.LiquidGlassTuning.isGlassOn()) {
             blur3PositionTabs.bottom += dp(48);
         }
 

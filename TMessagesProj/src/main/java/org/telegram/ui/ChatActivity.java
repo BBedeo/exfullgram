@@ -5373,7 +5373,7 @@ public class ChatActivity extends BaseFragment implements
         contentView.setOccupyStatusBar(!inBubbleMode && !isInsideContainer && !inPreviewMode);
 
         actionBar.setupGlass(
-            glassBackgroundDrawableFactoryFrosted,
+            app.exteraless.appearance.LiquidGlassTuning.isActive() ? glassBackgroundDrawableFactoryFrosted : glassBackgroundDrawableFactory,
             BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
             ChatObject.isForum(currentChat));
         actionBar.setHeaderGlassLens(app.exteraless.appearance.LiquidGlassTuning.isActive());
@@ -9974,7 +9974,7 @@ public class ChatActivity extends BaseFragment implements
             .setColorProvider(BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate))
             .setRadius(dp(18))
             .setPadding(dp(7)));
-        topPanelLayout.setHideDividers(themeDelegate != null && themeDelegate.getCurrentTheme() != null && !themeDelegate.getCurrentTheme().showAsDefaultStub);
+        topPanelLayout.setHideDividers(app.exteraless.appearance.LiquidGlassTuning.isActive() && themeDelegate != null && themeDelegate.getCurrentTheme() != null && !themeDelegate.getCurrentTheme().showAsDefaultStub);
 
         if (chatMode == MODE_SEARCH && !isFeedSearch()) {
             animatorSearchResultAsListVisibility.setValue(true, false);
@@ -51163,9 +51163,13 @@ public class ChatActivity extends BaseFragment implements
 
                 if (canDeleteReactions) {
                     final ActionBarPopupWindow.GapView gapView = new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate);
-                    gapView.setColor(Color.TRANSPARENT);
-                    gapView.setDividerVisible(false);
-                    gapView.setCollapsedForGlass(true);
+                    if (app.exteraless.appearance.LiquidGlassTuning.isActive()) {
+                        gapView.setColor(Color.TRANSPARENT);
+                        gapView.setDividerVisible(false);
+                        gapView.setCollapsedForGlass(true);
+                    } else {
+                        gapView.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, themeDelegate), 0.06f));
+                    }
 
                     linearLayout.addView(gapView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
                     View tapAndHoldView = createMenuTextOption(getContext(), themeDelegate, getString(R.string.TapAndHoldToDeleteReaction));
@@ -53826,7 +53830,7 @@ public class ChatActivity extends BaseFragment implements
             contentView.invalidateBackground();
         }
         if (topPanelLayout != null) {
-            topPanelLayout.setHideDividers(themeDelegate != null && themeDelegate.getCurrentTheme() != null && !themeDelegate.getCurrentTheme().showAsDefaultStub);
+            topPanelLayout.setHideDividers(app.exteraless.appearance.LiquidGlassTuning.isActive() && themeDelegate != null && themeDelegate.getCurrentTheme() != null && !themeDelegate.getCurrentTheme().showAsDefaultStub);
             topPanelLayout.updateColors();
         }
         if (suggestEmojiPanel != null) {

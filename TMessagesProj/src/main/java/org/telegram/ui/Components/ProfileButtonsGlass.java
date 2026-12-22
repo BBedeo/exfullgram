@@ -18,6 +18,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import app.exteraless.appearance.LiquidGlassTuning;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
@@ -81,7 +82,7 @@ public final class ProfileButtonsGlass {
         }
     };
 
-    /** As {@link #NO_COLORS} with the hairline rim of the header's buttons, so the lens has its edge. */
+    /** As {@link #NO_COLORS} with the hairline rim of the header's buttons, so the lens has its edge. No lens, no rim. */
     public static final BlurredBackgroundColorProvider RIM_COLORS = new BlurredBackgroundColorProvider() {
         @Override
         public int getShadowColor() {
@@ -95,12 +96,12 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
-            return 0x20FFFFFF;
+            return LiquidGlassTuning.isGlassOn() ? 0x20FFFFFF : 0;
         }
 
         @Override
         public int getStrokeColorBottom() {
-            return 0x14FFFFFF;
+            return LiquidGlassTuning.isGlassOn() ? 0x14FFFFFF : 0;
         }
     };
 
