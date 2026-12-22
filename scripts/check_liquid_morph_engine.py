@@ -253,10 +253,11 @@ def main() -> int:
         "SEARCH_FIELD_MAX_DELTA",
         "normalHeaderFadeOut(",
         "opticalBevelPx(",
-        "pairBridgeRadius(",
+        "GlassMorphMath.bridgeRadius(",
+        "GlassMorphMath.emergeSeedAnchor(",
+        "GlassMorphMath.contentAlpha(",
         "emergeAnchorKey",
         "leftCompanionsSubmerged",
-        "slideLeaderKey",
         "findNearestSettledVisibleSlot(",
         "actionModeItemMarginPx(",
         "replacedSwap",
@@ -268,11 +269,16 @@ def main() -> int:
         "replacedOutgoingIconBlurDp(",
         "replacedIncomingIconBlurDp(",
         "REPLACED_SWAP_RECOIL_KICK",
-        "dynamicDropIconAlpha(",
+        "iconBlurDp(",
         "absentAnchorPhase(",
-        "DYNAMIC_GHOST_DAMPING",
+        "ACTION_MODE_PITCH_DP",
     ):
         need(hdr_logic, token, f"HeaderGlassMorphLogic missing {token}")
+    # the layout follows the engine: no curves of the header's own
+    for forbidden in ("pairBridgeRadius", "dropTravelU", "dropRadiusScale", "leftCompanionProgress",
+                      "dynamicDropIconAlpha", "DYNAMIC_"):
+        if forbidden in hdr_logic:
+            errors.append(f"HeaderGlassMorphLogic must use the curves of GlassMorphMath, not {forbidden}")
     for forbidden in ("import android.", "LocaleController.isRTL"):
         if forbidden in hdr_logic:
             errors.append(f"HeaderGlassMorphLogic must not contain {forbidden}")
@@ -288,7 +294,7 @@ def main() -> int:
         "drawMergedRight(",
         "onOverlayOpened(",
         "onOverlayClosed(",
-        "hasActionModeRightAnchor(",
+        "getMenuPillRadius(",
         "invalidateActionModeContainer(",
         "getRightActionModePillAlpha(",
         "onActionModeLayout(",
@@ -300,7 +306,7 @@ def main() -> int:
         "getActionModeChildTranslateX(",
         "getActionModeChildLayerBounds(",
         "drawActionModeTransientIcons(",
-        "syncReplacedIconBlurs(",
+        "syncIconBlurs(",
         "clearAllIconBlurs(",
         "TransientIconBlurHost",
         "getNormalHeaderFade(",
@@ -332,7 +338,12 @@ def main() -> int:
         "displacedNeighborHasZeroFrameZeroTeleportAndGlidesSynchronouslyWithInsertedAndRemovedSlot",
         "sameFrameVisibilityChurnAndSimultaneousInsertNeverBloatOrClumpSelectBetween",
         "localDynamicSwapIsolatesStationaryButtonsFromMerge",
-        "pairBridgeRadiusPreservesSandboxParityAndFormsCleanConcaveNeckOnTightRows",
+        "singleDropKeepsTheSandboxNeckOnTightRows",
+        "fanNeckNeverBreaksWhileNeighboursOverlap",
+        "singleDropRunsOnThePresetSpring",
+        "ghostRunsOnThePresetSpringAndKicksItsNeighbour",
+        "fanAnchorBudsAndItsGlassBreathes",
+        "buttonPitchLeavesTheSandboxGap",
         "leftClusterMatchesSwelledAnchorDiameterZeroesExtSlotsAndReleasesImmediatelyOnSubmerge",
         "actionModeMarginStaysConstantForOneToFiveButtonsAndZeroJumpOnNarrowSqueeze",
         "chatOneToTwoAndTwoToOneCyclesHaveZeroJumpLiquidMotionAndImmediateStart",
@@ -351,7 +362,7 @@ def main() -> int:
         "headerMorph.setActionModeMorphEnabled(true);",
         "headerMorph.onOverlayOpened();",
         "headerMorph.onOverlayClosed();",
-        "hasActionModeRightAnchor()",
+        "getMenuPillRadius()",
         "headerMorph.onActionModeShow(",
         "headerMorph.onActionModeHide(",
         "onActionModeLayout(",

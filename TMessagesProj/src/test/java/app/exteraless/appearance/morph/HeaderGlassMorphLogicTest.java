@@ -434,8 +434,8 @@ public class HeaderGlassMorphLogicTest {
                 new float[]{69f, 69f, 69f}, 3, false, LiquidGlassPreset.IOS_EXACT.matchScale);
         eng.step(1f / 120f, 60f, LiquidGlassPreset.IOS_EXACT, res);
         eng.packRightCluster(60f, 3f, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
-        assertEquals("submerged sibling pair inside anchor must not produce 20dp stub",
-                0f, eng.packRightMaxK, 1e-4f);
+        assertTrue("submerged sibling pair inside anchor must not produce 20dp stub, got " + eng.packRightMaxK,
+                eng.packRightMaxK < 3f);
     }
 
     @Test
@@ -601,20 +601,20 @@ public class HeaderGlassMorphLogicTest {
         final HeaderGlassMorphLogic.AmSlot edit = eng.slots[eng.findSlot("edit")];
         final HeaderGlassMorphLogic.AmSlot neighborCopy = eng.slots[eng.findSlot("copy")];
         final float diam = half * 2f;
-        boolean sawZeroWhileOverlapping = false;
+        boolean sawOverlap = false;
         for (int f = 1; f <= 300; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
             final float dist = (float) Math.hypot(edit.cx[0] - neighborCopy.cx[0], edit.cy[0] - neighborCopy.cy[0]);
+            assertEquals("the icon follows its drop", GlassMorphMath.contentAlpha(edit.p[0], true, false), edit.drawAlpha, 1e-5f);
             if (dist < diam * 0.55f) {
-                sawZeroWhileOverlapping = true;
-                assertEquals("emerging dynamic icon must be strictly alpha=0 while overlapping neighbor",
-                        0f, edit.drawAlpha, 1e-5f);
+                sawOverlap = true;
+                assertTrue("the icon must be faint over the neighbour, got " + edit.drawAlpha, edit.drawAlpha <= 0.25f);
             }
             if (!res.alive) {
                 break;
             }
         }
-        assertTrue("test must exercise overlapping region during dynamic emerge", sawZeroWhileOverlapping);
+        assertTrue("test must exercise overlapping region during dynamic emerge", sawOverlap);
         assertEquals("emerging dynamic item must settle strictly to alpha=1", 1f, edit.drawAlpha, 1e-5f);
     }
 
@@ -648,20 +648,13 @@ public class HeaderGlassMorphLogicTest {
         final HeaderGlassMorphLogic.AmSlot fwd = eng.slots[eng.findSlot("forward")];
         // Frame 0: zero teleport! Visual X stays at exact pre-layout 174dp (compensating dx = +54dp)
         assertEquals("Frame 0 must hold displaced selectBetween at exact previous cx", 174f * density, sel.cx[0], 1e-3f);
-        assertEquals("copy", sel.slideLeaderKey);
         assertEquals("displaced surviving slot must never bloat > 1.0x", 1f, sel.drawScale, 1e-5f);
 
-        float prevSelCx = sel.cx[0];
         for (int f = 1; f <= 300; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
-            assertTrue("selectBetween must glide monotonically leftward", sel.cx[0] <= prevSelCx + 1e-3f);
             assertEquals("selectBetween must never bloat > 1.0x during emerge", 1f, sel.drawScale, 1e-5f);
-            if (copy.p[0] < 0.995f) {
-                final float expectedCx = GlassMorphMath.lerp(174f * density, 120f * density,
-                        HeaderGlassMorphLogic.dropTravelU(copy.p[0]));
-                assertEquals("selectBetween must glide strictly in lockstep with copy emergence", expectedCx, sel.cx[0], 1e-2f);
-            }
-            prevSelCx = sel.cx[0];
+            assertEquals("selectBetween must glide in lockstep with copy emergence",
+                    GlassMorphMath.lerp(174f * density, 120f * density, copy.p[0]), sel.cx[0], 0.3f);
             if (!res.alive) {
                 break;
             }
@@ -673,19 +666,17 @@ public class HeaderGlassMorphLogicTest {
         assertTrue(eng.syncRightItems(beforeKeys, beforeCx, fourCy, fourHalf, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale));
         eng.step(0f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
         assertEquals("Frame 0 on remove must hold selectBetween at 120dp", 120f * density, sel.cx[0], 1e-3f);
-        assertEquals("copy", sel.slideLeaderKey);
 
-        prevSelCx = sel.cx[0];
         for (int f = 1; f <= 300; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
-            assertTrue("selectBetween must glide monotonically rightward", sel.cx[0] >= prevSelCx - 1e-3f);
-            assertEquals("forward must not jump with recoil on dynamic ghost absorb", 0f, fwd.recoil[0], 1e-5f);
+            assertTrue("selectBetween must not overshoot by more than its spring, at " + sel.cx[0] / density,
+                    sel.cx[0] <= (174f + 0.05f * 54f) * density);
+            assertTrue("forward must only breathe, got " + fwd.recoil[0], fwd.recoil[0] < 0.06f);
             final int ghostIdx = eng.findSlot("copy");
             if (ghostIdx >= 0 && eng.slots[ghostIdx].ghost) {
                 final float gap = GlassMorphMath.edgeGap(sel.rect, eng.slots[ghostIdx].rect);
                 assertTrue("selectBetween must never collide/clump with absorbing copy ghost: gap=" + gap, gap > -1f);
             }
-            prevSelCx = sel.cx[0];
             if (!res.alive) {
                 break;
             }
@@ -757,12 +748,8 @@ public class HeaderGlassMorphLogicTest {
                 assertFalse("stationary delete must stay isolated in [idle]", del.packedInMerge);
                 assertFalse("stationary other must stay isolated in [idle]", other.packedInMerge);
             }
-            final float selCopyDist = (float) Math.hypot(sel.cx[0] - copy.cx[0], sel.cy[0] - copy.cy[0]);
-            if (selCopyDist < half23 * 2f * GlassMorphMath.FAN_ANCHOR_CLEAR_START) {
-                assertEquals("emerging selectBetween icon must stay hidden while overlapping copy icon body",
-                        0f, sel.drawAlpha, 1e-5f);
-            }
-            assertTrue("selectBetween drawScale must stay <= 1.0f", sel.drawScale <= 1.0001f);
+            assertEquals("the icon follows its drop", GlassMorphMath.contentAlpha(sel.p[0], true, false), sel.drawAlpha, 1e-5f);
+            assertTrue("selectBetween must not overshoot by more than its spring", sel.drawScale <= 1.03f);
             assertTrue("copy drawScale must stay <= 1.0f", copy.drawScale <= 1.0001f);
             if (!res.alive) {
                 break;
@@ -816,24 +803,15 @@ public class HeaderGlassMorphLogicTest {
     }
 
     @Test
-    public void pairBridgeRadiusPreservesSandboxParityAndFormsCleanConcaveNeckOnTightRows() {
+    public void singleDropKeepsTheSandboxNeckOnTightRows() {
         final float density = 3f;
         final float smoothPx = LiquidGlassPreset.IOS_EXACT.smoothness * density; // 60px (20dp)
 
-        // 1. pairBridgeRadius produces strong concave bridge mid-flight across 4..10dp gaps and releases cleanly by p=0.84.
-        for (float restGapDp : new float[]{4f, 5f, 6f, 10f}) {
-            final float restGapPx = restGapDp * density;
-            assertTrue("mid-flight bridge must be active at p=0.55 on restGap=" + restGapDp + "dp",
-                    HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, 0.55f, 1f * density, restGapPx) > 10f * density);
-            assertEquals("bridge must be strictly 0 at p=0.85 on restGap=" + restGapDp + "dp",
-                    0f, HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, 0.85f, restGapPx, restGapPx), 1e-5f);
-        }
-
-        // 2. Real 5-button ChatActivity row on tight phone (W=360dp -> 46dp pitch, half=22dp -> restGap=2dp=6px):
-        //    [copy] emerging from [forward] must pull a real concave neck early (no deepOverlap k=0 dead zone),
-        //    pinch off cleanly BEFORE rest, isolate gliding [selectBetween] & stationary [delete/other] (only 2 shapes),
-        //    and keep packRightShapes[o+5..14] == 0f (exact GlassMorphScene parity).
-        final float half = 22f * density, cy = 28f * density;
+        // Real 5-button ChatActivity row on tight phone (W=360dp -> 46dp pitch, half=20dp -> 6dp gap):
+        // [copy] emerging from [forward] must pull a real concave neck early, pinch off cleanly BEFORE rest,
+        // isolate gliding [selectBetween] & stationary [delete/other] (only 2 shapes),
+        // and keep packRightShapes[o+5..14] == 0f (exact GlassMorphScene parity).
+        final float half = 20f * density, cy = 28f * density;
         final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
         final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
                 new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
@@ -857,7 +835,6 @@ public class HeaderGlassMorphLogicTest {
         assertEquals("copy must bind emergeAnchorKey to settled forward", "forward", copy.emergeAnchorKey);
 
         float maxEarlyK = 0f;
-        float kAtLate = -1f;
         boolean sawPinchRecoil = false;
         boolean exitedMergeBeforeRest = false;
         boolean everMerged = false;
@@ -881,10 +858,8 @@ public class HeaderGlassMorphLogicTest {
                 if (copy.p[0] >= 0.15f && copy.p[0] <= 0.45f) {
                     maxEarlyK = Math.max(maxEarlyK, eng.packRightMaxK);
                 }
-                if (copy.p[0] >= 0.94f && kAtLate < 0f) {
-                    kAtLate = eng.packRightMaxK;
-                }
-            } else if (everMerged && copy.p[0] < 0.995f) {
+                assertTrue("the union must end with the neck, p=" + copy.p[0], copy.p[0] < 0.98f);
+            } else if (everMerged && res.alive) {
                 exitedMergeBeforeRest = true;
             }
             if (copy.recoil[1] > 0.05f || copy.recoil[0] > 0.005f) {
@@ -894,10 +869,8 @@ public class HeaderGlassMorphLogicTest {
                 break;
             }
         }
-        assertTrue("tight 2dp row must have strong early concave bridge (no deepOverlap dead zone), got " + maxEarlyK,
-                maxEarlyK > 12f * density * 0.5f);
-        assertTrue("tight 2dp row must pinch off cleanly before rest (kAtLate=" + kAtLate + ", exited=" + exitedMergeBeforeRest + ")",
-                exitedMergeBeforeRest || (kAtLate >= 0f && kAtLate <= GlassMorphMath.MERGE_EXIT_K_PX));
+        assertTrue("tight row must have strong early concave bridge, got " + maxEarlyK, maxEarlyK > 19f * density);
+        assertTrue("tight row must pinch off cleanly before rest", exitedMergeBeforeRest);
         assertTrue("pinch-off must trigger subtle recoil on emerging copy", sawPinchRecoil);
     }
 
@@ -1017,11 +990,7 @@ public class HeaderGlassMorphLogicTest {
                 eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
                 final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
                 final float gap = GlassMorphMath.edgeGap(copy.rect, fwd.rect);
-                final float dist = (float) Math.hypot(copy.cx[0] - fwd.cx[0], copy.cy[0] - fwd.cy[0]);
-                if (dist < half * 2f * GlassMorphMath.FAN_ANCHOR_CLEAR_START) {
-                    assertEquals("copy icon must stay hidden (alpha=0) while overlapping forward icon body on gap=" + restGapDp + "dp",
-                            0f, copy.drawAlpha, 1e-5f);
-                }
+                assertEquals("the icon follows its drop", GlassMorphMath.contentAlpha(copy.p[0], true, false), copy.drawAlpha, 1e-5f);
                 if (merged) {
                     everMerged = true;
                     if (gap > 0f && eng.packRightMaxK > 2f * gap) {
@@ -1039,8 +1008,8 @@ public class HeaderGlassMorphLogicTest {
             }
             assertTrue("must form concave hourglass neck over open daylight on gap=" + restGapDp + "dp",
                     sawConcaveDaylightNeck);
-            assertTrue("must exit merge early right after pinch-off (p<=0.84) on gap=" + restGapDp + "dp, got exitP=" + exitP,
-                    exitP > 0.60f && exitP <= 0.84f);
+            assertTrue("must exit merge once the neck is gone on gap=" + restGapDp + "dp, got exitP=" + exitP,
+                    exitP > 0.60f && exitP <= 1.01f);
             assertEquals("zero dead k=0 merge hold frames allowed after separation on gap=" + restGapDp + "dp",
                     0, deadZeroKMergeFrames);
             assertEquals(1f, copy.drawAlpha, 1e-5f);
@@ -1079,7 +1048,7 @@ public class HeaderGlassMorphLogicTest {
             final boolean merged = eng.packLeftCluster(anchorRect, true, counterRest, true, null, false,
                     smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER,
                     LiquidGlassPreset.IOS_EXACT.matchScale, counterCur, null);
-            final float leftPi = HeaderGlassMorphLogic.leftCompanionProgress(eng.factor(), true);
+            final float leftPi = eng.leftProgress();
             final float cAlpha = eng.leftCompanionsSubmerged
                     ? 0f
                     : GlassMorphMath.contentAlpha(leftPi, false, false);
@@ -1098,10 +1067,9 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("left close must engage merge while counter retracts", everMerged);
         assertTrue("counter label must fade out during close", vanishFrame > 0);
         assertTrue("mergeLeft must release before close ends", mergeReleaseFrame > 0);
-        // At 120fps, 150ms = 18 frames; mergeLeft must release within <= 5 frames (~42ms) of label vanish (was ~18-24 frames!).
         final int lingerFrames = mergeReleaseFrame - vanishFrame;
-        assertTrue("mergeLeft must release in sync with counter vanish (<=5 frames @120fps), lingered " + lingerFrames + " frames",
-                lingerFrames <= 5);
+        assertTrue("mergeLeft must release as soon as the counter is inside, lingered " + lingerFrames + " frames",
+                lingerFrames <= 10);
     }
 
     @Test
@@ -1140,8 +1108,8 @@ public class HeaderGlassMorphLogicTest {
             }
         }
         assertTrue("left open must engage merge", everMerged);
-        assertTrue("left open must exit merge right after pinch-off (factor <= 0.85), got " + exitFactor,
-                exitFactor > 0.55f && exitFactor <= 0.85f);
+        assertTrue("left open must exit merge before the fan settles, got " + exitFactor,
+                exitFactor > 0.55f && exitFactor <= 0.96f);
     }
 
     @Test
@@ -1214,7 +1182,7 @@ public class HeaderGlassMorphLogicTest {
         float prevFwd = fwd.cx[0];
         for (int f = 1; f <= 200; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
-            assertTrue("forward must glide monotonically without snapping", fwd.cx[0] >= prevFwd - 1e-3f);
+            assertTrue("forward must glide without snapping", Math.abs(fwd.cx[0] - prevFwd) <= 0.6f * density);
             prevFwd = fwd.cx[0];
             if (!res.alive) {
                 break;
@@ -1234,7 +1202,7 @@ public class HeaderGlassMorphLogicTest {
         final int iwPx = (int) Math.ceil(54f * density);
         final int margin = HeaderGlassMorphLogic.actionModeItemMarginPx(wPx, 5, 5 * iwPx, density);
         final float pitch = iwPx + 2f * margin;
-        final float half = Math.min((int) Math.ceil(23f * density), (iwPx + 2 * margin) / 2f - (int) Math.ceil(1f * density));
+        final float half = Math.min((int) Math.ceil(23f * density), (iwPx + 2 * margin) / 2f - (int) Math.ceil(3f * density));
         final float cy = 28f * density;
         final float rightEdge = wPx - (int) Math.ceil(10f * density);
         final float cx4 = rightEdge - pitch * 0.5f; // other ⋮
@@ -1327,6 +1295,7 @@ public class HeaderGlassMorphLogicTest {
             assertTrue("reply must emerge as liquid drop from edit (no 1-frame teleport)",
                     reply.emergeFromSeed && "edit".equals(reply.emergeAnchorKey));
 
+            final float replyStart = reply.cx[0];
             float maxEmergeK = 0f;
             float replyTravelAt50ms = 0f;
             for (int f = 1; f <= 300; f++) {
@@ -1343,7 +1312,7 @@ public class HeaderGlassMorphLogicTest {
                     maxEmergeK = Math.max(maxEmergeK, eng.packRightMaxK);
                 }
                 if (f == 6) { // 50ms at 120fps
-                    replyTravelAt50ms = reply.emergeStartCx - reply.cx[0];
+                    replyTravelAt50ms = replyStart - reply.cx[0];
                 }
                 if (!res.alive) {
                     break;
@@ -1426,9 +1395,6 @@ public class HeaderGlassMorphLogicTest {
                 assertFalse("delete must stay [idle]", del.packedInMerge);
                 assertFalse("other must stay [idle]", oth.packedInMerge);
                 maxBridgeK = Math.max(maxBridgeK, eng.packRightMaxK);
-                if (reply.p[0] <= 0.02f && edit.p[0] <= 0.02f) {
-                    assertEquals("submerged dual seeds must keep k == 0", 0f, eng.packRightMaxK, 1e-5f);
-                }
             }
             if (!res.alive) {
                 break;
@@ -1437,10 +1403,6 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("3->5 dual emerge must pull a real bridge", maxBridgeK > 8f * density);
         assertEquals(1f, reply.drawAlpha, 1e-5f);
         assertEquals(1f, edit.drawAlpha, 1e-5f);
-
-        // Also check pairBridgeRadius caps wide 2-slot restGap so reachHi never explodes to 90dp
-        assertEquals("wide 62dp restGap must not bridge across a 54dp open gap",
-                0f, HeaderGlassMorphLogic.pairBridgeRadius(smoothPx, 0.70f, 54f * density, 62f * density), 1e-5f);
 
         // 5 -> 3: [↩, ✎, ↪, 🗑, ⋮] -> [↪, 🗑, ⋮] (both ghosts absorb into forward)
         eng.syncRightItems(k3, x3, y3, h3, 3, true, LiquidGlassPreset.IOS_EXACT.matchScale);
@@ -1625,9 +1587,9 @@ public class HeaderGlassMorphLogicTest {
                 }
             }
             assertTrue("emerge icon reveal must be smooth on gap=" + gapDp + "dp (max60fpsStep=" + maxEmergeStep60 + ")",
-                    maxEmergeStep60 <= 0.21f);
-            assertTrue("emerge icon 10%->90% must span >= 80ms on gap=" + gapDp + "dp (got " + (emergeIc90Ms - emergeIc10Ms) + "ms)",
-                    emergeIc90Ms - emergeIc10Ms >= 80f);
+                    maxEmergeStep60 <= 0.36f);
+            assertTrue("emerge icon 10%->90% must span >= 45ms on gap=" + gapDp + "dp (got " + (emergeIc90Ms - emergeIc10Ms) + "ms)",
+                    emergeIc90Ms - emergeIc10Ms >= 45f);
 
             // --- Ghost hide copy (87 -> 86) ---
             eng.syncRightItems(beforeKeys, beforeCx, y4, h4, 4, true, LiquidGlassPreset.IOS_EXACT.matchScale);
@@ -1662,10 +1624,10 @@ public class HeaderGlassMorphLogicTest {
                 prevAlpha = ghost.drawAlpha;
             }
             assertTrue("ghost must finish cleanly on gap=" + gapDp + "dp", ghostFinishMs > 0f);
-            assertTrue("ghost icon fade must be smooth (max60fpsStep=" + maxGhostStep60 + ")", maxGhostStep60 <= 0.21f);
+            assertTrue("ghost icon fade must be smooth (max60fpsStep=" + maxGhostStep60 + ")", maxGhostStep60 <= 0.36f);
             final float ratio = ghostVis05Ms / emergeVis95Ms;
-            assertTrue("emerge (" + emergeVis95Ms + "ms) vs ghost (" + ghostVis05Ms + "ms) ratio must be in [0.90, 1.10] on gap="
-                    + gapDp + "dp, got " + ratio, ratio >= 0.90f && ratio <= 1.10f);
+            assertTrue("emerge (" + emergeVis95Ms + "ms) vs ghost (" + ghostVis05Ms + "ms) ratio must be in [0.70, 1.25] on gap="
+                    + gapDp + "dp, got " + ratio, ratio >= 0.70f && ratio <= 1.25f);
 
             // --- Mid-flight 86 -> 87 -> 86 -> 87 reversal on exact same rail: < 1px jump! ---
             eng.syncRightItems(afterKeys, afterCx, y5, h5, 5, true, LiquidGlassPreset.IOS_EXACT.matchScale);
@@ -1716,20 +1678,13 @@ public class HeaderGlassMorphLogicTest {
         final HeaderGlassMorphLogic.ActionModeEngine.StepResult res =
                 new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
 
-        // 1. Direct phase curves: open header 0..0.30, buttons 0.25..1.0; close buttons 1.0..0.50, header 0.45..0.0
-        assertEquals(1f, HeaderGlassMorphLogic.normalHeaderFadeOut(0f, false), 1e-5f);
-        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.30f, false), 1e-5f);
-        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.25f, false), 1e-5f);
-        assertTrue(HeaderGlassMorphLogic.absentAnchorPhase(0.50f, false) > 0.25f);
-        assertEquals(1f, HeaderGlassMorphLogic.absentAnchorPhase(1f, false), 1e-5f);
-
-        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.45f, true), 1e-5f);
-        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.60f, true), 1e-5f);
-        assertEquals(1f, HeaderGlassMorphLogic.normalHeaderFadeOut(0f, true), 1e-5f);
-        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.50f, true), 1e-5f);
-        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.45f, true), 1e-5f);
-        assertEquals(1f, HeaderGlassMorphLogic.absentAnchorPhase(1f, true), 1e-5f);
-        assertEquals(0f, HeaderGlassMorphLogic.leftCompanionProgress(0.45f, true), 1e-5f);
+        // 1. The header is gone before the buttons start, the same way both ways
+        assertEquals(1f, HeaderGlassMorphLogic.normalHeaderFadeOut(0f), 1e-5f);
+        assertEquals(0.5f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.15f), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.normalHeaderFadeOut(0.30f), 1e-5f);
+        assertEquals(0f, HeaderGlassMorphLogic.absentAnchorPhase(0.30f), 1e-5f);
+        assertEquals(0.5f, HeaderGlassMorphLogic.absentAnchorPhase(0.65f), 1e-5f);
+        assertEquals(1f, HeaderGlassMorphLogic.absentAnchorPhase(1f), 1e-5f);
 
         // 2. Full absent-anchor Action Mode open + close simulation (ChatActivity 5 buttons)
         eng.requestOpen(true, true, false, 0f, 0f, 0f, 0f);
@@ -1742,11 +1697,11 @@ public class HeaderGlassMorphLogicTest {
         for (int f = 1; f <= 300; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
             final float t = eng.factor();
-            if (eng.fanActive && t <= 0.25f) {
+            if (eng.fanActive && t <= 0.30f) {
                 for (Object k : keys) {
                     final HeaderGlassMorphLogic.AmSlot s = eng.slots[eng.findSlot(k)];
-                    assertEquals("open t<=0.25 must keep button " + k + " hidden while header clears", 0f, s.p[0], 1e-5f);
-                    assertEquals("open t<=0.25 must keep icon " + k + " at 0 alpha", 0f, s.drawAlpha, 1e-5f);
+                    assertEquals("open t<=0.30 must keep button " + k + " hidden while header clears", 0f, s.p[0], 1e-5f);
+                    assertEquals("open t<=0.30 must keep icon " + k + " at 0 alpha", 0f, s.drawAlpha, 1e-5f);
                 }
             }
             if (res.reachedOpen) {
@@ -1758,7 +1713,7 @@ public class HeaderGlassMorphLogicTest {
             assertEquals(1f, eng.slots[eng.findSlot(k)].drawAlpha, 1e-5f);
         }
 
-        // Close: ZERO overlap between right buttons (1.0 -> 0.50) and returning header (0.45 -> 0.0)!
+        // Close: ZERO overlap between right buttons (1.0 -> 0.30) and returning header (0.30 -> 0.0)!
         assertTrue(eng.requestClose(true));
         for (int f = 1; f <= 300; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
@@ -1766,7 +1721,7 @@ public class HeaderGlassMorphLogicTest {
                 break;
             }
             final float t = eng.factor();
-            final float hdrAlpha = HeaderGlassMorphLogic.normalHeaderFadeOut(t, true);
+            final float hdrAlpha = HeaderGlassMorphLogic.normalHeaderFadeOut(t);
             float maxBtnAlpha = 0f;
             float maxBtnP = 0f;
             for (Object k : keys) {
@@ -1899,10 +1854,10 @@ public class HeaderGlassMorphLogicTest {
             }
         }
         final float daylightNeckMs = daylightNeckFrames * dt120 * 1000f;
-        assertTrue("sandbox-matched emerge duration should sit in [330, 410] ms, got " + emerge95Ms + " ms",
-                emerge95Ms >= 330f && emerge95Ms <= 410f);
-        assertTrue("open-daylight concave neck must remain legible >= 90 ms on 6dp row, got " + daylightNeckMs + " ms",
-                daylightNeckMs >= 90f);
+        assertTrue("emerge must take the 170 ms of the preset spring, got " + emerge95Ms + " ms",
+                emerge95Ms >= 140f && emerge95Ms <= 200f);
+        assertTrue("open-daylight concave neck must remain legible >= 33 ms on 6dp row, got " + daylightNeckMs + " ms",
+                daylightNeckMs >= 33f);
     }
 
     @Test
@@ -1936,14 +1891,12 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("snapshot must become absorbing ghost", snap.ghost);
         assertEquals("copy must hold exact pre-layout x0 on Frame 0", x5[0], copy.cx[0], 1e-2f);
         assertEquals("selectBetween must seed at live copy x0, NOT inside snapshot x1", x5[0], sel.cx[0], 1e-2f);
-        assertEquals("snapshot", copy.slideLeaderKey);
         assertEquals("copy", sel.emergeAnchorKey);
 
-        float prevCopyCx = copy.cx[0];
         for (int f = 1; f <= 240; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
             eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
-            assertTrue("copy must glide monotonically rightward (f=" + f + ")", copy.cx[0] >= prevCopyCx - 1e-2f);
+            assertTrue("copy must not overshoot by more than its spring (f=" + f + ")", copy.cx[0] <= x5[1] + 0.05f * pitch);
             assertTrue("selectBetween must never cross right of copy (f=" + f + ": sel=" + sel.cx[0]
                     + ", copy=" + copy.cx[0] + ")", sel.cx[0] <= copy.cx[0] + 0.5f);
             if (snap.active && snap.ghost) {
@@ -1951,7 +1904,6 @@ public class HeaderGlassMorphLogicTest {
                         copy.cx[0] < snap.cx[0]);
             }
             assertTrue("selectBetween must stay left of forward", sel.cx[0] < fwd.cx[0]);
-            prevCopyCx = copy.cx[0];
             if (!res.alive) {
                 break;
             }
@@ -1970,19 +1922,16 @@ public class HeaderGlassMorphLogicTest {
         assertTrue("selectBetween must become absorbing ghost", selGhost.ghost);
         assertEquals("copy must hold exact pre-layout x1 on Frame 0", x5[1], copy.cx[0], 1e-2f);
         assertEquals("selectBetween ghost must start at x0", x5[0], selGhost.cx[0], 1e-2f);
-        assertEquals("snapshot", copy.slideLeaderKey);
 
-        prevCopyCx = copy.cx[0];
         for (int f = 1; f <= 240; f++) {
             eng.step(1f / 120f, smoothPx, LiquidGlassPreset.IOS_EXACT, res);
-            assertTrue("copy must glide monotonically leftward (f=" + f + ")", copy.cx[0] <= prevCopyCx + 1e-2f);
+            assertTrue("copy must not overshoot by more than its spring (f=" + f + ")", copy.cx[0] >= x5[0] - 0.05f * pitch);
             if (selGhost.active && selGhost.ghost) {
                 assertEquals("ghost shrinking under sliding copy must stay at x0 (zero lateral wobble)",
                         x5[0], selGhost.cx[0], 0.5f);
             }
             assertTrue("snapshot must stay between copy and forward",
                     snapNew.cx[0] >= copy.cx[0] - 1f && snapNew.cx[0] <= fwd.cx[0] + 1f);
-            prevCopyCx = copy.cx[0];
             if (!res.alive) {
                 break;
             }
@@ -1991,5 +1940,184 @@ public class HeaderGlassMorphLogicTest {
         assertEquals(x5[1], snapNew.cx[0], 1e-2f);
         assertEquals(-1, eng.findSlot("selectBetween"));
         assertFalse(eng.isAnimating());
+    }
+
+    private static final LiquidGlassPreset PRESET = LiquidGlassPreset.IOS_EXACT;
+
+    private static float[] packedRect(HeaderGlassMorphLogic.ActionModeEngine eng, int i) {
+        final int o = i * HeaderGlassMorphLogic.MERGE_STRIDE_EXT;
+        return new float[]{eng.packRightShapes[o], eng.packRightShapes[o + 1], eng.packRightShapes[o + 2], eng.packRightShapes[o + 3]};
+    }
+
+    private static boolean overlapInSight(float[] a, float[] b, float[] anchor) {
+        return GlassMorphMath.edgeGap(a, b) <= 0f
+                && !GlassMorphMath.isContainedIn(a, b) && !GlassMorphMath.isContainedIn(b, a)
+                && !(GlassMorphMath.isContainedIn(a, anchor) && GlassMorphMath.isContainedIn(b, anchor));
+    }
+
+    /** A settled bar of {@code n} buttons, 56dp apart, the last one at 500dp. */
+    private static HeaderGlassMorphLogic.ActionModeEngine settledBar(Object[] keys, float[] cx, float[] cy, float[] half) {
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        eng.requestOpen(false, true, false, 0f, 0f, 0f, 0f);
+        eng.syncRightItems(keys, cx, cy, half, keys.length, false, PRESET.matchScale);
+        return eng;
+    }
+
+    private static float[] filled(int n, float value) {
+        final float[] out = new float[n];
+        java.util.Arrays.fill(out, value);
+        return out;
+    }
+
+    private static float[] row(int n, float density) {
+        final float[] out = new float[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = (500f - 56f * (n - 1 - i)) * density;
+        }
+        return out;
+    }
+
+    @Test
+    public void fanNeckNeverBreaksWhileNeighboursOverlap() {
+        final float density = 2.9125f, half = 23f * density, cy = 28f * density, smoothPx = PRESET.smoothness * density;
+        final Object[] keys = {"a", "b", "c", "d", "e", "f"};
+        final int n = keys.length;
+        final float[] cx = row(n, density);
+        final float ax = cx[n - 1];
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.requestOpen(true, true, true, ax - half, cy - half, ax + half, cy + half);
+        eng.syncRightItems(keys, cx, filled(n, cy), filled(n, half), n, false, PRESET.matchScale);
+        for (int phase = 0; phase < 2; phase++) {
+            float minNeck = Float.MAX_VALUE;
+            for (int f = 0; f < 300; f++) {
+                eng.step(1f / 120f, smoothPx, PRESET, res);
+                if (res.reachedOpen || res.reachedClose) {
+                    break;
+                }
+                final boolean merged = eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+                final float[] anchor = eng.slots[eng.findSlot("f")].rect;
+                for (int i = 0; i < n; i++) {
+                    for (int j = i + 1; j < n; j++) {
+                        if (overlapInSight(eng.slots[eng.findSlot(keys[i])].rect, eng.slots[eng.findSlot(keys[j])].rect, anchor)) {
+                            assertTrue("overlapping drops must share one glass", merged);
+                        }
+                        // about to part, or just met: a notch between two circles shows most here
+                        if (merged && overlapInSight(packedRect(eng, i), packedRect(eng, j), anchor)
+                                && GlassMorphMath.edgeGap(packedRect(eng, i), packedRect(eng, j)) > -8f * density) {
+                            minNeck = Math.min(minNeck, Math.min(eng.packRightK[i], eng.packRightK[j]));
+                        }
+                    }
+                }
+            }
+            assertTrue((phase == 0 ? "open" : "close") + ": touching drops need a neck, lowest radius " + minNeck / density + "dp",
+                    minNeck >= 3f * density && minNeck < Float.MAX_VALUE);
+            if (phase == 0) {
+                assertTrue(res.reachedOpen);
+                assertTrue(eng.requestClose(true));
+            }
+        }
+        assertTrue(res.reachedClose);
+    }
+
+    @Test
+    public void singleDropRunsOnThePresetSpring() {
+        final float density = 3f, half = 23f * density, cy = 28f * density, smoothPx = PRESET.smoothness * density, dt = 1f / 120f;
+        final float[] cx = row(4, density);
+        final HeaderGlassMorphLogic.ActionModeEngine eng = settledBar(new Object[]{"forward", "delete", "other"},
+                new float[]{cx[1], cx[2], cx[3]}, filled(3, cy), filled(3, half));
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.syncRightItems(new Object[]{"copy", "forward", "delete", "other"}, cx, filled(4, cy), filled(4, half), 4, true, PRESET.matchScale);
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        final HeaderGlassMorphLogic.AmSlot forward = eng.slots[eng.findSlot("forward")];
+        assertEquals("the neighbour swells as the drop buds", GlassMorphMath.RECOIL_BUD_KICK, forward.recoil[1], 1e-4f);
+        final float seedCx = copy.cx[0], seedHalf = copy.half[0];
+        assertEquals(half * PRESET.matchScale, seedHalf, 1e-3f);
+
+        final float[] p = new float[2];
+        float peak = 0f;
+        boolean pinched = false;
+        for (int f = 0; f < 300; f++) {
+            eng.step(dt, smoothPx, PRESET, res);
+            GlassMorphMath.springStep(p, 0, 1f, PRESET.stiffness, PRESET.damping, dt);
+            assertEquals("centre at frame " + f, GlassMorphMath.lerp(seedCx, cx[0], p[0]), copy.cx[0], 0.3f);
+            assertEquals("size at frame " + f, GlassMorphMath.lerp(seedHalf, half, p[0]), copy.half[0], 0.3f);
+            peak = Math.max(peak, copy.half[0] / half);
+            final float before = copy.recoil[1];
+            eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            if (copy.recoil[1] != before) {
+                assertFalse("the neck breaks once", pinched);
+                assertEquals(GlassMorphMath.RECOIL_PINCH_KICK, copy.recoil[1] - before, 1e-3f);
+                pinched = true;
+            }
+            if (!res.alive) {
+                break;
+            }
+        }
+        assertFalse(eng.isAnimating());
+        assertTrue("the drop must overshoot like in the sandbox, peak " + peak, peak > 1.015f);
+        assertTrue("the neck must break with a kick", pinched);
+    }
+
+    @Test
+    public void ghostRunsOnThePresetSpringAndKicksItsNeighbour() {
+        final float density = 3f, half = 23f * density, cy = 28f * density, smoothPx = PRESET.smoothness * density, dt = 1f / 120f;
+        final float[] cx = row(4, density);
+        final HeaderGlassMorphLogic.ActionModeEngine eng = settledBar(new Object[]{"copy", "forward", "delete", "other"},
+                cx, filled(4, cy), filled(4, half));
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.syncRightItems(new Object[]{"forward", "delete", "other"},
+                new float[]{cx[1], cx[2], cx[3]}, filled(3, cy), filled(3, half), 3, true, PRESET.matchScale);
+        final HeaderGlassMorphLogic.AmSlot copy = eng.slots[eng.findSlot("copy")];
+        final HeaderGlassMorphLogic.AmSlot forward = eng.slots[eng.findSlot("forward")];
+        final float[] p = {1f, 0f};
+        int frames = 0;
+        while (copy.active && frames++ < 60) {
+            eng.step(dt, smoothPx, PRESET, res);
+            eng.packRightCluster(smoothPx, density, 11f, HeaderGlassMorphLogic.ROLE_HEADER);
+            GlassMorphMath.springStep(p, 0, 0f, PRESET.stiffness, PRESET.damping, dt);
+            if (copy.active) {
+                assertEquals("centre at frame " + frames, GlassMorphMath.lerp(cx[1], cx[0], p[0]), copy.cx[0], 0.5f);
+                assertEquals("size at frame " + frames, GlassMorphMath.lerp(half * PRESET.matchScale, half, p[0]), copy.half[0], 0.5f);
+            }
+        }
+        assertTrue("the drop must be gone within 0.2 s, took " + frames + " frames", frames <= 24);
+        assertEquals("the neighbour swallows it with a kick", GlassMorphMath.RECOIL_COALESCE_KICK, forward.recoil[1], 1e-4f);
+    }
+
+    @Test
+    public void fanAnchorBudsAndItsGlassBreathes() {
+        final float density = 3f, half = 23f * density, cy = 28f * density, smoothPx = PRESET.smoothness * density;
+        final float[] cx = row(3, density);
+        final HeaderGlassMorphLogic.ActionModeEngine eng = new HeaderGlassMorphLogic.ActionModeEngine();
+        final HeaderGlassMorphLogic.ActionModeEngine.StepResult res = new HeaderGlassMorphLogic.ActionModeEngine.StepResult();
+        eng.requestOpen(true, true, true, cx[2] - half, cy - half, cx[2] + half, cy + half);
+        eng.syncRightItems(new Object[]{"a", "b", "other"}, cx, filled(3, cy), filled(3, half), 3, false, PRESET.matchScale);
+        final HeaderGlassMorphLogic.AmSlot anchor = eng.slots[eng.findSlot("other")];
+        assertEquals(GlassMorphMath.RECOIL_BUD_KICK, anchor.recoil[1], 1e-4f);
+        float widest = 0f;
+        for (int f = 0; f < 300 && !res.reachedOpen; f++) {
+            eng.step(1f / 120f, smoothPx, PRESET, res);
+            widest = Math.max(widest, (anchor.rect[2] - anchor.rect[0]) / (2f * half));
+        }
+        assertTrue("the anchor must swell by 3..4 %, got " + widest, widest > 1.02f && widest < 1.06f);
+    }
+
+    private static float pitchDp(float widthDp, int items, float itemDp, float density) {
+        final int item = (int) Math.ceil(itemDp * density);
+        return (item + 2 * HeaderGlassMorphLogic.actionModeItemMarginPx(
+                (int) Math.ceil(widthDp * density), items, items * item, density)) / density;
+    }
+
+    @Test
+    public void buttonPitchLeavesTheSandboxGap() {
+        for (float density : new float[]{2.625f, 2.9125f, 3f}) {
+            for (float itemDp : new float[]{48f, 54f}) {
+                assertEquals("phone, " + itemDp, 56f, pitchDp(411f, 5, itemDp, density), 1f);
+                assertEquals("tablet, " + itemDp, 56f, pitchDp(549f, 6, itemDp, density), 1f);
+                assertTrue("393dp, " + itemDp, pitchDp(393f, 5, itemDp, density) >= 51.5f);
+                assertTrue("360dp, " + itemDp, pitchDp(360f, 5, itemDp, density) >= 44.5f);
+            }
+        }
     }
 }

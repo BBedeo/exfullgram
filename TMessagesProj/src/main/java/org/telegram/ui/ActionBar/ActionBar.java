@@ -3571,7 +3571,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
-    private boolean isMaterial3OpaqueBar() {
+    boolean isMaterial3OpaqueBar() {
         return glassMode && !glassOnlyBack
                 && app.exteraless.appearance.M3SurfaceHelper.isMaterial3OpaqueChrome();
     }
@@ -3945,16 +3945,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         ? Math.min(getWidth() - rightOffset, menuLeft + p)
                         : getWidth() - rightOffset;
                 final int widthDefault = rightDefault - leftDefault;
+                // the liquid selection header dissolves the title where it stands
+                final float titleRoomFactor = morphActionMode ? searchFactor : Math.max(searchFactor, actionModeFactor);
                 final int left, right;
                 if (chatAvatarContainer != null && chatAvatarContainer.isAvatarCentered()) {
-                    final int width = lerp(Math.min(widthDefault, Math.round(getAvatarContainerWidthFactor()) + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
+                    final int width = lerp(Math.min(widthDefault, Math.round(getAvatarContainerWidthFactor()) + p * 2), widthDefault, titleRoomFactor);
                     final float titleCenter = chatAvatarContainer.getTitleCenterX();
                     left = Math.max(leftDefault, Math.min(rightDefault - width, Math.round(chatAvatarContainer.getLeft() + titleCenter - width / 2f)));
                     right = left + width;
                     chatAvatarContainer.setTranslationX(0);
                     chatAvatarContainer.setPivotX(titleCenter);
                 } else if (chatAvatarContainer != null) {
-                    final int width = lerp(Math.min(widthDefault, Math.round(getAvatarContainerWidthFactor()) + p * 2 + Math.round(glassAvatarGap)), widthDefault, Math.max(searchFactor, actionModeFactor));
+                    final int width = lerp(Math.min(widthDefault, Math.round(getAvatarContainerWidthFactor()) + p * 2 + Math.round(glassAvatarGap)), widthDefault, titleRoomFactor);
                     left = (rightDefault + leftDefault - width) / 2;
                     right = left + width;
 
@@ -4300,7 +4302,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return headerMorph != null && headerMorph.isActive();
     }
 
-    /** Staggered normal-header visibility fade (open 0..0.30, close returns 0.45..0) synced with ChatActivity avatar. */
+    /** Visibility of the normal header while the selection bar opens or closes, shared with the avatar of ChatActivity. */
     public float getNormalHeaderFade() {
         if (headerMorph != null && headerMorph.isActionModeMorphActive()) {
             return headerMorph.getNormalHeaderFade();
@@ -4457,8 +4459,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 @Override public boolean isMenuPillHittable() {
                     return glassDrawableMenu != null && glassDrawableMenu.getAlpha() > 12 && !isMenuPillInOverlay();
                 }
-                @Override public boolean hasActionModeRightAnchor() {
-                    return isMenuPillHittable() && !lastMenuHugsAvatar;
+                @Override public float getMenuPillRadius() {
+                    return lastMenuHugsAvatar ? glassAvatarRadius : dp(23);
                 }
                 @Override public float getPillShadowAlpha() { return glassShadowAlpha; }
                 @Override public boolean isDrawableLiquidGlassEnabled(@Nullable BlurredBackgroundDrawable d) {
@@ -4686,7 +4688,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     if (child.getLayoutParams() instanceof MarginLayoutParams) {
                         // buttons crowded into overlapping margins get smaller pills rather than touching ones
                         final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
-                        half = Math.min(half, Math.max(dp(10), (child.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - dp(1)));
+                        half = Math.min(half, Math.max(dp(10), child.getWidth() / 2 + lp.leftMargin - dp(3)));
                     }
                     final int cut = shapeHalfMax - half; // a smaller pill stays round
                     drawActionModePill(canvas, index++, Math.round(cx - half - p), Math.round(cx + half + p), t + cut, b - cut, a, child);

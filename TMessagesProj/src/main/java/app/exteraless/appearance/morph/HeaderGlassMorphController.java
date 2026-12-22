@@ -59,7 +59,8 @@ public final class HeaderGlassMorphController {
         boolean isBackPillHittable();
         boolean isTitlePillHittable();
         boolean isMenuPillHittable();
-        boolean hasActionModeRightAnchor();
+        /** Corner radius of the menu pill: the avatar ring may be a rounded square. */
+        float getMenuPillRadius();
         float getPillShadowAlpha();
         boolean isDrawableLiquidGlassEnabled(@Nullable BlurredBackgroundDrawable drawable);
         void onActionModeMorphFactorChanged(float factor);
@@ -206,9 +207,9 @@ public final class HeaderGlassMorphController {
         return am.factor();
     }
 
-    /** Staggered normal-header fade (open 0..0.30, close returns 0.45..0) synced across ActionBar & ChatActivity. */
+    /** Visibility of the normal header, shared by ActionBar and ChatActivity. */
     public float getNormalHeaderFade() {
-        return HeaderGlassMorphLogic.normalHeaderFadeOut(am.factor(), am.isClosing());
+        return HeaderGlassMorphLogic.normalHeaderFadeOut(am.factor());
     }
 
     /** Standalone Level-A counter pill alpha during fan open/close (strictly 1f at idle). */
@@ -460,7 +461,7 @@ public final class HeaderGlassMorphController {
 
         final Rect menuRect = host.getMenuRestRect();
         final int pad = AndroidUtilities.dp(6);
-        final boolean hasMenu = !menuRect.isEmpty() && host.hasActionModeRightAnchor();
+        final boolean hasMenu = !menuRect.isEmpty() && host.isMenuPillHittable();
         final float ml = hasMenu ? menuRect.left + pad : 0f;
         final float mt = hasMenu ? menuRect.top + pad : 0f;
         final float mr = hasMenu ? menuRect.right - pad : 0f;
@@ -468,6 +469,7 @@ public final class HeaderGlassMorphController {
         final boolean hostReady = host.getHostView().getWidth() > 0 && host.getHostView().isAttachedToWindow();
 
         am.requestOpen(animated, hostReady, hasMenu, ml, mt, mr, mb);
+        am.normalMenuAnchorRadius = host.getMenuPillRadius();
         applyNormalHeaderFade(am.factor());
         host.onActionModeMorphFactorChanged(am.factor());
 
@@ -555,7 +557,7 @@ public final class HeaderGlassMorphController {
             if (am.isAnimating()) {
                 am.step(0f, preset.smoothness * AndroidUtilities.density, preset, stepResult);
                 applyActionModeSlotTranslations();
-                syncReplacedIconBlurs();
+                syncIconBlurs();
                 ensureFrame();
                 invalidateActionModeContainer();
                 host.getHostView().invalidate();
@@ -691,9 +693,7 @@ public final class HeaderGlassMorphController {
         leftCloseView = extraCloseView;
         final float fanT = am.factor();
         final boolean closing = am.isClosing();
-        final float leftT = (!closing && !am.hasNormalMenuAnchor)
-                ? HeaderGlassMorphLogic.absentAnchorPhase(fanT, false) : fanT;
-        final float leftPi = HeaderGlassMorphLogic.leftCompanionProgress(leftT, closing);
+        final float leftPi = am.leftProgress();
         leftCloseIsAnchor = !hasBack && extraCloseView != null;
 
         boolean hasLeftAnchor = false;
@@ -704,10 +704,10 @@ public final class HeaderGlassMorphController {
             final float anchorHalf = shapeHalfMax + AndroidUtilities.dp(2.4f) * backPress + shapeHalfMax * backRecoil;
             HeaderGlassMorphLogic.ActionModeEngine.writeCircleRect(leftAnchorRect, backCx, rowCy, Math.max(1f, anchorHalf));
             leftCloseAlpha = extraCloseView != null ? GlassMorphMath.contentAlpha(leftPi, !closing, false) : 1f;
-            leftCloseScale = extraCloseView != null ? HeaderGlassMorphLogic.dropRadiusScale(leftPi, preset.matchScale) : 1f;
+            leftCloseScale = extraCloseView != null ? GlassMorphMath.lerp(preset.matchScale, 1f, leftPi) : 1f;
         } else if (leftCloseIsAnchor) {
             hasLeftAnchor = true;
-            final float closePhase = am.hasNormalMenuAnchor ? fanT : HeaderGlassMorphLogic.absentAnchorPhase(fanT, closing);
+            final float closePhase = am.hasNormalMenuAnchor ? fanT : HeaderGlassMorphLogic.absentAnchorPhase(fanT);
             final float sc = am.fanActive ? HeaderGlassMorphLogic.absentAnchorScale(closePhase) : 1f;
             HeaderGlassMorphLogic.ActionModeEngine.writeCircleRect(leftAnchorRect, extraCloseCx, rowCy, shapeHalfMax * sc);
             leftCloseAlpha = am.fanActive ? closePhase : 1f;
@@ -725,7 +725,7 @@ public final class HeaderGlassMorphController {
             counterRestRect[3] = b - p;
             leftCounterAlpha = am.pendingFanOpen ? 0f
                     : (am.fanActive ? GlassMorphMath.contentAlpha(leftPi, !closing, false) : 1f);
-            leftCounterScale = am.fanActive ? HeaderGlassMorphLogic.dropRadiusScale(leftPi, preset.matchScale) : 1f;
+            leftCounterScale = am.fanActive ? GlassMorphMath.lerp(preset.matchScale, 1f, leftPi) : 1f;
         } else {
             leftCounterAlpha = 1f;
             leftCounterScale = 1f;
@@ -737,12 +737,16 @@ public final class HeaderGlassMorphController {
         }
 
         if (bridgeAvailable() && !host.isMenuOverlayActive() && hasLeftAnchor && (hasCounter || hasExtraClose)) {
+            final boolean wasMerged = am.mergeLeftLatched;
             mergeLeftActive = am.packLeftCluster(
                     leftAnchorRect, true,
                     counterRestRect, hasCounter,
                     extraCloseRestRect, hasExtraClose,
                     smoothPx, density, thicknessDp, HeaderGlassMorphLogic.ROLE_HEADER,
                     preset.matchScale, counterCurRect, extraCloseCurRect);
+            if (mergeLeftActive && !wasMerged && !closing && hasBack) {
+                normalRecoil.kick(HeaderGlassMorphLogic.SLOT_BACK, GlassMorphMath.RECOIL_BUD_KICK);
+            }
         } else {
             am.mergeLeftLatched = false;
             am.leftCompanionsSubmerged = false;
@@ -787,12 +791,6 @@ public final class HeaderGlassMorphController {
                 final float dist = (float) Math.hypot(cCx - aCx, cCy - aCy);
                 final float cRestH = Math.max(1f, counterRestRect[3] - counterRestRect[1]);
                 leftCounterAlpha *= GlassMorphMath.fanAnchorClearance(dist, cRestH);
-                if (!closing) {
-                    final float cGap = GlassMorphMath.edgeGap(leftAnchorRect, counterCurRect);
-                    final float daylight = cGap <= 0f ? 0f
-                            : GlassMorphMath.smoothstep(0f, Math.max(2f, cRestH * 0.10f), cGap);
-                    leftCounterAlpha *= daylight;
-                }
             }
         }
     }
@@ -841,12 +839,17 @@ public final class HeaderGlassMorphController {
             return 1f;
         }
         final HeaderGlassMorphLogic.AmSlot s = am.slots[idx];
-        if (!am.fanActive && s.replacedSwap) {
+        if (am.fanActive ? isMenuPillSlot(s) : s.replacedSwap) {
             return 1f;
         }
         final boolean materialize = am.fanActive ? (!am.hasNormalMenuAnchor || !mergeRightActive) : s.inPlace;
         return s.p[0] >= 0.996f ? 1f
                 : GlassMorphMath.glassAlpha(s.p[0], !am.isClosing(), materialize);
+    }
+
+    /** The rightmost button is the glass of the menu pill itself while the bar opens and closes. */
+    private boolean isMenuPillSlot(HeaderGlassMorphLogic.AmSlot s) {
+        return am.hasNormalMenuAnchor && s.fanOrder == 0;
     }
 
     /** Draws {@code mergeGlassLeft} if active this frame. */
@@ -859,7 +862,7 @@ public final class HeaderGlassMorphController {
             return;
         }
         final float leftAnchorAlpha = am.hasNormalMenuAnchor
-                ? am.factor() : HeaderGlassMorphLogic.absentAnchorPhase(am.factor(), am.isClosing());
+                ? am.factor() : HeaderGlassMorphLogic.absentAnchorPhase(am.factor());
         final int alpha = (leftCloseIsAnchor && am.fanActive) ? Math.round(255f * leftAnchorAlpha) : 255;
         if (alpha <= 0) {
             clearMergeDrawable(d);
@@ -910,9 +913,10 @@ public final class HeaderGlassMorphController {
         d.draw(canvas);
     }
 
-    /** True while normal {@code glassDrawableMenu} should skip its own {@code .draw(canvas)} (drawn inside mergeRight). */
+    /** True while normal {@code glassDrawableMenu} should skip its own {@code .draw(canvas)}: the rightmost button draws it. */
     public boolean suppressesNormalMenuDraw() {
-        return mergeRightActive && am.hasNormalMenuAnchor && am.fanActive;
+        return am.hasNormalMenuAnchor && am.fanActive && (mergeRightActive
+                || (!am.pendingFanOpen && am.countActiveLiveSlots() > 0 && Math.round(255f * am.factor()) > 0));
     }
 
     /**
@@ -974,7 +978,7 @@ public final class HeaderGlassMorphController {
             return am.slots[idx].drawAlpha;
         }
         return am.fanActive
-                ? (am.hasNormalMenuAnchor ? am.factor() : HeaderGlassMorphLogic.absentAnchorPhase(am.factor(), am.isClosing()))
+                ? (am.hasNormalMenuAnchor ? am.factor() : HeaderGlassMorphLogic.absentAnchorPhase(am.factor()))
                 : 1f;
     }
 
@@ -997,7 +1001,8 @@ public final class HeaderGlassMorphController {
             if (s.ghost && mergeRightActive && s.packedInMerge
                     && s.drawAlpha > 0.004f && s.key instanceof ActionBarMenuItem) {
                 drawDepartingItemIcon(canvas, i, (ActionBarMenuItem) s.key,
-                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.drawAlpha, s.drawScale, 0f);
+                        s.cx[0] - menuOffsetX, s.cy[0] - menuOffsetY, s.drawAlpha, s.drawScale * (1f + s.recoil[0]),
+                        s.drawBlurDp * AndroidUtilities.density);
             } else if (!s.ghost && s.replacedSwap && s.replacedOutAlpha > 0.004f
                     && s.replacedFromKey instanceof ActionBarMenuItem) {
                 final float outScale = HeaderGlassMorphLogic.replacedOutgoingIconScale(s.p[0]) * (1f + s.recoil[0]);
@@ -1258,8 +1263,7 @@ public final class HeaderGlassMorphController {
             int half = Math.min(shapeHalfMax, Math.max(AndroidUtilities.dp(10), child.getWidth() / 2 - AndroidUtilities.dp(1)));
             if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
-                half = Math.min(half, Math.max(AndroidUtilities.dp(10),
-                        (child.getWidth() + lp.leftMargin + lp.rightMargin) / 2 - AndroidUtilities.dp(1)));
+                half = Math.min(half, Math.max(AndroidUtilities.dp(10), child.getWidth() / 2 + lp.leftMargin - AndroidUtilities.dp(3)));
             }
             syncKeys[nRight] = child;
             syncRestCx[nRight] = restCx;
@@ -1342,7 +1346,7 @@ public final class HeaderGlassMorphController {
     }
 
     private void applyNormalHeaderFade(float amFactor) {
-        final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor, am.isClosing());
+        final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(amFactor);
         final float menuAlpha = HeaderGlassMorphLogic.normalMenuContentAlpha(amFactor);
         final ViewGroup menu = host.getNormalMenuContainer();
         if (menu != null) {
@@ -1401,7 +1405,7 @@ public final class HeaderGlassMorphController {
             }
         }
         if (!host.isSearchFieldShowing()) {
-            final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(t, true);
+            final float normalFade = HeaderGlassMorphLogic.normalHeaderFadeOut(t);
             final View title = host.getTitleView();
             if (title != null && title.getVisibility() != View.GONE) {
                 title.setAlpha(normalFade);
@@ -1492,15 +1496,14 @@ public final class HeaderGlassMorphController {
     }
 
     /**
-     * Synchronizes API 31+ optical {@link RenderEffect} blur on live incoming {@code replacedSwap} icon views and
+     * Synchronizes API 31+ optical {@link RenderEffect} blur on the icons that come or go with their drops and
      * immediately clears {@code setRenderEffect(null)} once blur decays below {@link #ICON_BLUR_EPSILON} or ends.
      */
-    private void syncReplacedIconBlurs() {
+    private void syncIconBlurs() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return;
         }
-        final boolean allow = isActionModeMorphActive() && !am.pendingFanOpen && !am.fanActive
-                && !host.isMenuOverlayActive();
+        final boolean allow = isActionModeMorphActive() && !am.pendingFanOpen && !host.isMenuOverlayActive();
         if (!allow) {
             clearAllIconBlurs();
             return;
@@ -1508,47 +1511,15 @@ public final class HeaderGlassMorphController {
         for (int i = 0; i < blurredCount; i++) {
             blurredSeen[i] = false;
         }
-        final float density = AndroidUtilities.density;
         for (int i = 0; i < HeaderGlassMorphLogic.MAX_AM_SLOTS; i++) {
             final HeaderGlassMorphLogic.AmSlot s = am.slots[i];
-            if (!s.active || s.ghost || !s.replacedSwap || s.drawBlurDp <= 0f
-                    || !(s.key instanceof ActionBarMenuItem)) {
-                continue;
+            if (s.active && !s.ghost && s.key instanceof ActionBarMenuItem
+                    && ((ActionBarMenuItem) s.key).getVisibility() == View.VISIBLE) {
+                blurView(((ActionBarMenuItem) s.key).getIconView(), s.drawBlurDp);
             }
-            final ActionBarMenuItem item = (ActionBarMenuItem) s.key;
-            if (item.getVisibility() != View.VISIBLE) {
-                continue;
-            }
-            final View iconView = item.getIconView();
-            if (iconView == null) {
-                continue;
-            }
-            final float radiusPx = s.drawBlurDp * density;
-            if (radiusPx < ICON_BLUR_EPSILON) {
-                continue;
-            }
-            int tracked = -1;
-            for (int j = 0; j < blurredCount; j++) {
-                if (blurredViews[j] == iconView) {
-                    tracked = j;
-                    break;
-                }
-            }
-            if (tracked >= 0) {
-                blurredSeen[tracked] = true;
-                final float prev = blurredRadii[tracked];
-                final float step = radiusPx < 2f ? 0.05f : 0.2f;
-                if (Math.abs(prev - radiusPx) >= step) {
-                    blurredRadii[tracked] = radiusPx;
-                    iconView.setRenderEffect(RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL));
-                }
-            } else if (blurredCount < blurredViews.length) {
-                final int idx = blurredCount++;
-                blurredViews[idx] = iconView;
-                blurredRadii[idx] = radiusPx;
-                blurredSeen[idx] = true;
-                iconView.setRenderEffect(RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL));
-            }
+        }
+        if (am.fanActive) {
+            blurView(leftCounterView, HeaderGlassMorphLogic.iconBlurDp(preset.blur, leftCounterAlpha, false));
         }
         int write = 0;
         for (int i = 0; i < blurredCount; i++) {
@@ -1569,6 +1540,31 @@ public final class HeaderGlassMorphController {
             }
         }
         blurredCount = write;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    private void blurView(@Nullable View view, float radiusDp) {
+        final float radiusPx = radiusDp * AndroidUtilities.density;
+        if (view == null || radiusPx < ICON_BLUR_EPSILON) {
+            return;
+        }
+        int idx = 0;
+        while (idx < blurredCount && blurredViews[idx] != view) {
+            idx++;
+        }
+        if (idx == blurredCount) {
+            if (blurredCount == blurredViews.length) {
+                return;
+            }
+            blurredCount++;
+            blurredViews[idx] = view;
+            blurredRadii[idx] = 0f;
+        }
+        blurredSeen[idx] = true;
+        if (Math.abs(blurredRadii[idx] - radiusPx) >= (radiusPx < 2f ? 0.05f : 0.2f)) {
+            blurredRadii[idx] = radiusPx;
+            view.setRenderEffect(RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL));
+        }
     }
 
     private void clearAllIconBlurs() {
@@ -1695,7 +1691,7 @@ public final class HeaderGlassMorphController {
                 alive = true;
             }
             if (stepResult.kickNormalBackCoalesce) {
-                normalRecoil.kick(HeaderGlassMorphLogic.SLOT_BACK, GlassMorphMath.RECOIL_COALESCE_KICK * 0.65f);
+                normalRecoil.kick(HeaderGlassMorphLogic.SLOT_BACK, GlassMorphMath.RECOIL_COALESCE_KICK);
                 alive = true;
             }
             final float curFactor = am.factor();
@@ -1712,7 +1708,7 @@ public final class HeaderGlassMorphController {
                     applyNormalHeaderHiddenForOpen();
                     host.onActionModeMorphFinishedOpen();
                 } else {
-                    syncReplacedIconBlurs();
+                    syncIconBlurs();
                 }
             }
             alive |= stepResult.alive;

@@ -52928,7 +52928,8 @@ public class ChatActivity extends BaseFragment implements
             final float factor1 = actionBar.getNormalHeaderFade();
             final float factor2 = 1f - animatorSearchFieldVisibility.getFloatValue();
             final float factor = factor1 * factor2;
-            final float scale = lerp(0.95f, 1f, factor);
+            // on liquid glass the avatar stands in a ring of its own: scaling the whole container pulls it out
+            final float scale = actionBar.isHeaderGlassMorphActive() && avatarContainer.isAvatarCentered() ? 1f : lerp(0.95f, 1f, factor);
             avatarContainer.setScaleX(scale);
             avatarContainer.setScaleY(scale);
             avatarContainer.setAlpha(factor);

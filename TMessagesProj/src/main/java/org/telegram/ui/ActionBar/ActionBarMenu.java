@@ -739,17 +739,37 @@ public class ActionBarMenu extends LinearLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (glassMode) {
-            final int margin = isActionMode ? actionModeItemMargin(MeasureSpec.getSize(widthMeasureSpec)) : -dp(5);
+            final boolean ownPills = isActionMode && parentActionBar != null && !parentActionBar.isMaterial3OpaqueBar();
+            int margin = isActionMode ? actionModeItemMargin(MeasureSpec.getSize(widthMeasureSpec)) : -dp(5);
+            if (!ownPills) {
+                margin = Math.min(margin, 0);
+            }
+            MarginLayoutParams last = null;
+            int tail = getPaddingRight();
             for (int a = 0, N = getChildCount(); a < N; a++) {
                 final View view = getChildAt(a);
-                if (view instanceof ActionBarMenuItem) {
-                    final ViewGroup.LayoutParams lp = view.getLayoutParams();
-                    if (lp instanceof MarginLayoutParams) {
-                        MarginLayoutParams mlp = (MarginLayoutParams) lp;
-                        mlp.leftMargin = margin;
-                        mlp.rightMargin = margin;
-                    }
+                final ViewGroup.LayoutParams lp = view.getLayoutParams();
+                if (!(lp instanceof MarginLayoutParams)) {
+                    continue;
                 }
+                final MarginLayoutParams mlp = (MarginLayoutParams) lp;
+                if (view instanceof ActionBarMenuItem) {
+                    mlp.leftMargin = margin;
+                    mlp.rightMargin = margin;
+                }
+                if (view.getVisibility() == GONE) {
+                    continue;
+                }
+                if (view instanceof ActionBarMenuItem) {
+                    last = mlp;
+                    tail = getPaddingRight();
+                } else {
+                    tail += Math.max(0, mlp.width) + mlp.leftMargin + mlp.rightMargin;
+                }
+            }
+            if (ownPills && last != null) {
+                // the last button takes the place of the menu pill it grows out of
+                last.rightMargin = dp(29) - tail - (last.width > 0 ? last.width : dp(48)) / 2;
             }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -757,7 +777,7 @@ public class ActionBarMenu extends LinearLayout {
 
     /**
      * Selection mode on glass: every button has a pill of its own, so they are spread apart as far as the width allows
-     * (up to 8dp between the pills), leaving room for the back button and the counter.
+     * (10dp between the pills, as in the glass sandbox), leaving room for the back button and the counter.
      */
     private int actionModeItemMargin(int width) {
         int items = 0, itemsWidth = 0;
