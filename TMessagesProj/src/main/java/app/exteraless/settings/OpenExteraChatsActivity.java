@@ -2309,7 +2309,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
 
         private final StickerSizePreviewMessagesCell messagesCell;
         private final SeekBarView sizeBar;
-        private final TextView headerValue;
+        private final org.telegram.ui.Components.AnimatedTextView headerValue;
         private final int startStickerSize = 4;
         private final int endStickerSize = 20;
 
@@ -2329,15 +2329,15 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             header.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT,
                     LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
 
-            headerValue = new TextView(context);
-            headerValue.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            headerValue = new org.telegram.ui.Components.AnimatedTextView(context, false, true, true);
+            headerValue.setTextSize(dp(12));
             headerValue.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
             headerValue.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
             headerValue.setPadding(dp(5.33f), dp(2), dp(5.33f), dp(2));
             headerValue.setBackground(Theme.createRoundRectDrawable(dp(4),
                     Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader), 0.15f)));
             header.addView(headerValue, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 6, 1, 0, 0));
+                    17, Gravity.CENTER_VERTICAL, 6, 1, 0, 0));
 
             addView(header, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                     LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 21, 17, 21, 0));

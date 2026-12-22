@@ -140,7 +140,9 @@ public class TextSettingsCell extends FrameLayout {
         // а высота оставалась фиксированной — со второй строки текст резало.
         // Ширина названия уже посчитана выше, поэтому второй проход нужен
         // только чтобы разложить ячейку на итоговой высоте.
-        final int wanted = Math.max(fixed, wrappedTitleHeight() + AndroidUtilities.dp(30));
+        final int titleHeight = wrappedTitleHeight();
+        // a one-line row keeps its height: some system fonts have very tall lines
+        final int wanted = textView.getLineCount() > 1 ? Math.max(fixed, titleHeight + AndroidUtilities.dp(30)) : fixed;
         // always: the height check above leaves the title measured by its text, not by the row
         measureContent(widthMeasureSpec, wanted);
     }
