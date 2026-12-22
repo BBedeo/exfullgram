@@ -115,7 +115,7 @@ Requirements on the build machine: **JDK 21**, **Android SDK** (with NDK and CMa
 ### GitHub Actions CI
 Configure two repository secrets and run the **Release Build** workflow:
 - `LOCAL_PROPERTIES`: base64-encoded `local.properties` (`base64 -w0 local.properties`)
-- `RELEASE_KEYSTORE`: base64-encoded keystore (`base64 -w0 TMessagesProj/release.keystore`)
+- `RELEASE_KEYSTORE`: base64-encoded keystore (`base64 -w0 TMessagesProj/release.keystore`); without it the workflow stops
 
 ---
 

@@ -89,7 +89,8 @@ jobs:
             echo "$RELEASE_KEYSTORE" | base64 -d > TMessagesProj/release.keystore
             echo "signing key restored"
           else
-            echo "RELEASE_KEYSTORE не задан — сборка подпишется отладочным ключом"
+            echo "::error::RELEASE_KEYSTORE не задан: APK с отладочной подписью не встанет поверх установленного"
+            exit 1
           fi
       - name: Release Build
         id: release_build_step
