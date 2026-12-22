@@ -1,4 +1,4 @@
-// Glass Touch back gesture, after the "liquid" shader of the exteraGram plugin "Glass Touch" (@vibecodersnotes, Claude).
+// Glass Touch back gesture, after the "liquid" shader of the exteraGram plugin "Glass Touch" (@vibecodersnotes).
 uniform shader img;
 uniform float2 size;
 uniform float p;

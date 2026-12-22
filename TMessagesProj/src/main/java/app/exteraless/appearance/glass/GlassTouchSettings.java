@@ -4,7 +4,6 @@ import org.telegram.messenger.AndroidUtilities;
 
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.LiquidGlassTuning;
-import app.exteraless.appearance.SheetSurfaceMode;
 
 /** The switches of Glass Touch and the one gate they share; read at the start of each effect, never cached. */
 public final class GlassTouchSettings {
@@ -12,10 +11,9 @@ public final class GlassTouchSettings {
     private GlassTouchSettings() {
     }
 
-    /** Material 3 is a separate design with its own motion; power saver and disabled animations pause the effects. */
+    /** Part of Liquid Glass: off with it, in power saver and with the system animations disabled. */
     public static boolean allowed() {
-        return !SheetSurfaceMode.isM3(null)
-                && !LiquidGlassTuning.isPowerSaverBlocking()
+        return LiquidGlassTuning.isActive()
                 && AndroidUtilities.getAnimatorDurationScale() > 0f;
     }
 

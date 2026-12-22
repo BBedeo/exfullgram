@@ -45,6 +45,11 @@ public enum GlassOutlineStyle {
 
     /** Текущий стиль из настроек; неизвестное значение трактуется как {@link #GLARE}. */
     public static GlassOutlineStyle current() {
+        // a part of Liquid Glass; the Material 3 preset keeps its borderless cards in the same setting
+        if (!AppearanceConfig.universalLiquidGlass()
+                && !(AppearanceConfig.m3ListItems() && AppearanceConfig.newChatHeaderStyle())) {
+            return GLARE;
+        }
         final int index = AppearanceConfig.glassOutlineStyle();
         if (index < 0 || index >= VALUES.length) {
             return GLARE;

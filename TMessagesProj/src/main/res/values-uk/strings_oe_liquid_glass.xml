@@ -53,7 +53,7 @@
     <string name="OEAppearanceGlassTouchBackSub">Попередній екран проступає крізь скло, поки ви тягнете назад. Потрібен Android 12.</string>
     <string name="OEAppearanceGlassTouchPages">Вкладки та папки</string>
     <string name="OEAppearanceGlassTouchPagesSub">Папки й нижні вкладки зʼявляються крізь скло. Потрібен Android 12.</string>
-    <string name="OEAppearanceGlassTouchInfo">Ефекти плагіна Glass Touch, автори @vibecodersnotes і Claude. Не працюють у стилі Material 3, під час енергозбереження та з вимкненими системними анімаціями.</string>
+    <string name="OEAppearanceGlassTouchInfo">Ефекти плагіна Glass Touch, автор @vibecodersnotes. Не працюють під час енергозбереження та з вимкненими системними анімаціями.</string>
     <string name="OEAppearanceIosMessageMenu">Меню повідомлень як в iOS</string>
     <string name="OEAppearanceIosMessageMenuSub">Чат розмивається, повідомлення піднімається, меню відкривається під ним.</string>
     <string name="OEAppearanceIosMessageMenuOpen">Відкривати меню</string>

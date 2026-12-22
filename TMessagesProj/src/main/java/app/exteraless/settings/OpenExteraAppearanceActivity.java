@@ -351,7 +351,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             glassMotionRow = addRow("glassMotion");
             glassAdaptiveRow = addRow("glassAdaptive");
         }
-        glassOutlineRow = addRow("glassOutline");
+        glassOutlineRow = AppearanceConfig.universalLiquidGlass() ? addRow("glassOutline") : -1;
         glassMessageMenuRow = detailed ? addRow("glassMessageMenu") : -1;
         final boolean m3 = SheetSurfaceMode.isM3(null);
         iosMessageMenuRow = m3 ? -1 : addRow("iosMessageMenu");
@@ -360,12 +360,17 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         disableAvatarBlurRow = detailed ? addRow("disableAvatarBlur") : -1;
         blurDividerRow = addRow();
 
-        glassTouchHeaderRow = addRow("glassTouchHeader");
-        glassTouchPressRow = addRow("glassTouchPress");
-        glassTouchSelectionRow = addRow("glassTouchSelection");
-        glassTouchBackRow = addRow("glassTouchBack");
-        glassTouchPagesRow = addRow("glassTouchPages");
-        glassTouchDividerRow = addRow();
+        if (AppearanceConfig.universalLiquidGlass()) {
+            glassTouchHeaderRow = addRow("glassTouchHeader");
+            glassTouchPressRow = addRow("glassTouchPress");
+            glassTouchSelectionRow = addRow("glassTouchSelection");
+            glassTouchBackRow = addRow("glassTouchBack");
+            glassTouchPagesRow = addRow("glassTouchPages");
+            glassTouchDividerRow = addRow();
+        } else {
+            glassTouchHeaderRow = glassTouchPressRow = glassTouchSelectionRow = -1;
+            glassTouchBackRow = glassTouchPagesRow = glassTouchDividerRow = -1;
+        }
 
         callsHeaderRow = addRow("callsHeader");
         hideVoIPLabelsRow = addRow("hideVoIPControlLabels");
@@ -1343,6 +1348,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, false);
             }
             org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+            org.telegram.ui.Components.blur3.GlassOutlineStyle.dispatchChange();
             rebuildRowsAndNotify();
             rebuildAll();
             if (enabled) showPowerSaverNotice();

@@ -1,4 +1,4 @@
-// Glass Touch lens under the finger, after the exteraGram plugin "Glass Touch" (@vibecodersnotes, Claude).
+// Glass Touch lens under the finger, after the exteraGram plugin "Glass Touch" (@vibecodersnotes).
 uniform shader img;
 uniform float2 size;
 uniform float2 center;

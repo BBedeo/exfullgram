@@ -245,7 +245,7 @@
     <string name="OEAppearanceGlassTouchBackSub">A screen clears through glass as you open it and as you go back. Needs Android 12.</string>
     <string name="OEAppearanceGlassTouchPages">Tabs and folders</string>
     <string name="OEAppearanceGlassTouchPagesSub">Folder pages and bottom tabs arrive through glass. Needs Android 12.</string>
-    <string name="OEAppearanceGlassTouchInfo">Effects of the Glass Touch plugin by @vibecodersnotes and Claude. They pause in the Material 3 style, in power saver and while system animations are off.</string>
+    <string name="OEAppearanceGlassTouchInfo">Effects of the Glass Touch plugin by @vibecodersnotes. They pause in power saver and while system animations are off.</string>
     <string name="OEAppearanceIosMessageMenu">iOS-Style Message Menu</string>
     <string name="OEAppearanceIosMessageMenuSub">The chat blurs, the message lifts, the menu opens under it.</string>
     <string name="OEAppearanceIosMessageMenuOpen">Open the Menu</string>
