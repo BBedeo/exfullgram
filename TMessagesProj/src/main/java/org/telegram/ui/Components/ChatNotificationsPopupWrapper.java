@@ -33,19 +33,13 @@ public class ChatNotificationsPopupWrapper {
     View backItem;
     ActionBarMenuSubItem soundToggle;
     ActionBarMenuSubItem muteUnmuteButton;
-    ActionBarMenuSubItem muteForLastSelected;
-    ActionBarMenuSubItem muteForLastSelected2;
     public ActionBarPopupWindow.ActionBarPopupWindowLayout windowLayout;
     int currentAccount;
     ActionBarPopupWindow popupWindow;
     Callback callback;
     long lastDismissTime;
 
-    public final static String LAST_SELECTED_TIME_KEY_1 = "last_selected_mute_until_time";
-    public final static String LAST_SELECTED_TIME_KEY_2 = "last_selected_mute_until_time2";
     private final boolean isProfile;
-    private int muteForLastSelected2Time;
-    private int muteForLastSelected1Time;
     private final View gap;
     private final TextView topicsExceptionsTextView;
 
@@ -88,36 +82,11 @@ public class ChatNotificationsPopupWrapper {
             callback.toggleSound();
         });
 
-        muteForLastSelected = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_mute_1h, LocaleController.getString(R.string.MuteFor1h), false, resourcesProvider);
-        muteForLastSelected.setOnClickListener(view -> {
-            dismiss();
-            callback.muteFor(muteForLastSelected1Time);
-        });
-
-        muteForLastSelected2 = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_mute_1h, LocaleController.getString(R.string.MuteFor1h), false, resourcesProvider);
-        muteForLastSelected2.setOnClickListener(view -> {
-            dismiss();
-            callback.muteFor(muteForLastSelected2Time);
-        });
-
         ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_mute_period, LocaleController.getString(R.string.MuteForPopup), false, resourcesProvider);
         item.setOnClickListener(view -> {
             dismiss();
             AlertsCreator.createMuteForPickerDialog(context, resourcesProvider, (notify, inSecond, scheduleRepeatPeriod) -> {
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (inSecond != 0) {
-                        SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
-                        int time1 = sharedPreferences.getInt(LAST_SELECTED_TIME_KEY_1, 0);
-                        int time2;
-                        time2 = time1;
-                        time1 = inSecond;
-                        sharedPreferences.edit()
-                                .putInt(LAST_SELECTED_TIME_KEY_1, time1)
-                                .putInt(LAST_SELECTED_TIME_KEY_2, time2)
-                                .apply();
-                    }
-                    callback.muteFor(inSecond);
-                }, 16);
+                AndroidUtilities.runOnUIThread(() -> callback.muteFor(inSecond), 16);
             });
         });
 
@@ -197,34 +166,6 @@ public class ChatNotificationsPopupWrapper {
             backItem.setVisibility(View.GONE);
         }
 
-        int time1;
-        int time2;
-        if (muted || type == TYPE_PREVIEW_MENU) {
-            time1 = 0;
-            time2 = 0;
-        } else {
-            SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
-            time1 = sharedPreferences.getInt(LAST_SELECTED_TIME_KEY_1, 0);
-            time2 = sharedPreferences.getInt(LAST_SELECTED_TIME_KEY_2, 0);
-        }
-        if (time1 != 0) {
-            muteForLastSelected1Time = time1;
-            muteForLastSelected.setVisibility(View.VISIBLE);
-            muteForLastSelected.getImageView().setImageDrawable(TimerDrawable.getTtlIcon(time1));
-            muteForLastSelected.setText(formatMuteForTime(time1));
-        } else {
-            muteForLastSelected.setVisibility(View.GONE);
-        }
-
-        if (time2 != 0) {
-            muteForLastSelected2Time = time2;
-            muteForLastSelected2.setVisibility(View.VISIBLE);
-            muteForLastSelected2.getImageView().setImageDrawable(TimerDrawable.getTtlIcon(time2));
-            muteForLastSelected2.setText(formatMuteForTime(time2));
-        } else {
-            muteForLastSelected2.setVisibility(View.GONE);
-        }
-
         setMuteButtonColorKey(muteUnmuteButton, color);
 
         if (topicExceptions == null || topicExceptions.isEmpty()) {
@@ -240,32 +181,6 @@ public class ChatNotificationsPopupWrapper {
                     null
             ));
         }
-    }
-
-    private String formatMuteForTime(int time) {
-        StringBuilder stringBuilder = new StringBuilder();
-        int days = time / (60 * 60 * 24);
-        time -= days * (60 * 60 * 24);
-        int hours = time / (60 * 60);
-        time -= hours * (60 * 60);
-        int minutes = time / 60;
-
-        if (days != 0) {
-            stringBuilder.append(days).append(LocaleController.getString(R.string.SecretChatTimerDays));
-        }
-        if (hours != 0) {
-            if (stringBuilder.length() > 0) {
-                stringBuilder.append(" ");
-            }
-            stringBuilder.append(hours).append(LocaleController.getString(R.string.SecretChatTimerHours));
-        }
-        if (minutes != 0) {
-            if (stringBuilder.length() > 0) {
-                stringBuilder.append(" ");
-            }
-            stringBuilder.append(minutes).append(LocaleController.getString(R.string.SecretChatTimerMinutes));
-        }
-        return LocaleController.formatString("MuteForButton", R.string.MuteForButton, stringBuilder.toString());
     }
 
     public void showAsOptions(BaseFragment parentFragment, View anchorView, float touchedX, float touchedY, boolean fromProfileActions) {
@@ -369,20 +284,7 @@ public class ChatNotificationsPopupWrapper {
 
         options.add(R.drawable.msg_mute_period, LocaleController.getString(R.string.MuteForPopup), () -> {
             AlertsCreator.createMuteForPickerDialog(o.getContext(), resourcesProvider, (notify, inSecond, scheduleRepeatPeriod) -> {
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (inSecond != 0) {
-                        SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
-                        int time1 = sharedPreferences.getInt(LAST_SELECTED_TIME_KEY_1, 0);
-                        int time2;
-                        time2 = time1;
-                        time1 = inSecond;
-                        sharedPreferences.edit()
-                            .putInt(LAST_SELECTED_TIME_KEY_1, time1)
-                            .putInt(LAST_SELECTED_TIME_KEY_2, time2)
-                            .apply();
-                    }
-                    muteFor.run(inSecond);
-                }, 16);
+                AndroidUtilities.runOnUIThread(() -> muteFor.run(inSecond), 16);
             });
         });
 

@@ -6251,11 +6251,18 @@ public class AlertsCreator {
         builder.setApplyBottomPadding(false);
 
         int[] values = new int[]{
+                5,
+                10,
+                15,
                 30,
+                45,
                 60,
                 60 * 2,
                 60 * 3,
+                60 * 4,
+                60 * 6,
                 60 * 8,
+                60 * 12,
                 60 * 24,
                 2 * 60 * 24,
                 3 * 60 * 24,
@@ -6297,7 +6304,7 @@ public class AlertsCreator {
         numberPicker.setMinValue(0);
         numberPicker.setMaxValue(values.length - 1);
         numberPicker.setTextColor(datePickerColors.textColor);
-        numberPicker.setValue(0);
+        numberPicker.setValue(3); // 30 minutes
         numberPicker.setFormatter(index -> {
             if (values[index] == 0) {
                 return LocaleController.getString(R.string.MuteNever);
