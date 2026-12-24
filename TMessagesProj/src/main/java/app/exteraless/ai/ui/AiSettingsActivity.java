@@ -88,6 +88,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     private int telegramHeaderRow;
     private int replaceEditorRow;
     private int replaceSummariesRow;
+    private int summariesOnDeviceRow;
     private int telegramDividerRow;
 
     private TemperatureCell temperatureCell;
@@ -148,6 +149,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         telegramHeaderRow = addRow("telegramHeader");
         replaceEditorRow = addRow("replaceEditor");
         replaceSummariesRow = addRow("replaceSummaries");
+        summariesOnDeviceRow = addRow("summariesOnDevice");
         telegramDividerRow = addRow();
     }
 
@@ -241,6 +243,9 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         } else if (position == replaceSummariesRow) {
             AiConfig.setReplaceTelegramSummaries(!AiConfig.getReplaceTelegramSummaries(currentAccount));
             ((TextCheckCell) view).setChecked(AiConfig.getReplaceTelegramSummaries(currentAccount));
+        } else if (position == summariesOnDeviceRow) {
+            AiConfig.setSummariesOnDevice(!AiConfig.getSummariesOnDevice());
+            ((TextCheckCell) view).setChecked(AiConfig.getSummariesOnDevice());
         } else if (position == clearHistoryRow) {
             AiConfig.clearConversationHistory();
             BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete,
@@ -859,7 +864,10 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                                 getString(R.string.OEAiReplaceEditorInfo), AiConfig.getReplaceTelegramEditor(currentAccount), true, true);
                     } else if (position == replaceSummariesRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAiReplaceSummaries),
-                                getString(R.string.OEAiReplaceSummariesInfo), AiConfig.getReplaceTelegramSummaries(currentAccount), true, false);
+                                getString(R.string.OEAiReplaceSummariesInfo), AiConfig.getReplaceTelegramSummaries(currentAccount), true, true);
+                    } else if (position == summariesOnDeviceRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.OEAiSummariesOnDevice),
+                                getString(R.string.OEAiSummariesOnDeviceInfo), AiConfig.getSummariesOnDevice(), true, false);
                     }
                     break;
                 }
@@ -934,7 +942,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                 return TYPE_TEMPERATURE;
             }
             if (position == streamingRow || position == saveHistoryRow || position == disableToolsRow
-                    || position == replaceEditorRow || position == replaceSummariesRow) {
+                    || position == replaceEditorRow || position == replaceSummariesRow
+                    || position == summariesOnDeviceRow) {
                 return TYPE_CHECK;
             }
             return TYPE_SETTINGS;

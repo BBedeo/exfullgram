@@ -55,5 +55,7 @@
     <string name="OEAiReplaceEditorInfo">翻译、改写风格并校对草稿</string>
     <string name="OEAiReplaceSummaries">摘要</string>
     <string name="OEAiReplaceSummariesInfo">为长消息和帖子生成摘要</string>
-    <string name="OEAiTelegramInfo">所选功能将使用你的 AI 服务而不是 Telegram 服务器，并且不受 Premium 限制。</string>
+    <string name="OEAiTelegramInfo">所选功能将使用你的 AI 服务而不是 Telegram 服务器，并且不受 Premium 限制。手机上的摘要无需服务。</string>
+    <string name="OEAiSummariesOnDevice">在手机上生成摘要</string>
+    <string name="OEAiSummariesOnDeviceInfo">免费、无限制：显示原文中的主要句子。关闭时，仅在 Telegram 额度用完后使用</string>
 </resources>

@@ -37,7 +37,6 @@ import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.TranslateAlert2;
 import org.telegram.ui.LaunchActivity;
-import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.RestrictedLanguagesSelectActivity;
 
 import java.util.ArrayList;
@@ -1025,6 +1024,14 @@ public class TranslateController extends BaseController {
 
         loadingSummarizations.add(id);
 
+        if (app.exteraless.ai.AiConfig.getSummariesOnDevice()) {
+            summarizeOnDevice(message, language, text -> {
+                loadingSummarizations.remove(id);
+                callback.run(text);
+            });
+            return;
+        }
+
         if (app.exteraless.ai.TelegramAiReplacement.replacesSummaries(currentAccount)) {
             final String targetLanguage = language != null ? language : message.messageOwner.summary_from_language;
             app.exteraless.ai.TelegramAiReplacement.summarize(message.messageOwner.message, targetLanguage, text -> {
@@ -1056,19 +1063,41 @@ public class TranslateController extends BaseController {
                 callback.run(res);
             } else if (err != null) {
                 if ("SUMMARY_FLOOD_PREMIUM".equalsIgnoreCase(err.text)) {
-                    final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                    if (lastFragment != null) {
-                        BulletinFactory.of(lastFragment)
-                            .createSimpleBulletin(R.raw.star_premium_2, getString(R.string.SummaryLimit), getString(R.string.SummaryLimitUpgrade), () -> {
-                                lastFragment.presentFragment(new PremiumPreviewFragment("summarize_limit"));
-                            })
-                            .setDuration(Bulletin.DURATION_PROLONG)
-                            .show(true);
-                    }
+                    summarizeOnDevice(message, language, text -> {
+                        loadingSummarizations.remove(id);
+                        callback.run(text);
+                    });
+                    return;
                 }
                 loadingSummarizations.remove(id);
                 callback.run(null);
             }
+        });
+    }
+
+    private static void summarizeOnDevice(MessageObject message, @Nullable String language, Utilities.Callback<TLRPC.TL_textWithEntities> callback) {
+        Utilities.globalQueue.postRunnable(() -> {
+            final TLRPC.TL_textWithEntities result = new TLRPC.TL_textWithEntities();
+            result.text = app.exteraless.ai.LocalSummary.summarize(message.messageOwner.message);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (TextUtils.isEmpty(result.text)) {
+                    callback.run(null);
+                } else if (language == null) {
+                    callback.run(result);
+                } else {
+                    app.exteraless.utils.text.TranslatorUtils.translate(result.text, language, new app.exteraless.utils.text.TranslatorUtils.TranslateCallback() {
+                        @Override
+                        public void onSuccess(TLRPC.TL_textWithEntities translated) {
+                            callback.run(translated);
+                        }
+
+                        @Override
+                        public void onFailed() {
+                            callback.run(null);
+                        }
+                    });
+                }
+            });
         });
     }
 

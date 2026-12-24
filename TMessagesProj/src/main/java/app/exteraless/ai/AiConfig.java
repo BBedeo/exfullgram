@@ -39,6 +39,7 @@ public final class AiConfig {
     private static final String KEY_SELECTED_ROLE = "selectedRole";
     private static final String KEY_REPLACE_TELEGRAM_EDITOR = "replaceTelegramEditor";
     private static final String KEY_REPLACE_TELEGRAM_SUMMARIES = "replaceTelegramSummaries";
+    private static final String KEY_SUMMARIES_ON_DEVICE = "summariesOnDevice";
 
     private static final Gson GSON = new Gson();
 
@@ -116,6 +117,14 @@ public final class AiConfig {
 
     public static void setReplaceTelegramSummaries(boolean value) {
         getEditor().putBoolean(KEY_REPLACE_TELEGRAM_SUMMARIES, value).apply();
+    }
+
+    public static boolean getSummariesOnDevice() {
+        return getPreferences().getBoolean(KEY_SUMMARIES_ON_DEVICE, false);
+    }
+
+    public static void setSummariesOnDevice(boolean value) {
+        getEditor().putBoolean(KEY_SUMMARIES_ON_DEVICE, value).apply();
     }
 
     public static String getSelectedServiceId() {

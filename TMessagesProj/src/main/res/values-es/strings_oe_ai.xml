@@ -55,5 +55,7 @@
     <string name="OEAiReplaceEditorInfo">Traducir, cambiar el estilo y corregir borradores</string>
     <string name="OEAiReplaceSummaries">Resúmenes</string>
     <string name="OEAiReplaceSummariesInfo">Resumir mensajes y publicaciones largos</string>
-    <string name="OEAiTelegramInfo">Las funciones seleccionadas usan tu servicio de IA en lugar de los servidores de Telegram, sin límites de Premium.</string>
+    <string name="OEAiTelegramInfo">Las funciones seleccionadas usan tu servicio de IA en lugar de los servidores de Telegram, sin límites de Premium. Los resúmenes en el teléfono no necesitan ningún servicio.</string>
+    <string name="OEAiSummariesOnDevice">Resúmenes en este teléfono</string>
+    <string name="OEAiSummariesOnDeviceInfo">Gratis y sin límites: muestra las frases principales. Si está desactivado, solo actúa cuando se agota el límite de Telegram</string>
 </resources>

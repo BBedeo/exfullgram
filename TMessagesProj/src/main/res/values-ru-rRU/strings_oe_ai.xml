@@ -55,5 +55,7 @@
     <string name="OEAiReplaceEditorInfo">Перевод, смена стиля и проверка черновиков</string>
     <string name="OEAiReplaceSummaries">Краткие сводки</string>
     <string name="OEAiReplaceSummariesInfo">Краткое содержание длинных сообщений и постов</string>
-    <string name="OEAiTelegramInfo">Выбранные функции работают через ваш ИИ-сервис вместо серверов Telegram и без ограничений Premium.</string>
+    <string name="OEAiTelegramInfo">Выбранные функции работают через ваш ИИ-сервис вместо серверов Telegram и без ограничений Premium. Кратким версиям на телефоне сервис не нужен.</string>
+    <string name="OEAiSummariesOnDevice">Краткие версии на телефоне</string>
+    <string name="OEAiSummariesOnDeviceInfo">Бесплатно и без лимита: показывает главные предложения. Если выключено, работает, только когда кончится лимит Telegram</string>
 </resources>

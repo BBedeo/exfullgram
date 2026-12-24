@@ -55,5 +55,7 @@
     <string name="OEAiReplaceEditorInfo">Translate, restyle and proofread drafts</string>
     <string name="OEAiReplaceSummaries">Summaries</string>
     <string name="OEAiReplaceSummariesInfo">Summarize long messages and posts</string>
-    <string name="OEAiTelegramInfo">Selected features use your AI service instead of Telegram servers, without Premium limits.</string>
+    <string name="OEAiTelegramInfo">Selected features use your AI service instead of Telegram servers, without Premium limits. Summaries on this phone need no service.</string>
+    <string name="OEAiSummariesOnDevice">Summaries on this phone</string>
+    <string name="OEAiSummariesOnDeviceInfo">Free and without limits: shows the main sentences of the text. When off, it only steps in after the Telegram limit runs out</string>
 </resources>

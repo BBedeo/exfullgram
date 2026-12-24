@@ -55,5 +55,7 @@
     <string name="OEAiReplaceEditorInfo">ترجمة المسودات وتغيير أسلوبها وتدقيقها</string>
     <string name="OEAiReplaceSummaries">الملخصات</string>
     <string name="OEAiReplaceSummariesInfo">تلخيص الرسائل والمنشورات الطويلة</string>
-    <string name="OEAiTelegramInfo">تستخدم الميزات المحددة خدمة الذكاء الاصطناعي الخاصة بك بدلاً من خوادم Telegram، ومن دون قيود Premium.</string>
+    <string name="OEAiTelegramInfo">تستخدم الميزات المحددة خدمة الذكاء الاصطناعي الخاصة بك بدلاً من خوادم Telegram، ومن دون قيود Premium. الملخصات على الهاتف لا تحتاج إلى خدمة.</string>
+    <string name="OEAiSummariesOnDevice">ملخصات على هذا الهاتف</string>
+    <string name="OEAiSummariesOnDeviceInfo">مجانًا وبلا حدود: تُعرض أهم جمل النص. عند الإيقاف تعمل فقط بعد انتهاء حد Telegram</string>
 </resources>
