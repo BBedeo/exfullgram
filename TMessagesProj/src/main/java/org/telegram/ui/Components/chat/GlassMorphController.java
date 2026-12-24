@@ -183,8 +183,7 @@ public class GlassMorphController {
             toCount = fromCount;
         }
         final float p = getProgress();
-        frameCount = GlassMorph.frame(from, fromCount, to, toCount, p, density, frame);
-        GlassMorph.pair(from, fromCount, to, toCount, fromIndex, toIndex, kind);
+        frameCount = GlassMorph.frame(from, fromCount, to, toCount, p, density, frame, fromIndex, toIndex, kind);
 
         final GlassShapeSource colored = toSource.getFillColor() != 0 ? toSource : fromSource;
         final int fillColor = colored.getFillColor();

@@ -32,15 +32,17 @@ public final class GlassMorph {
      * Returns the pair count, at most {@link #MAX}; matched pairs come first.
      */
     public static int pair(float[] from, int fromCount, float[] to, int toCount, int[] outFromIndex, int[] outToIndex, int[] outKind) {
-        final boolean[] fromUsed = new boolean[fromCount], toUsed = new boolean[toCount];
+        final int fc = Math.min(Math.max(fromCount, 0), MAX);
+        final int tc = Math.min(Math.max(toCount, 0), MAX);
+        int fromUsed = 0, toUsed = 0;
         int count = 0;
         while (count < MAX) {
             int bestFrom = -1, bestTo = -1;
             float best = Float.MAX_VALUE;
-            for (int i = 0; i < fromCount; i++) {
-                if (fromUsed[i]) continue;
-                for (int j = 0; j < toCount; j++) {
-                    if (toUsed[j]) continue;
+            for (int i = 0; i < fc; i++) {
+                if ((fromUsed & (1 << i)) != 0) continue;
+                for (int j = 0; j < tc; j++) {
+                    if ((toUsed & (1 << j)) != 0) continue;
                     final float d = Math.abs(centerX(from, i) - centerX(to, j));
                     if (d < best) {
                         best = d;
@@ -50,22 +52,23 @@ public final class GlassMorph {
                 }
             }
             if (bestFrom < 0) break;
-            fromUsed[bestFrom] = toUsed[bestTo] = true;
+            fromUsed |= 1 << bestFrom;
+            toUsed |= 1 << bestTo;
             outFromIndex[count] = bestFrom;
             outToIndex[count] = bestTo;
             outKind[count++] = KIND_MATCH;
         }
-        for (int j = 0; j < toCount && count < MAX && fromCount > 0; j++) {
-            if (!toUsed[j]) {
-                outFromIndex[count] = nearest(to, j, from, fromCount);
+        for (int j = 0; j < tc && count < MAX && fc > 0; j++) {
+            if ((toUsed & (1 << j)) == 0) {
+                outFromIndex[count] = nearest(to, j, from, fc);
                 outToIndex[count] = j;
                 outKind[count++] = KIND_GROW;
             }
         }
-        for (int i = 0; i < fromCount && count < MAX && toCount > 0; i++) {
-            if (!fromUsed[i]) {
+        for (int i = 0; i < fc && count < MAX && tc > 0; i++) {
+            if ((fromUsed & (1 << i)) == 0) {
                 outFromIndex[count] = i;
-                outToIndex[count] = nearest(from, i, to, toCount);
+                outToIndex[count] = nearest(from, i, to, tc);
                 outKind[count++] = KIND_COLLAPSE;
             }
         }
@@ -99,18 +102,27 @@ public final class GlassMorph {
      */
     public static int frame(float[] from, int fromCount, float[] to, int toCount, float progress, float density, float[] out) {
         final int[] fromIndex = new int[MAX], toIndex = new int[MAX], kind = new int[MAX];
-        final int count = pair(from, fromCount, to, toCount, fromIndex, toIndex, kind);
+        return frame(from, fromCount, to, toCount, progress, density, out, fromIndex, toIndex, kind);
+    }
+
+    /**
+     * Zero-allocation variant of {@link #frame}: writes the pairing arrays into caller-owned scratch buffers
+     * ({@code outFromIndex}, {@code outToIndex}, {@code outKind}, each at least {@link #MAX} ints) in a single pass.
+     */
+    public static int frame(float[] from, int fromCount, float[] to, int toCount, float progress, float density,
+                            float[] out, int[] outFromIndex, int[] outToIndex, int[] outKind) {
+        final int count = pair(from, fromCount, to, toCount, outFromIndex, outToIndex, outKind);
         for (int n = 0; n < count; n++) {
-            final int f = fromIndex[n] * STRIDE, t = toIndex[n] * STRIDE, o = n * STRIDE;
-            final float fromFill = kind[n] == KIND_GROW ? to[t + 5] : from[f + 5];
-            final float toFill = kind[n] == KIND_COLLAPSE ? 0f : to[t + 5];
-            if (kind[n] == KIND_MATCH) {
+            final int f = outFromIndex[n] * STRIDE, t = outToIndex[n] * STRIDE, o = n * STRIDE;
+            final float fromFill = outKind[n] == KIND_GROW ? to[t + 5] : from[f + 5];
+            final float toFill = outKind[n] == KIND_COLLAPSE ? 0f : to[t + 5];
+            if (outKind[n] == KIND_MATCH) {
                 for (int k = 0; k < 5; k++) {
                     out[o + k] = lerp(from[f + k], to[t + k], progress);
                 }
             } else {
                 // the point where the drop leaves its neighbour or enters it: the own centre held inside the neighbour
-                final boolean collapse = kind[n] == KIND_COLLAPSE;
+                final boolean collapse = outKind[n] == KIND_COLLAPSE;
                 final float[] own = collapse ? from : to, other = collapse ? to : from;
                 final int a = collapse ? f : t, b = collapse ? t : f;
                 final float cx = (own[a] + own[a + 2]) / 2f, cy = (own[a + 1] + own[a + 3]) / 2f;

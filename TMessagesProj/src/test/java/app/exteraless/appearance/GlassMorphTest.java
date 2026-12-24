@@ -213,4 +213,35 @@ public class GlassMorphTest {
         assertSameSet(actions, 2, out, GlassMorph.frame(joinedField, 2, actions, 2, 1f, 1f, out));
         assertSameSet(joinedField, 2, out, GlassMorph.frame(actions, 2, joinedField, 2, 1f, 1f, out));
     }
+
+    @Test
+    public void zeroAllocFrameMatchesConvenienceFrameAndFillsPairing() {
+        final float[] from = field(), to = capsules();
+        final float[] outPlain = new float[GlassMorph.MAX * S];
+        final float[] outZero = new float[GlassMorph.MAX * S];
+        final int[] fromIdx = new int[GlassMorph.MAX];
+        final int[] toIdx = new int[GlassMorph.MAX];
+        final int[] kind = new int[GlassMorph.MAX];
+
+        for (float p : new float[] {0f, 0.35f, 0.7f, 1f, 1.03f}) {
+            final int c1 = GlassMorph.frame(from, 3, to, 2, p, 2f, outPlain);
+            final int c2 = GlassMorph.frame(from, 3, to, 2, p, 2f, outZero, fromIdx, toIdx, kind);
+            assertEquals(c1, c2);
+            for (int i = 0; i < c1 * S; i++) {
+                assertEquals(outPlain[i], outZero[i], 0f);
+            }
+            assertEquals(GlassMorph.KIND_MATCH, kind[0]);
+            assertEquals(GlassMorph.KIND_MATCH, kind[1]);
+            assertEquals(GlassMorph.KIND_COLLAPSE, kind[2]);
+            assertTrue(fromIdx[2] >= 0 && fromIdx[2] < 3);
+            assertTrue(toIdx[2] >= 0 && toIdx[2] < 2);
+        }
+
+        // Reverse direction: 2 -> 3 exercises KIND_GROW with bitmask pairing
+        final int gc = GlassMorph.frame(to, 2, from, 3, 0.5f, 2f, outZero, fromIdx, toIdx, kind);
+        assertEquals(3, gc);
+        assertEquals(GlassMorph.KIND_MATCH, kind[0]);
+        assertEquals(GlassMorph.KIND_MATCH, kind[1]);
+        assertEquals(GlassMorph.KIND_GROW, kind[2]);
+    }
 }
