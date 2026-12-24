@@ -95,6 +95,8 @@ import java.util.HashSet;
 
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassMorphMath;
+import app.exteraless.appearance.morph.LiquidGlassPreset;
 import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.NaConfig;
 
@@ -1972,9 +1974,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     view.animate().alpha(1f).setDuration(120).start();
                     final FloatValueHolder revealHolder = new FloatValueHolder(0.35f);
                     final SpringAnimation revealSpring = new SpringAnimation(revealHolder, 1f);
+                    revealSpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
                     revealSpring.setSpring(new SpringForce(1f)
-                            .setStiffness(285f)
-                            .setDampingRatio(0.47f));
+                            .setStiffness(LiquidGlassPreset.IOS_EXACT.stiffness)
+                            .setDampingRatio(LiquidGlassPreset.IOS_EXACT.damping));
                     revealSpring.addUpdateListener((animation, value, velocity) -> {
                         view.setScaleX(value);
                         view.setScaleY(lerp(0.52f, 1f, (value - 0.35f) / 0.65f));
@@ -3194,8 +3197,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
-    private static final float PILL_WIDTH_SPRING_STIFFNESS = 310f;
-    private static final float PILL_WIDTH_SPRING_DAMPING = 0.56f;
+    private static final float PILL_WIDTH_SPRING_STIFFNESS = LiquidGlassPreset.IOS_EXACT.stiffness;
+    private static final float PILL_WIDTH_SPRING_DAMPING = LiquidGlassPreset.IOS_EXACT.damping;
+    private static final float PILL_JELLY_SPRING_STIFFNESS = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+    private static final float PILL_JELLY_SPRING_DAMPING = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
     private final FloatValueHolder avatarWidthSpringHolder = new FloatValueHolder(0f);
     private SpringAnimation avatarWidthSpring;
     private boolean avatarWidthSpringInitialized;
@@ -3274,13 +3279,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (titlePillJellySpring == null) {
             titlePillJellySpring = new SpringAnimation(titlePillJellyHolder, 0f);
+            titlePillJellySpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
             titlePillJellySpring.setSpring(new SpringForce(0f)
-                    .setStiffness(260f)
-                    .setDampingRatio(0.44f));
+                    .setStiffness(PILL_JELLY_SPRING_STIFFNESS)
+                    .setDampingRatio(PILL_JELLY_SPRING_DAMPING));
             titlePillJellySpring.addUpdateListener((animation, value, velocity) -> invalidate());
         }
         titlePillJellySpring.cancel();
-        titlePillJellySpring.setStartVelocity(direction * 5.2f);
+        titlePillJellySpring.setStartVelocity(direction * 6.2f);
         titlePillJellySpring.animateToFinalPosition(0f);
     }
 
@@ -3290,13 +3296,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (menuPillJellySpring == null) {
             menuPillJellySpring = new SpringAnimation(menuPillJellyHolder, 0f);
+            menuPillJellySpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
             menuPillJellySpring.setSpring(new SpringForce(0f)
-                    .setStiffness(260f)
-                    .setDampingRatio(0.42f));
+                    .setStiffness(PILL_JELLY_SPRING_STIFFNESS)
+                    .setDampingRatio(PILL_JELLY_SPRING_DAMPING));
             menuPillJellySpring.addUpdateListener((animation, value, velocity) -> invalidate());
         }
         menuPillJellySpring.cancel();
-        menuPillJellySpring.setStartVelocity(5.8f);
+        menuPillJellySpring.setStartVelocity(6.8f);
         menuPillJellySpring.animateToFinalPosition(0f);
     }
 

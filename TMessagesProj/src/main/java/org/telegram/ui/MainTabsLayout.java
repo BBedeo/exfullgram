@@ -23,6 +23,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.VelocityTracker;
+import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,6 +38,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LiteMode;
 import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassMorphMath;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -750,8 +752,12 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         }
     }
 
+    private static final float ELASTIC_BAR_STIFFNESS = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+    private static final float ELASTIC_BAR_DAMPING = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
     private float elasticPullX;
-    private float elasticBarX, elasticBarY, elasticBarSpeedX, elasticBarSpeedY;
+    private final float[] elasticBarSpringX = new float[2];
+    private final float[] elasticBarSpringY = new float[2];
+    private long elasticBarLastMs;
     private View elasticHoverTab;
 
     // the panel itself gives a little after the finger and swells while held, like the iOS 26 tab bar
@@ -764,19 +770,32 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         }
         final float targetX = elasticDragging ? (float) Math.tanh(elasticPullX / dp(110)) : 0f;
         final float targetY = elasticDragging ? (float) Math.tanh(elasticPullY / dp(48)) : 0f;
-        // a soft spring: it lags behind the finger and overshoots once on the way back
-        elasticBarSpeedX = elasticBarSpeedX * .7f + (targetX - elasticBarX) * .16f;
-        elasticBarSpeedY = elasticBarSpeedY * .7f + (targetY - elasticBarY) * .16f;
-        elasticBarX += elasticBarSpeedX;
-        elasticBarY += elasticBarSpeedY;
-        if (Math.abs(targetX - elasticBarX) + Math.abs(elasticBarSpeedX)
-                + Math.abs(targetY - elasticBarY) + Math.abs(elasticBarSpeedY) > .004f) {
-            postInvalidateOnAnimation();
-        } else {
-            elasticBarX = targetX;
-            elasticBarY = targetY;
-            elasticBarSpeedX = elasticBarSpeedY = 0f;
+        // frame-rate-independent spring: lags behind the finger and overshoots once gently on release
+        if (elasticBarLastMs != 0L
+                || elasticBarSpringX[0] != targetX || elasticBarSpringX[1] != 0f
+                || elasticBarSpringY[0] != targetY || elasticBarSpringY[1] != 0f) {
+            final long now = AnimationUtils.currentAnimationTimeMillis();
+            final float dt = elasticBarLastMs == 0L
+                    ? (1f / 60f)
+                    : Math.min(Math.max(0f, (now - elasticBarLastMs) / 1000f), 1f / 30f);
+            if (dt > 0f) {
+                GlassMorphMath.springStep(elasticBarSpringX, 0, targetX, ELASTIC_BAR_STIFFNESS, ELASTIC_BAR_DAMPING, dt);
+                GlassMorphMath.springStep(elasticBarSpringY, 0, targetY, ELASTIC_BAR_STIFFNESS, ELASTIC_BAR_DAMPING, dt);
+            }
+            if (!GlassMorphMath.atRest(elasticBarSpringX[0], elasticBarSpringX[1], targetX, 4f)
+                    || !GlassMorphMath.atRest(elasticBarSpringY[0], elasticBarSpringY[1], targetY, 4f)) {
+                elasticBarLastMs = now;
+                postInvalidateOnAnimation();
+            } else {
+                elasticBarSpringX[0] = targetX;
+                elasticBarSpringX[1] = 0f;
+                elasticBarSpringY[0] = targetY;
+                elasticBarSpringY[1] = 0f;
+                elasticBarLastMs = 0L;
+            }
         }
+        final float elasticBarX = elasticBarSpringX[0];
+        final float elasticBarY = elasticBarSpringY[0];
         // the leading end travels further than the trailing one, so the panel stretches
         final float lead = dp(7) * elasticBarX;
         final float trail = dp(2.5f) * elasticBarX;
@@ -1017,6 +1036,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         updatePillTiltSensor(false);
+        elasticBarLastMs = 0L;
+        elasticBarSpringX[0] = elasticBarSpringX[1] = 0f;
+        elasticBarSpringY[0] = elasticBarSpringY[1] = 0f;
         super.onDetachedFromWindow();
     }
 

@@ -2,6 +2,7 @@ package app.exteraless.appearance.glass;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -11,6 +12,7 @@ import android.graphics.Outline;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -24,10 +26,10 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 
 import app.exteraless.appearance.GlassMenuHelper;
+import app.exteraless.appearance.morph.GlassMorphMath;
 
 /**
  * A glass dialog growing out of the button that opened it. The dialog is its own window sized to the panel, so the
@@ -38,9 +40,13 @@ import app.exteraless.appearance.GlassMenuHelper;
 public final class DialogMorph {
 
     private static final float DURATION = 0.34f;
-    private static final float PANEL_FADE_AT = 0.55f;
     private static final float HANDOFF_AT = 0.8f;
     private static final long PANEL_WAIT_MS = 500;
+    private static final float WIDTH_STIFFNESS = GlassMorphMath.stiffness(0.30f);
+    private static final float WIDTH_DAMPING = 0.78f;
+    private static final float HEIGHT_STIFFNESS = GlassMorphMath.stiffness(0.34f);
+    private static final float HEIGHT_DAMPING = 0.80f;
+    private static final float HEIGHT_DELAY_S = 0.02f;
 
     private static @Nullable DialogMorph current;
 
@@ -76,9 +82,12 @@ public final class DialogMorph {
     private @Nullable GlassSurfaceDrawable rim;
     private @Nullable LayerDrawable layer;
     private @Nullable Bitmap snapshot;
-    private long readyAt, startTime;
+    private long readyAt, lastFrameMs;
+    private float elapsed;
+    private final float[] wSpring = new float[2];
+    private final float[] hSpring = new float[2];
     private int lastAlpha = 255;
-    private boolean panelFading, handedOff, done, detaching;
+    private boolean handedOff, done, detaching;
 
     /** The activity a dialog's context belongs to, or null when it has none (or it is going away). */
     public static @Nullable Activity findActivity(@Nullable Context context) {
@@ -177,17 +186,35 @@ public final class DialogMorph {
             }
             return;
         }
-        if (startTime == 0) {
-            startTime = now;
+        final float scale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? ValueAnimator.getDurationScale() : 1f;
+        if (scale <= 0f) {
+            complete();
+            return;
+        }
+        final float dt;
+        if (lastFrameMs == 0L) {
+            lastFrameMs = now;
+            dt = 0f;
+        } else {
+            dt = Math.min(Math.max(0f, (now - lastFrameMs) / 1000f) / scale, 1f / 30f);
+            lastFrameMs = now;
         }
         panel.getLocationOnScreen(panelLoc);
         target.set(panelLoc[0], panelLoc[1], panelLoc[0] + panel.getWidth(), panelLoc[1] + panel.getHeight());
 
-        final float t = (now - startTime) / 1000f;
-        final float u = Utilities.clamp01(t / DURATION);
-        // the same springs as the glass menus
-        final float pw = t > 0.5f ? 1f : (float) springStep(t, 0.78, 0.30);
-        final float ph = t > 0.5f ? 1f : (float) springStep(t - 0.02, 0.80, 0.34);
+        final float prevElapsed = elapsed;
+        elapsed += dt;
+        final float u = Utilities.clamp01(elapsed / DURATION);
+        // the same closed-form springs as the glass menus
+        if (dt > 0f) {
+            GlassMorphMath.springStep(wSpring, 0, 1f, WIDTH_STIFFNESS, WIDTH_DAMPING, dt);
+            final float hDt = Math.max(0f, elapsed - Math.max(prevElapsed, HEIGHT_DELAY_S));
+            if (hDt > 0f) {
+                GlassMorphMath.springStep(hSpring, 0, 1f, HEIGHT_STIFFNESS, HEIGHT_DAMPING, hDt);
+            }
+        }
+        final float pw = wSpring[0];
+        final float ph = hSpring[0];
         shape.set(lerp(origin.left, target.left, pw), lerp(origin.top, target.top, ph),
                 lerp(origin.right, target.right, pw), lerp(origin.bottom, target.bottom, ph));
         final float radius = Math.min(Math.min(shape.width(), shape.height()) / 2f,
@@ -273,12 +300,6 @@ public final class DialogMorph {
 
     private static float lerp(float a, float b, float f) {
         return a + (b - a) * f;
-    }
-
-    private static double springStep(double t, double z, double period) {
-        if (t <= 0) return 0;
-        final double w0 = 2 * Math.PI / period, wd = w0 * Math.sqrt(1 - z * z);
-        return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + z / Math.sqrt(1 - z * z) * Math.sin(wd * t));
     }
 
     /** Draws the one lens shape; never takes a touch. */

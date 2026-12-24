@@ -46,7 +46,9 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import app.exteraless.appearance.LiquidGlassTuning;
+import app.exteraless.appearance.morph.GlassMorphMath;
 import app.exteraless.appearance.morph.HeaderGlassMorphLogic;
+import app.exteraless.appearance.morph.LiquidGlassPreset;
 import org.telegram.utils.glass.source.GlassSourceCrossfade;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
@@ -143,6 +145,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private final BoolAnimator menuPressAnimator = new BoolAnimator(ANIMATOR_MENU_PRESSED, this, CubicBezierInterpolator.EASE_OUT_QUINT, 220, false);
     private final BoolAnimator donePressAnimator = new BoolAnimator(ANIMATOR_DONE_PRESSED, this, CubicBezierInterpolator.EASE_OUT_QUINT, 220, false);
     private final BoolAnimator titlePressAnimator = new BoolAnimator(ANIMATOR_TITLE_PRESSED, this, CubicBezierInterpolator.EASE_OUT_QUINT, 220, false);
+
+    private static final float PILL_WIDTH_SPRING_STIFFNESS = LiquidGlassPreset.IOS_EXACT.stiffness;
+    private static final float PILL_WIDTH_SPRING_DAMPING = LiquidGlassPreset.IOS_EXACT.damping;
+    private static final float TITLE_HIDE_SPRING_STIFFNESS = GlassMorphMath.stiffness(0.28f);
+    private static final float TITLE_HIDE_SPRING_DAMPING = GlassMorphMath.dampingRatio(0.08f);
+    private static final float MENU_JELLY_SPRING_STIFFNESS = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+    private static final float MENU_JELLY_SPRING_DAMPING = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
 
     private final FloatValueHolder titleRevealHolder = new FloatValueHolder(1f);
     private SpringAnimation titleRevealSpring;
@@ -641,9 +650,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final float desired = closingSettled ? 1f : 0f;
         if (titleRevealSpring == null) {
             titleRevealSpring = new SpringAnimation(titleRevealHolder, desired);
+            titleRevealSpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
             titleRevealSpring.setSpring(new SpringForce(desired)
-                    .setStiffness(280f)
-                    .setDampingRatio(0.46f));
+                    .setStiffness(PILL_WIDTH_SPRING_STIFFNESS)
+                    .setDampingRatio(PILL_WIDTH_SPRING_DAMPING));
             titleRevealSpring.addUpdateListener((animation, value, velocity) -> applyFactors());
         }
         if (!animated || !canPlayJellySpring()) {
@@ -657,11 +667,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (titleRevealTarget != desired) {
             titleRevealTarget = desired;
             if (desired > 0.5f) {
-                titleRevealSpring.getSpring().setStiffness(280f).setDampingRatio(0.46f);
+                titleRevealSpring.getSpring().setStiffness(PILL_WIDTH_SPRING_STIFFNESS).setDampingRatio(PILL_WIDTH_SPRING_DAMPING);
                 titleRevealSpring.animateToFinalPosition(1f);
             } else {
                 // Fast clean disappearance in place before search/action pill covers center.
-                titleRevealSpring.getSpring().setStiffness(480f).setDampingRatio(0.92f);
+                titleRevealSpring.getSpring().setStiffness(TITLE_HIDE_SPRING_STIFFNESS).setDampingRatio(TITLE_HIDE_SPRING_DAMPING);
                 titleRevealSpring.animateToFinalPosition(0f);
             }
         }
@@ -758,8 +768,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (simpleTitleWidthSpring == null) {
             simpleTitleWidthSpring = new SpringAnimation(simpleTitleWidthHolder, rawPillWidth);
             simpleTitleWidthSpring.setSpring(new SpringForce(rawPillWidth)
-                    .setStiffness(310f)
-                    .setDampingRatio(0.56f));
+                    .setStiffness(PILL_WIDTH_SPRING_STIFFNESS)
+                    .setDampingRatio(PILL_WIDTH_SPRING_DAMPING));
             simpleTitleWidthSpring.addUpdateListener((animation, value, velocity) -> invalidate());
         }
         if (!simpleTitleWidthInitialized || !canPlayJellySpring() || reveal < 0.85f) {
@@ -1883,9 +1893,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (menuPillJellySpring == null) {
             menuPillJellySpring = new SpringAnimation(menuPillJellyHolder, 0f);
+            menuPillJellySpring.setMinimumVisibleChange(SpringAnimation.MIN_VISIBLE_CHANGE_SCALE);
             menuPillJellySpring.setSpring(new SpringForce(0f)
-                    .setStiffness(260f)
-                    .setDampingRatio(0.42f));
+                    .setStiffness(MENU_JELLY_SPRING_STIFFNESS)
+                    .setDampingRatio(MENU_JELLY_SPRING_DAMPING));
             menuPillJellySpring.addUpdateListener((animation, value, velocity) -> {
                 if (menu != null) {
                     final float menuScale = lerp(0.7f, 1f, (1f - getStagedSearchProgress()) * (1f - getStagedActionModeProgress()));
@@ -1896,7 +1907,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             });
         }
         menuPillJellySpring.cancel();
-        menuPillJellySpring.setStartVelocity(5.8f);
+        menuPillJellySpring.setStartVelocity(6.8f);
         menuPillJellySpring.animateToFinalPosition(0f);
     }
 

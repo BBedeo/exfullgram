@@ -37,6 +37,8 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 
+import app.exteraless.appearance.morph.GlassMorphMath;
+
 import java.util.ArrayList;
 
 /**
@@ -161,8 +163,26 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     private Runnable onClosed;
 
     // the springs: two factors, the width and the height of the shape, 0 = the button, 1 = the menu
-    private long animStart;
-    private float animFrom, menuW, menuH, wobble;
+    private static final float OPEN_W_STIFFNESS = GlassMorphMath.stiffness(0.48f);
+    private static final float OPEN_W_DAMPING = 0.68f;
+    private static final float OPEN_H_STIFFNESS = GlassMorphMath.stiffness(0.52f);
+    private static final float OPEN_H_DAMPING = 0.70f;
+    private static final float OPEN_H_DELAY_S = 0.035f;
+    private static final float CLOSE_W_STIFFNESS = GlassMorphMath.stiffness(0.24f);
+    private static final float CLOSE_W_DAMPING = 0.86f;
+    private static final float CLOSE_H_STIFFNESS = GlassMorphMath.stiffness(0.28f);
+    private static final float CLOSE_H_DAMPING = 0.86f;
+    private static final float WOBBLE_STIFFNESS = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+    private static final float WOBBLE_DAMPING = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
+    private static final float WOBBLE_KICK_VEL = 2.1f;
+
+    private final float[] wSpring = new float[2];
+    private final float[] hSpring = new float[2];
+    private final float[] wobbleSpring = new float[2];
+    private long lastStepMs;
+    private float openHDelay, closePeak;
+    private boolean wobbleTriggered, finishPosted;
+    private float menuW, menuH, wobble, menuHVel;
     private boolean animating;
     // the notifications wait while the menu moves: a list updated under it would drop frames
     private final AnimationNotificationsLocker notificationsLocker = new AnimationNotificationsLocker();
@@ -305,7 +325,15 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         setAnimating(false);
         opened = false;
         startFromItemPill = false;
-        menuW = menuH = wobble = 0;
+        wSpring[0] = wSpring[1] = 0f;
+        hSpring[0] = hSpring[1] = 0f;
+        wobbleSpring[0] = wobbleSpring[1] = 0f;
+        lastStepMs = 0L;
+        openHDelay = 0f;
+        closePeak = 0f;
+        wobbleTriggered = false;
+        finishPosted = false;
+        menuW = menuH = wobble = menuHVel = 0f;
         clearFocus();
         setVisibility(GONE);
         restorePopupLook();
@@ -455,19 +483,21 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
-    /* Animation (the same springs as the fee chip menu of the QR screen) */
-
-    private static double springStep(double t, double z, double period) {
-        if (t <= 0) return 0;
-        final double w0 = 2 * Math.PI / period, wd = w0 * Math.sqrt(1 - z * z);
-        return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + z / Math.sqrt(1 - z * z) * Math.sin(wd * t));
-    }
+    /* Animation (interruptible closed-form springs shared with GlassMorphMath) */
 
     private void startAnimation() {
-        animFrom = Math.max(menuW, menuH);
-        lastMenuH = menuH;
-        lastStepTime = 0;
-        animStart = 0; // the clock starts with the first frame drawn: opening measures the items first
+        lastStepMs = 0L; // the clock starts with the first frame drawn: opening measures the items first
+        finishPosted = false;
+        if (opened) {
+            wobbleTriggered = false;
+            wobbleSpring[0] = wobbleSpring[1] = 0f;
+            wobble = 0f;
+            openHDelay = (wSpring[0] <= 0.001f && hSpring[0] <= 0.001f) ? OPEN_H_DELAY_S : 0f;
+        } else {
+            closePeak = Utilities.clamp01(Math.max(wSpring[0], hSpring[0]));
+            wobbleTriggered = false;
+            openHDelay = 0f;
+        }
         setAnimating(true);
         invalidate();
     }
@@ -484,7 +514,6 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
-    /** Seconds since the animation has started, following the system animation scale. */
     /** The animator duration scale of the system settings: ValueAnimator#getDurationScale is only on Android 13. */
     private float getAnimatorDurationScale() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -497,57 +526,122 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
-    private float animationTime() {
-        final long now = AnimationUtils.currentAnimationTimeMillis();
-        if (animStart == 0) {
-            animStart = now;
-        }
-        final float scale = getAnimatorDurationScale();
-        return scale <= 0 ? 10f : (now - animStart) / 1000f / scale;
-    }
-
     private void stepAnimation() {
         if (!animating) {
             return;
         }
-        final float t = animationTime();
-        final float f = animFrom;
+        final float scale = getAnimatorDurationScale();
+        if (scale <= 0f) {
+            if (opened) {
+                wSpring[0] = hSpring[0] = 1f;
+                wSpring[1] = hSpring[1] = 0f;
+                wobbleSpring[0] = wobbleSpring[1] = 0f;
+                menuW = menuH = 1f;
+                wobble = menuHVel = 0f;
+                setAnimating(false);
+            } else {
+                wSpring[0] = wSpring[1] = hSpring[0] = hSpring[1] = 0f;
+                wobbleSpring[0] = wobbleSpring[1] = 0f;
+                menuW = menuH = wobble = menuHVel = 0f;
+                scheduleFinish();
+            }
+            return;
+        }
+        final long now = AnimationUtils.currentAnimationTimeMillis();
+        final float dt;
+        if (lastStepMs == 0L) {
+            lastStepMs = now;
+            dt = 0f;
+        } else {
+            dt = Math.min(Math.max(0f, (now - lastStepMs) / 1000f) / scale, 1f / 30f);
+            lastStepMs = now;
+        }
         if (opened) {
-            wobble = 0;
-            menuW = t > 1.0f ? 1f : f + (1f - f) * (float) springStep(t, 0.68, 0.48);
-            menuH = t > 1.0f ? 1f : f + (1f - f) * (float) springStep(t - 0.035, 0.70, 0.52);
-            if (t > 1.0f) {
+            wobble = 0f;
+            if (dt > 0f) {
+                GlassMorphMath.springStep(wSpring, 0, 1f, OPEN_W_STIFFNESS, OPEN_W_DAMPING, dt);
+                if (openHDelay > 0f) {
+                    if (dt > openHDelay) {
+                        final float hDt = dt - openHDelay;
+                        openHDelay = 0f;
+                        GlassMorphMath.springStep(hSpring, 0, 1f, OPEN_H_STIFFNESS, OPEN_H_DAMPING, hDt);
+                    } else {
+                        openHDelay -= dt;
+                    }
+                } else {
+                    GlassMorphMath.springStep(hSpring, 0, 1f, OPEN_H_STIFFNESS, OPEN_H_DAMPING, dt);
+                }
+            }
+            menuW = wSpring[0];
+            menuH = hSpring[0];
+            menuHVel = hSpring[1];
+            if (openHDelay <= 0f
+                    && GlassMorphMath.atRest(wSpring[0], wSpring[1], 1f, 2f)
+                    && GlassMorphMath.atRest(hSpring[0], hSpring[1], 1f, 2f)) {
+                wSpring[0] = hSpring[0] = 1f;
+                wSpring[1] = hSpring[1] = 0f;
+                menuW = menuH = 1f;
+                menuHVel = 0f;
                 setAnimating(false);
             }
         } else {
-            final float u = Utilities.clamp01(t / 0.26f), uw = Utilities.clamp01(t / 0.22f);
-            menuW = f * (1f - uw * uw * (3f - 2f * uw));
-            menuH = f * (1f - u * u * (3f - 2f * u));
-            // the button settles after the menu pours back: a small squash, ~0.35 s
-            final float tw = t - 0.26f;
-            final boolean pillGlass = startFromPill || startFromItemPill;
-            wobble = tw > 0 && pillGlass ? 0.07f * f * (float) Math.exp(-tw / 0.11f) * (float) Math.sin(2 * Math.PI * tw / 0.17f) : 0f;
-            if (pillGlass ? tw > 0.45f : tw >= 0) { // a button without its own glass has none to settle
-                wobble = 0;
-                post(() -> {
-                    if (!opened && animating) { // not opened again meanwhile
-                        finish();
+            if (dt > 0f) {
+                if (wSpring[0] > 0f || wSpring[1] != 0f) {
+                    GlassMorphMath.springStep(wSpring, 0, 0f, CLOSE_W_STIFFNESS, CLOSE_W_DAMPING, dt);
+                    if (wSpring[0] <= 0f) {
+                        wSpring[0] = wSpring[1] = 0f;
                     }
-                });
+                }
+                if (hSpring[0] > 0f || hSpring[1] != 0f) {
+                    GlassMorphMath.springStep(hSpring, 0, 0f, CLOSE_H_STIFFNESS, CLOSE_H_DAMPING, dt);
+                    if (hSpring[0] <= 0f) {
+                        hSpring[0] = hSpring[1] = 0f;
+                    }
+                }
+            }
+            menuW = Math.max(0f, wSpring[0]);
+            menuH = Math.max(0f, hSpring[0]);
+            menuHVel = hSpring[1];
+            final boolean closed = menuW <= 0.001f && menuH <= 0.001f;
+            final boolean pillGlass = startFromPill || startFromItemPill;
+            if (closed) {
+                wSpring[0] = wSpring[1] = hSpring[0] = hSpring[1] = 0f;
+                menuW = menuH = menuHVel = 0f;
+                if (pillGlass && closePeak > 0.05f) {
+                    if (!wobbleTriggered) {
+                        wobbleTriggered = true;
+                        wobbleSpring[0] = 0f;
+                        wobbleSpring[1] = WOBBLE_KICK_VEL * closePeak;
+                    } else if (dt > 0f) {
+                        GlassMorphMath.springStep(wobbleSpring, 0, 0f, WOBBLE_STIFFNESS, WOBBLE_DAMPING, dt);
+                    }
+                    wobble = wobbleSpring[0];
+                    if (GlassMorphMath.atRest(wobbleSpring[0], wobbleSpring[1], 0f, 2f)) {
+                        wobbleSpring[0] = wobbleSpring[1] = 0f;
+                        wobble = 0f;
+                        scheduleFinish();
+                    }
+                } else {
+                    wobble = 0f;
+                    scheduleFinish();
+                }
+            } else {
+                wobble = 0f;
             }
         }
-        // the speed of the height, for the bulge of the moving edge (per second of the animation's clock)
-        final float dt = lastStepTime == 0 ? 0 : t - lastStepTime;
-        if (dt > 0.001f) {
-            menuHVel = (menuH - lastMenuH) / dt;
-        } else if (lastStepTime == 0) {
-            menuHVel = 0;
-        }
-        lastMenuH = menuH;
-        lastStepTime = Math.max(t, 0.0001f);
     }
 
-    private float lastMenuH, menuHVel, lastStepTime;
+    private void scheduleFinish() {
+        if (finishPosted) {
+            return;
+        }
+        finishPosted = true;
+        post(() -> {
+            if (!opened && animating) { // not opened again meanwhile
+                finish();
+            }
+        });
+    }
 
     private static float smooth(float from, float to, float x) {
         final float u = Utilities.clamp01((x - from) / (to - from));

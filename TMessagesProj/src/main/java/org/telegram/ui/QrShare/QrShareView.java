@@ -57,6 +57,8 @@ import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Stars.StarsController;
 
+import app.exteraless.appearance.morph.GlassMorphMath;
+
 import java.util.ArrayList;
 import java.util.Random;
 
@@ -5669,12 +5671,12 @@ public class QrShareView extends View {
             final float u = Utilities.clamp01((now - swatchDownAt) / 110f);
             return 1f - 0.08f * (1f - (1f - u) * (1f - u));
         }
-        final double sp = springStep((now - swatchUpAt) / 1000f, 0.6, 0.28);
+        final float sp = evalSpring((now - swatchUpAt) / 1000f, 0.6f, 0.28f);
         if (now - swatchUpAt > 900) {
             pressSwatch = -1;
             return 1f;
         }
-        return swatchUpFrom + (1f - swatchUpFrom) * (float) sp;
+        return swatchUpFrom + (1f - swatchUpFrom) * sp;
     }
 
     private void releaseSwatch() {
@@ -5690,14 +5692,14 @@ public class QrShareView extends View {
             final float u = Utilities.clamp01((now - pressDownAt) / 120f);
             return 1f - 0.06f * (1f - (1f - u) * (1f - u));
         }
-        if (index == pressGift) return 1f - 0.06f * (1f - (float) springStep((now - releaseAt) / 1000f, 0.6, 0.3));
+        if (index == pressGift) return 1f - 0.06f * (1f - evalSpring((now - releaseAt) / 1000f, 0.6f, 0.3f));
         return 1f;
     }
 
     private float giftModelScale(int index) {
         final long now = AnimationUtils.currentAnimationTimeMillis();
         if (index == selGift && selTarget > 0.5f)
-            return 1f - 0.14f * (float) springStep((now - releaseAt) / 1000f, 0.6, 0.3);
+            return 1f - 0.14f * evalSpring((now - releaseAt) / 1000f, 0.6f, 0.3f);
         if (index == prevSelGift || (index == selGift && selTarget < 0.5f)) {
             final float u = Utilities.clamp01((now - deselectAt) / 180f);
             return 0.86f + 0.14f * u * u * (3f - 2f * u);
@@ -6031,48 +6033,102 @@ public class QrShareView extends View {
 
     // the chip IS the menu: its own glass pill stretches into the menu (width leads, height follows, the moving
     // edge bulges like liquid), the chip's content fades out inside it and the rows fade in; closing is the reverse
-    private long menuAnimStart, wobbleStart;
-    private float menuAnimFrom, lastMenuTarget, prevMenu, menuW, menuH, menuHVel, lastMenuH;
+    private static final float MENU_OPEN_W_K = GlassMorphMath.stiffness(0.30f);
+    private static final float MENU_OPEN_W_Z = 0.78f;
+    private static final float MENU_OPEN_H_K = GlassMorphMath.stiffness(0.34f);
+    private static final float MENU_OPEN_H_Z = 0.80f;
+    private static final float MENU_OPEN_H_DELAY_S = 0.02f;
+    private static final float MENU_CLOSE_W_K = GlassMorphMath.stiffness(0.20f);
+    private static final float MENU_CLOSE_W_Z = 0.86f;
+    private static final float MENU_CLOSE_H_K = GlassMorphMath.stiffness(0.23f);
+    private static final float MENU_CLOSE_H_Z = 0.86f;
+    private static final float MENU_WOBBLE_K = GlassMorphMath.stiffness(GlassMorphMath.RECOIL_RESPONSE);
+    private static final float MENU_WOBBLE_Z = GlassMorphMath.dampingRatio(GlassMorphMath.RECOIL_BOUNCE);
+    private final float[] menuWSpring = new float[2];
+    private final float[] menuHSpring = new float[2];
+    private final float[] menuWobbleSpring = new float[2];
+    private final float[] springEval = new float[2];
+    private float lastMenuTarget, prevMenu, menuHDelay, menuW, menuH, menuHVel;
     private final Path menuPath = new Path();
     private final RectF morphRect = new RectF(), menuBounds = new RectF();
 
-    private static double springStep(double t, double z, double period) {
-        if (t <= 0) return 0;
-        final double w0 = 2 * Math.PI / period, wd = w0 * Math.sqrt(1 - z * z);
-        return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + z / Math.sqrt(1 - z * z) * Math.sin(wd * t));
+    private float evalSpring(float t, float damping, float response) {
+        if (t <= 0f) {
+            return 0f;
+        }
+        springEval[0] = 0f;
+        springEval[1] = 0f;
+        GlassMorphMath.springStep(springEval, 0, 1f, GlassMorphMath.stiffness(response), damping, t);
+        return springEval[0];
     }
 
     private void stepMenu() {
-        final long now = AnimationUtils.currentAnimationTimeMillis();
+        final float dt = Math.min(Math.max(0f, frameK * 0.016667f), 1f / 30f);
         if (menuTarget != lastMenuTarget) {
             lastMenuTarget = menuTarget;
-            menuAnimFrom = Math.max(menuW, menuH);
-            menuAnimStart = now;
+            if (menuTarget > 0.5f) {
+                menuWobbleSpring[0] = menuWobbleSpring[1] = 0f;
+                menuHDelay = (menuWSpring[0] <= 0.001f && menuHSpring[0] <= 0.001f) ? MENU_OPEN_H_DELAY_S : 0f;
+            } else {
+                menuHDelay = 0f;
+            }
         }
-        final float t = (now - menuAnimStart) / 1000f;
         if (menuTarget > 0.5f) {
-            final float f = menuAnimFrom;
-            menuW = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t, 0.78, 0.30);        // ≈2% overshoot
-            menuH = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t - 0.02, 0.80, 0.34); // ≈1.5%
+            if (!GlassMorphMath.atRest(menuWSpring[0], menuWSpring[1], 1f, 2f)) {
+                GlassMorphMath.springStep(menuWSpring, 0, 1f, MENU_OPEN_W_K, MENU_OPEN_W_Z, dt);
+                if (GlassMorphMath.atRest(menuWSpring[0], menuWSpring[1], 1f, 2f)) {
+                    menuWSpring[0] = 1f;
+                    menuWSpring[1] = 0f;
+                }
+            }
+            if (menuHDelay > 0f) {
+                if (dt > menuHDelay) {
+                    final float hDt = dt - menuHDelay;
+                    menuHDelay = 0f;
+                    GlassMorphMath.springStep(menuHSpring, 0, 1f, MENU_OPEN_H_K, MENU_OPEN_H_Z, hDt);
+                } else {
+                    menuHDelay -= dt;
+                }
+            } else if (!GlassMorphMath.atRest(menuHSpring[0], menuHSpring[1], 1f, 2f)) {
+                GlassMorphMath.springStep(menuHSpring, 0, 1f, MENU_OPEN_H_K, MENU_OPEN_H_Z, dt);
+                if (GlassMorphMath.atRest(menuHSpring[0], menuHSpring[1], 1f, 2f)) {
+                    menuHSpring[0] = 1f;
+                    menuHSpring[1] = 0f;
+                }
+            }
         } else {
-            final float u = Utilities.clamp01(t / 0.2f), uw = Utilities.clamp01(t / 0.17f);
-            menuW = menuAnimFrom * (1f - uw * uw * (3f - 2f * uw));
-            menuH = menuAnimFrom * (1f - u * u * (3f - 2f * u));
+            if (menuWSpring[0] > 0f || menuWSpring[1] != 0f) {
+                GlassMorphMath.springStep(menuWSpring, 0, 0f, MENU_CLOSE_W_K, MENU_CLOSE_W_Z, dt);
+                if (menuWSpring[0] <= 0f) {
+                    menuWSpring[0] = menuWSpring[1] = 0f;
+                }
+            }
+            if (menuHSpring[0] > 0f || menuHSpring[1] != 0f) {
+                GlassMorphMath.springStep(menuHSpring, 0, 0f, MENU_CLOSE_H_K, MENU_CLOSE_H_Z, dt);
+                if (menuHSpring[0] <= 0f) {
+                    menuHSpring[0] = menuHSpring[1] = 0f;
+                }
+            }
         }
-        final float dt = Math.max(0.004f, frameK * 0.016667f);
-        menuHVel = (menuH - lastMenuH) / dt;
-        lastMenuH = menuH;
+        menuW = Math.max(0f, menuWSpring[0]);
+        menuH = Math.max(0f, menuHSpring[0]);
+        menuHVel = menuHSpring[1];
         menu = Math.max(0f, Math.max(menuW, menuH));
-        if (prevMenu > 0.001f && menu <= 0.001f) wobbleStart = now; // the drop settles back into the chip
+        if (prevMenu > 0.001f && menu <= 0.001f) {
+            menuWobbleSpring[0] = 0f;
+            menuWobbleSpring[1] = 2.1f; // the drop settles back into the chip
+        } else if (!GlassMorphMath.atRest(menuWobbleSpring[0], menuWobbleSpring[1], 0f, 2f)) {
+            GlassMorphMath.springStep(menuWobbleSpring, 0, 0f, MENU_WOBBLE_K, MENU_WOBBLE_Z, dt);
+            if (GlassMorphMath.atRest(menuWobbleSpring[0], menuWobbleSpring[1], 0f, 2f)) {
+                menuWobbleSpring[0] = menuWobbleSpring[1] = 0f;
+            }
+        }
         prevMenu = menu;
     }
 
-    /** Chip settle after the menu pours back: a small squash, ~0.35 s. */
+    /** Chip settle after the menu pours back: a small spring wobble, ~0.35 s. */
     private float chipWobble() {
-        if (wobbleStart == 0) return 0f;
-        final float t = (AnimationUtils.currentAnimationTimeMillis() - wobbleStart) / 1000f;
-        if (t > 0.45f) return 0f;
-        return 0.07f * (float) Math.exp(-t / 0.11f) * (float) Math.sin(2 * Math.PI * t / 0.17f);
+        return menuWobbleSpring[0];
     }
 
     private void drawMenu(Canvas c, boolean glass) {
@@ -6451,7 +6507,7 @@ public class QrShareView extends View {
         if (toastShown) {
             // compact one-line toasts: the lively spring (~1.06); multi-line / full-width ones: a softer one (~2–3%)
             final boolean soft = shownToastText.indexOf('\n') >= 0 || toastTextWidth(shownToastText) + dp(66) >= w - dp(32);
-            p = t >= 0.5f ? 1f : (float) springStep(t, soft ? 0.75 : 0.6, 0.42);
+            p = t >= 0.5f ? 1f : evalSpring(t, soft ? 0.75f : 0.6f, 0.42f);
         } else if (toastFastHide) {
             // fast hide (menu opening): width shrinks to a circle in 140 ms, height and centre fixed; no blur, no swell
             if (t >= 0.14f) {
