@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -196,6 +197,31 @@ public class SimpleActionBarMenu extends LinearLayout {
     private final ArrayList<Slot> visibleSlots = new ArrayList<>();
     private final ListAnimator<Slot> listAnimator = new ListAnimator<>(animator -> onSlotsChanged(), CubicBezierInterpolator.EASE_OUT_QUINT, SimpleActionBar.DURATION);
     private boolean skipNextAnimation = true;
+    private float fanMasterT = 1f;
+    private boolean fanActive;
+    private boolean fanClosing;
+
+    /** Drives Action Mode items on an interruptible master-spring fan from/into the rightmost anchor. */
+    void applyFanProgress(float masterT, boolean active, boolean closing) {
+        final float clamped = GlassMorphMath.clamp01(masterT);
+        if (fanActive == active && fanClosing == closing && Math.abs(fanMasterT - clamped) <= 1e-4f) {
+            return;
+        }
+        fanMasterT = clamped;
+        fanActive = active;
+        fanClosing = closing;
+        applySlots();
+    }
+
+    void resetFanMotion() {
+        if (!fanActive && fanMasterT == 1f && !fanClosing) {
+            return;
+        }
+        fanActive = false;
+        fanClosing = false;
+        fanMasterT = 1f;
+        applySlots();
+    }
 
     public float getPillWidth() {
         final ListAnimator.Metadata metadata = listAnimator.getMetadata();
@@ -241,6 +267,14 @@ public class SimpleActionBarMenu extends LinearLayout {
         final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) view.getLayoutParams();
         final int width = view.getMeasuredWidth() > 0 || lp.width <= 0 ? view.getMeasuredWidth() : lp.width;
         return width + lp.leftMargin + lp.rightMargin;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (isActionMode && !parentBar.isActionModeShowed()) {
+            return false;
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -293,6 +327,22 @@ public class SimpleActionBarMenu extends LinearLayout {
         final float totalWidth = listAnimator.getMetadata().getTotalWidth();
         // a pill narrower than a button shrinks as a circle (see SimpleActionBar#computeMenuPill), the buttons with it
         final float pillScale = Math.min(1f, getPillWidth() / dp(46));
+        final boolean applyFan = isActionMode && fanActive && fanMasterT < 0.9995f;
+        int fanCount = 0;
+        float anchorRestCx = -Float.MAX_VALUE;
+        if (applyFan) {
+            for (ListAnimator.Entry<Slot> entry : listAnimator) {
+                if (entry.getVisibility() <= 0.001f) {
+                    continue;
+                }
+                final RectF rect = entry.getRectF();
+                final float restCx = right - Math.max(totalWidth, rect.right) + rect.centerX();
+                if (restCx > anchorRestCx) {
+                    anchorRestCx = restCx;
+                }
+                fanCount++;
+            }
+        }
         for (ListAnimator.Entry<Slot> entry : listAnimator) {
             final Slot slot = entry.item;
             final View view = slot.view;
@@ -300,8 +350,35 @@ public class SimpleActionBarMenu extends LinearLayout {
             final RectF rect = entry.getRectF();
             slot.inAnimator = true;
             // the last buttons do not slide out with the shrinking width, they stay in the circle
-            view.setTranslationX(right - Math.max(totalWidth, rect.right) + rect.left + lp.leftMargin - view.getLeft());
-            slot.setVisibilityFactor(entry.getVisibility(), pillScale);
+            final float baseTx = right - Math.max(totalWidth, rect.right) + rect.left + lp.leftMargin - view.getLeft();
+            float fanDx = 0f;
+            float fanAlpha = 1f;
+            float fanScale = 1f;
+            if (applyFan && fanCount > 0) {
+                final float restCx = right - Math.max(totalWidth, rect.right) + rect.centerX();
+                int rank = 0;
+                for (ListAnimator.Entry<Slot> other : listAnimator) {
+                    if (other == entry || other.getVisibility() <= 0.001f) {
+                        continue;
+                    }
+                    final RectF otherRect = other.getRectF();
+                    final float otherCx = right - Math.max(totalWidth, otherRect.right) + otherRect.centerX();
+                    if (otherCx > restCx + 0.5f) {
+                        rank++;
+                    }
+                }
+                final float threshold = GlassMorphMath.fanThreshold(rank, fanCount);
+                final float p = GlassMorphMath.fanProgress(fanMasterT, threshold);
+                fanDx = (anchorRestCx - restCx) * (1f - p);
+                fanScale = lerp(0.58f, 1f, p);
+                fanAlpha = GlassMorphMath.contentAlpha(p, !fanClosing, rank == 0);
+            }
+            if (view.getWidth() > 0 && view.getHeight() > 0) {
+                view.setPivotX(view.getWidth() * 0.5f);
+                view.setPivotY(view.getHeight() * 0.5f);
+            }
+            view.setTranslationX(baseTx + fanDx);
+            slot.setVisibilityFactor(entry.getVisibility(), pillScale, fanAlpha, fanScale);
         }
     }
 
@@ -310,6 +387,8 @@ public class SimpleActionBarMenu extends LinearLayout {
         boolean inAnimator;
         private float visibilityFactor = 1f;
         private float pillScale = 1f;
+        private float fanAlpha = 1f;
+        private float fanScale = 1f;
         private float baseAlpha = 1f;
 
         Slot(View view) {
@@ -317,20 +396,23 @@ public class SimpleActionBarMenu extends LinearLayout {
         }
 
         /** Keeps the alpha set by the screen (a disabled button): untouched while fully shown, multiplied while fading. */
-        void setVisibilityFactor(float factor, float pillScale) {
-            if (visibilityFactor == factor && this.pillScale == pillScale) {
+        void setVisibilityFactor(float factor, float pillScale, float fanAlpha, float fanScale) {
+            if (visibilityFactor == factor && this.pillScale == pillScale
+                    && this.fanAlpha == fanAlpha && this.fanScale == fanScale) {
                 return;
             }
-            if (visibilityFactor == 1f) {
+            if (visibilityFactor == 1f && this.fanAlpha == 1f) {
                 baseAlpha = view.getAlpha();
             }
             visibilityFactor = factor;
             this.pillScale = pillScale;
+            this.fanAlpha = fanAlpha;
+            this.fanScale = fanScale;
             final boolean liquidMotion = LiquidGlassTuning.isActive() && LiquidGlassTuning.motionEnabled();
             final float drawAlpha = liquidMotion ? GlassMorphMath.smoothstep(0f, 0.78f, factor) : factor;
-            view.setAlpha(baseAlpha * drawAlpha);
+            view.setAlpha(baseAlpha * drawAlpha * fanAlpha);
             final float minScale = liquidMotion ? 0.55f : 0.6f;
-            final float scale = Math.min(lerp(minScale, 1f, factor), pillScale);
+            final float scale = Math.min(lerp(minScale, 1f, factor), pillScale) * fanScale;
             view.setScaleX(scale);
             view.setScaleY(scale);
         }
@@ -339,7 +421,7 @@ public class SimpleActionBarMenu extends LinearLayout {
         public void performDestroy() {
             if (!isSlotVisible(view)) {
                 hideSlotView(view);
-                setVisibilityFactor(1f, 1f);
+                setVisibilityFactor(1f, 1f, 1f, 1f);
             }
         }
 

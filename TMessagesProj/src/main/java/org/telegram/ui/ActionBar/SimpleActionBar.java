@@ -12,6 +12,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
@@ -125,6 +126,16 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private boolean pressFrameScheduled;
     private long pressLastFrameNanos;
     private final Choreographer.FrameCallback pressFrameCallback = this::onPressFrame;
+    private static final float AM_FAN_OPEN_K = GlassMorphMath.fanStiffness(LiquidGlassPreset.IOS_EXACT.stiffness);
+    private static final float AM_FAN_OPEN_Z = GlassMorphMath.fanDamping(LiquidGlassPreset.IOS_EXACT.damping);
+    private static final float AM_FAN_CLOSE_K = GlassMorphMath.fanCloseStiffness(LiquidGlassPreset.IOS_EXACT.stiffness);
+    private static final float AM_FAN_CLOSE_Z = GlassMorphMath.fanCloseDamping(LiquidGlassPreset.IOS_EXACT.damping);
+    private final float[] amFanState = new float[2];
+    private float amFanTarget;
+    private float amFanPeakT;
+    private boolean amFanActive;
+    private boolean amFanRunning;
+    private boolean amFanCoalesceKicked;
     private BlurredBackgroundDrawableViewFactory glassFactory;
     private BlurredBackgroundColorProvider glassColorProvider;
     /** The glass of the buttons over a colored header (a profile); the menus stay on {@link #glassColorProvider}. */
@@ -441,6 +452,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (!attached || getVisibility() != VISIBLE || !useSpringGlassPress()) {
             settleGlassPress();
+            settleActionModeFan();
             return;
         }
         pressFrameScheduled = true;
@@ -460,17 +472,101 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         pressFrameScheduled = false;
         if (!attached || getVisibility() != VISIBLE || !useSpringGlassPress()) {
             settleGlassPress();
+            settleActionModeFan();
             return;
         }
         final float rawDt = pressLastFrameNanos == 0L ? (1f / 60f) : ((frameTimeNanos - pressLastFrameNanos) / 1_000_000_000f);
         pressLastFrameNanos = frameTimeNanos;
-        final boolean alive = glassPressState.step(rawDt);
+        final boolean pressAlive = glassPressState.step(rawDt);
+        final boolean fanAlive = amFanRunning && stepActionModeFan(rawDt);
         invalidate();
-        if (alive) {
+        if (pressAlive || fanAlive) {
             pressFrameScheduled = true;
             Choreographer.getInstance().postFrameCallback(pressFrameCallback);
         } else {
             pressLastFrameNanos = 0L;
+        }
+    }
+
+    private boolean stepActionModeFan(float rawDt) {
+        final float scale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? ValueAnimator.getDurationScale() : 1f;
+        if (scale <= 0f) {
+            snapActionModeFan(amFanTarget);
+            applyFactors(false);
+            return false;
+        }
+        final float dt = Math.min(Math.max(0f, rawDt) / scale, 1f / 30f);
+        final boolean closing = amFanTarget < 0.5f;
+        final float prevT = amFanState[0];
+        final float k = closing ? AM_FAN_CLOSE_K : AM_FAN_OPEN_K;
+        final float z = closing ? AM_FAN_CLOSE_Z : AM_FAN_OPEN_Z;
+        if (dt > 0f) {
+            GlassMorphMath.springStep(amFanState, 0, amFanTarget, k, z, dt);
+        }
+        if (!closing) {
+            amFanPeakT = Math.max(amFanPeakT, amFanState[0]);
+            if (GlassMorphMath.atRest(amFanState[0], amFanState[1], 1f, 2f)) {
+                amFanState[0] = 1f;
+                amFanState[1] = 0f;
+                amFanRunning = false;
+            }
+        } else {
+            if (amFanState[0] <= 0f) {
+                amFanState[0] = 0f;
+                amFanState[1] = 0f;
+            }
+            if (GlassMorphMath.shouldKickFanCoalesce(true, amFanCoalesceKicked, amFanPeakT, prevT, amFanState[0])) {
+                amFanCoalesceKicked = true;
+                menuPillJellyPending = false;
+                kickMenuPillJelly();
+            }
+            if (amFanState[0] <= 0f
+                    || (amFanState[0] <= GlassMorphMath.FAN_CLOSE_SETTLE_T
+                            && Math.abs(amFanState[1]) <= GlassMorphMath.FAN_CLOSE_SETTLE_V)) {
+                amFanState[0] = 0f;
+                amFanState[1] = 0f;
+                amFanRunning = false;
+                if (!amFanCoalesceKicked && amFanPeakT >= GlassMorphMath.FAN_COALESCE_MIN_PEAK_T) {
+                    amFanCoalesceKicked = true;
+                    menuPillJellyPending = false;
+                    kickMenuPillJelly();
+                }
+                amFanPeakT = 0f;
+            }
+        }
+        applyFactors(true);
+        return amFanRunning;
+    }
+
+    private void snapActionModeFan(float target) {
+        amFanActive = useSpringGlassPress();
+        amFanTarget = target;
+        amFanState[0] = target;
+        amFanState[1] = 0f;
+        amFanRunning = false;
+        amFanCoalesceKicked = false;
+        if (target <= 0f) {
+            amFanPeakT = 0f;
+        }
+    }
+
+    private void settleActionModeFan() {
+        final boolean wasActive = amFanActive || amFanRunning;
+        final float target = actionModeVisible ? 1f : 0f;
+        amFanTarget = target;
+        amFanState[0] = target;
+        amFanState[1] = 0f;
+        amFanRunning = false;
+        amFanActive = useSpringGlassPress();
+        amFanCoalesceKicked = false;
+        if (target <= 0f) {
+            amFanPeakT = 0f;
+        }
+        if (actionMode != null) {
+            actionMode.resetFanMotion();
+        }
+        if (wasActive) {
+            applyFactors(false);
         }
     }
 
@@ -498,7 +594,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private void settleGlassPress() {
-        cancelPressFrame();
+        if (!amFanRunning) {
+            cancelPressFrame();
+        }
         backPressActive = false;
         menuPressActive = false;
         donePressActive = false;
@@ -637,6 +735,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     private float getStagedActionModeProgress() {
         final float a = getActionModeFactor();
+        if (amFanActive) {
+            return a;
+        }
         if (actionModeVisible) {
             return Utilities.clamp01((a - 0.30f) / 0.70f);
         }
@@ -1266,6 +1367,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         super.onVisibilityChanged(changedView, visibility);
         if (visibility != VISIBLE) {
             settleGlassPress();
+            if (amFanRunning) {
+                settleActionModeFan();
+                cancelPressFrame();
+            }
         }
     }
 
@@ -1274,7 +1379,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         super.onDetachedFromWindow();
         attached = false;
         animationsAllowed = false;
+        settleActionModeFan();
         settleGlassPress();
+        cancelPressFrame();
         if (titleRevealSpring != null) {
             titleRevealSpring.cancel();
         }
@@ -1574,9 +1681,31 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (searchField != null && searchFieldVisible) {
             AndroidUtilities.hideKeyboard(searchField);
         }
-        actionModeAnimator.setValue(true, animated && isAnimationsAllowed());
+        final boolean animate = animated && isAnimationsAllowed();
+        if (useSpringGlassPress()) {
+            if (animate) {
+                if (!amFanActive) {
+                    amFanState[0] = actionModeAnimator.getFloatValue();
+                    amFanState[1] = 0f;
+                    amFanActive = true;
+                }
+                amFanTarget = 1f;
+                amFanCoalesceKicked = false;
+                amFanRunning = true;
+                actionModeAnimator.setValue(true, false);
+                ensurePressFrame();
+            } else {
+                snapActionModeFan(1f);
+                actionModeAnimator.setValue(true, false);
+            }
+        } else {
+            amFanActive = false;
+            amFanRunning = false;
+            actionMode.resetFanMotion();
+            actionModeAnimator.setValue(true, animate);
+        }
         applyFactors(animated);
-        backButton.setActionMode(true, animated && isAnimationsAllowed());
+        backButton.setActionMode(true, animate);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
     }
 
@@ -1585,13 +1714,36 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             return;
         }
         actionModeVisible = false;
-        if (glassMenu != null && isAnimationsAllowed()) {
-            menuPillJellyPending = true;
-        }
         actionMode.hideAllPopupMenus();
-        actionModeAnimator.setValue(false, isAnimationsAllowed());
+        final boolean animate = isAnimationsAllowed();
+        if (useSpringGlassPress()) {
+            if (animate) {
+                if (!amFanActive) {
+                    amFanState[0] = actionModeAnimator.getFloatValue();
+                    amFanState[1] = 0f;
+                    amFanActive = true;
+                }
+                amFanPeakT = Math.max(amFanPeakT, amFanState[0]);
+                amFanTarget = 0f;
+                amFanCoalesceKicked = false;
+                amFanRunning = true;
+                actionModeAnimator.setValue(false, false);
+                ensurePressFrame();
+            } else {
+                snapActionModeFan(0f);
+                actionModeAnimator.setValue(false, false);
+            }
+        } else {
+            if (glassMenu != null && animate) {
+                menuPillJellyPending = true;
+            }
+            amFanActive = false;
+            amFanRunning = false;
+            actionMode.resetFanMotion();
+            actionModeAnimator.setValue(false, animate);
+        }
         applyFactors();
-        backButton.setActionMode(false, isAnimationsAllowed());
+        backButton.setActionMode(false, animate);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
     }
 
@@ -1600,7 +1752,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     public float getActionModeFactor() {
-        return actionModeAnimator.getFloatValue();
+        return amFanActive ? GlassMorphMath.clamp01(amFanState[0]) : actionModeAnimator.getFloatValue();
     }
 
     /* Search */
@@ -1984,19 +2136,28 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
         }
         if (actionMode != null) {
-            setAlphaAndVisibility(actionMode, a);
-            final float scale = lerp(0.7f, 1f, a);
-            actionMode.setPivotX(actionMode.getWidth() - dp(19));
-            actionMode.setPivotY(actionMode.getHeight() / 2f);
-            actionMode.setScaleX(scale);
-            actionMode.setScaleY(scale);
+            if (amFanActive) {
+                setAlphaAndVisibility(actionMode, a > 0.001f ? 1f : 0f);
+                actionMode.setScaleX(1f);
+                actionMode.setScaleY(1f);
+                actionMode.applyFanProgress(a, true, !actionModeVisible);
+            } else {
+                actionMode.resetFanMotion();
+                setAlphaAndVisibility(actionMode, a);
+                final float scale = lerp(0.7f, 1f, a);
+                actionMode.setPivotX(actionMode.getWidth() - dp(19));
+                actionMode.setPivotY(actionMode.getHeight() / 2f);
+                actionMode.setScaleX(scale);
+                actionMode.setScaleY(scale);
+            }
         }
+        final float titleAmAlpha = amFanActive ? GlassMorphMath.smoothstep(0.16f, 0.86f, a) : a;
         if (actionModeTitle != null) {
-            setAlphaAndVisibility(actionModeTitle, a);
+            setAlphaAndVisibility(actionModeTitle, titleAmAlpha);
             actionModeTitle.setTranslationX(-dp(16) * (1f - a));
         }
         if (actionModeSubtitle != null) {
-            setAlphaAndVisibility(actionModeSubtitle, a);
+            setAlphaAndVisibility(actionModeSubtitle, titleAmAlpha);
             actionModeSubtitle.setTranslationX(-dp(16) * (1f - a));
         }
         if (searchLayout != null) {
