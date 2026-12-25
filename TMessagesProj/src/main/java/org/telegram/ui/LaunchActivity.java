@@ -1208,7 +1208,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void checkSystemBarColors(boolean useCurrentFragment, boolean checkStatusBar, boolean checkNavigationBar) {
-        if (app.exteraless.wizard.SetupWizardController.isShowing()) {
+        if (app.exteraless.wizard.SetupWizardController.isShowingFor(this)) {
             final boolean light = app.exteraless.wizard.SetupWizardController.isSurfaceLight();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && checkStatusBar) {
                 AndroidUtilities.setLightStatusBar(this, light);
@@ -6994,6 +6994,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         finished = true;
+        app.exteraless.wizard.SetupWizardController.onActivityDestroyed(this);
 
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
@@ -9358,7 +9359,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private final app.exteraless.wizard.SetupWizardHost setupWizardHost = new app.exteraless.wizard.SetupWizardHost() {
         @Override
         public boolean canShowSetupWizard() {
-            if (isFinishing() || isDestroyed()) {
+            if (isFinishing() || isDestroyed() || finished || !isResumed) {
                 return false;
             }
             if (SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter) {

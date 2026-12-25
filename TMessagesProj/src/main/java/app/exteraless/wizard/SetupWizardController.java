@@ -45,8 +45,19 @@ public final class SetupWizardController {
         return activeOverlay != null;
     }
 
+    public static boolean isShowingFor(@Nullable LaunchActivity activity) {
+        return activeOverlay != null && activeActivity == activity;
+    }
+
     public static boolean isSurfaceLight() {
         return activeOverlay != null && activeOverlay.isSurfaceLight();
+    }
+
+    private static void cancelPendingCheck() {
+        pendingGeneration++;
+        pendingPosted = false;
+        pendingRetryCount = 0;
+        pendingActivity = null;
     }
 
     private static void dismissIfStaleActivity(LaunchActivity current) {
@@ -56,10 +67,7 @@ public final class SetupWizardController {
         }
         if (pendingPosted && pendingActivity != null
                 && (pendingActivity != current || pendingActivity.isFinishing() || pendingActivity.isDestroyed())) {
-            pendingGeneration++;
-            pendingPosted = false;
-            pendingRetryCount = 0;
-            pendingActivity = null;
+            cancelPendingCheck();
         }
     }
 
@@ -294,6 +302,9 @@ public final class SetupWizardController {
     }
 
     public static void onActivityPaused(@Nullable LaunchActivity activity) {
+        if (activity == null || pendingActivity == activity) {
+            cancelPendingCheck();
+        }
         if (activeOverlay != null && (activity == null || activeActivity == activity)) {
             activeOverlay.onHostPaused();
         }
@@ -310,6 +321,9 @@ public final class SetupWizardController {
      * blocking update, or an actionable external intent interrupts onboarding).
      */
     public static void dismissForInterrupt(@Nullable LaunchActivity activity) {
+        if (activity == null || pendingActivity == activity) {
+            cancelPendingCheck();
+        }
         if (activeOverlay == null) {
             return;
         }
@@ -324,10 +338,7 @@ public final class SetupWizardController {
             return;
         }
         if (pendingActivity == activity) {
-            pendingGeneration++;
-            pendingPosted = false;
-            pendingRetryCount = 0;
-            pendingActivity = null;
+            cancelPendingCheck();
         }
         if (activeActivity != activity) {
             return;
@@ -336,10 +347,7 @@ public final class SetupWizardController {
     }
 
     public static void dismissImmediate() {
-        pendingGeneration++;
-        pendingPosted = false;
-        pendingRetryCount = 0;
-        pendingActivity = null;
+        cancelPendingCheck();
         SetupWizardOverlay overlay = activeOverlay;
         if (overlay == null) {
             return;

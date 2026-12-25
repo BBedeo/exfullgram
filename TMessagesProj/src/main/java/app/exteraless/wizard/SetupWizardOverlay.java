@@ -1317,11 +1317,6 @@ public final class SetupWizardOverlay extends FrameLayout
                 int vis = previewVisible ? VISIBLE : GONE;
                 if (previewContainer.getVisibility() != vis) {
                     previewContainer.setVisibility(vis);
-                    if (vis == GONE) {
-                        previewView.pauseMotion();
-                    } else {
-                        previewView.resumeMotion();
-                    }
                 }
             });
         }

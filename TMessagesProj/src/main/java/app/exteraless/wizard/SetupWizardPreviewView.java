@@ -137,7 +137,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
     public void resumeMotion() {
         pausedByLifecycle = false;
         refreshCachedDurationScale();
-        if (initialized && isAttachedToWindow() && getVisibility() == VISIBLE
+        if (initialized && isAttachedToWindow() && isShown()
                 && getWindowVisibility() == VISIBLE && !allAtRest()) {
             ensureRunning();
         }
@@ -178,7 +178,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
     }
 
     private void ensureRunning() {
-        if (pausedByLifecycle || !isAttachedToWindow() || getVisibility() != VISIBLE
+        if (pausedByLifecycle || !isAttachedToWindow() || !isShown()
                 || getWindowVisibility() != VISIBLE) {
             return;
         }
@@ -206,7 +206,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         refreshCachedDurationScale();
-        if (!pausedByLifecycle && initialized && getVisibility() == VISIBLE
+        if (!pausedByLifecycle && initialized && isShown()
                 && getWindowVisibility() == VISIBLE && !allAtRest()) {
             ensureRunning();
         }
@@ -221,7 +221,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
     @Override
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        if (visibility != VISIBLE) {
+        if (visibility != VISIBLE || !isShown()) {
             stopFrameLoop();
         } else if (!pausedByLifecycle && initialized && getWindowVisibility() == VISIBLE && !allAtRest()) {
             ensureRunning();
@@ -233,7 +233,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
         super.onWindowVisibilityChanged(visibility);
         if (visibility != VISIBLE) {
             stopFrameLoop();
-        } else if (!pausedByLifecycle && initialized && getVisibility() == VISIBLE && !allAtRest()) {
+        } else if (!pausedByLifecycle && initialized && isShown() && !allAtRest()) {
             refreshCachedDurationScale();
             ensureRunning();
         }
@@ -244,7 +244,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
             refreshCachedDurationScale();
-            if (!pausedByLifecycle && initialized && getVisibility() == VISIBLE
+            if (!pausedByLifecycle && initialized && isShown()
                     && getWindowVisibility() == VISIBLE && !allAtRest()) {
                 ensureRunning();
             }
@@ -254,7 +254,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
     @Override
     public void doFrame(long frameTimeNanos) {
         framePosted = false;
-        if (pausedByLifecycle || !isAttachedToWindow() || getVisibility() != VISIBLE
+        if (pausedByLifecycle || !isAttachedToWindow() || !isShown()
                 || getWindowVisibility() != VISIBLE) {
             lastFrameNanos = 0L;
             return;
