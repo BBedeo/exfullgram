@@ -1697,6 +1697,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             AndroidUtilities.setLightStatusBar(getParentActivity(), false);
         }
         clearCurrentState();
+        if (!newAccount) {
+            app.exteraless.settings.AccountSettingsProfiles.onAccountLoggedIn(currentAccount);
+        }
         if (getParentActivity() instanceof LaunchActivity) {
             if (newAccount) {
                 newAccount = false;
@@ -1711,6 +1714,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 pendingSwitchingAccount = false;
                 finishFragment();
             } else {
+                final LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
                 if (afterSignup && showSetPasswordConfirm) {
                     TwoStepVerificationSetupActivity twoStepVerification = new TwoStepVerificationSetupActivity(TwoStepVerificationSetupActivity.TYPE_INTRO, null);
                     twoStepVerification.setBlockingAlert(otherwiseRelogin);
@@ -1722,6 +1726,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     MainTabsActivity mainTabsActivity = new MainTabsActivity();
                     mainTabsActivity.prepareDialogsActivity(args);
                     presentFragment(mainTabsActivity, true);
+                    launchActivity.maybeShowSetupWizard();
                 }
 
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
@@ -1754,6 +1759,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         UserConfig.getInstance(currentAccount).setCurrentUser(testUser);
         UserConfig.getInstance(currentAccount).loginTime = (int) (System.currentTimeMillis() / 1000L);
         UserConfig.getInstance(currentAccount).saveConfig(true);
+        app.exteraless.wizard.SetupWizardPrefs.markAccountPendingAfterLogin(currentAccount);
         ConnectionsManager.getInstance(currentAccount).setUserId(testUser.id);
 
         // Do not open the main UI until the asynchronous storage cleanup is fully
@@ -1782,6 +1788,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         UserConfig.getInstance(currentAccount).syncContacts = syncContacts;
         UserConfig.getInstance(currentAccount).setCurrentUser(res.user);
         UserConfig.getInstance(currentAccount).saveConfig(true);
+        app.exteraless.wizard.SetupWizardPrefs.markAccountPendingAfterLogin(currentAccount);
         MessagesStorage.getInstance(currentAccount).cleanup(true);
         ArrayList<TLRPC.User> users = new ArrayList<>();
         users.add(res.user);

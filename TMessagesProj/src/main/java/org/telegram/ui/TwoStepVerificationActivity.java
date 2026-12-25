@@ -1290,11 +1290,15 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
     @Override
     public void finishFragment() {
         if (otherwiseReloginDays >= 0) {
+            final android.app.Activity parent = getParentActivity();
             final Bundle args = new Bundle();
             args.putBoolean("afterSignup", true);
             MainTabsActivity mainTabsActivity = new MainTabsActivity();
             mainTabsActivity.prepareDialogsActivity(args);
             presentFragment(mainTabsActivity, true);
+            if (parent instanceof LaunchActivity) {
+                ((LaunchActivity) parent).maybeShowSetupWizard();
+            }
         } else {
             super.finishFragment();
         }

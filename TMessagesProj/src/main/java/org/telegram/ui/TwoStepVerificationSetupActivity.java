@@ -1316,11 +1316,15 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
                 if (closeAfterSet) {
                     finishFragment();
                 } else if (fromRegistration) {
+                    final android.app.Activity parent = getParentActivity();
                     final Bundle args = new Bundle();
                     args.putBoolean("afterSignup", true);
                     MainTabsActivity mainTabsActivity = new MainTabsActivity();
                     mainTabsActivity.prepareDialogsActivity(args);
                     presentFragment(mainTabsActivity, true);
+                    if (parent instanceof LaunchActivity) {
+                        ((LaunchActivity) parent).maybeShowSetupWizard();
+                    }
                 } else {
                     TwoStepVerificationActivity fragment = new TwoStepVerificationActivity();
                     fragment.setCurrentPasswordParams(currentPassword, currentPasswordHash, currentSecretId, currentSecret);
@@ -2151,11 +2155,15 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
     @Override
     public void finishFragment() {
         if (otherwiseReloginDays >= 0 && parentLayout.getFragmentStack().size() == 1) {
+            final android.app.Activity parent = getParentActivity();
             final Bundle args = new Bundle();
             args.putBoolean("afterSignup", true);
             MainTabsActivity mainTabsActivity = new MainTabsActivity();
             mainTabsActivity.prepareDialogsActivity(args);
             presentFragment(mainTabsActivity, true);
+            if (parent instanceof LaunchActivity) {
+                ((LaunchActivity) parent).maybeShowSetupWizard();
+            }
         } else {
             super.finishFragment();
         }

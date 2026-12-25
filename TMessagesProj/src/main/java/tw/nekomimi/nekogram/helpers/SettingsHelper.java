@@ -89,6 +89,7 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OpenExtera:localPremium", "localPremium");
         SEARCH_TITLE_ALIASES.put("OpenExtera:glassSandbox", "OEGeneralGlassSandbox");
         SEARCH_TITLE_ALIASES.put("OEGeneral:cloud", "OECloudTitle");
+        SEARCH_TITLE_ALIASES.put("OEGeneral:setupWizard", "EFGSetupWizardTitle");
         SEARCH_TITLE_ALIASES.put("OEGeneral:accounts", "OpenExteraAccounts");
         SEARCH_TITLE_ALIASES.put("OEGeneral:downloadSpeed", "OEGeneralSpeedHeader");
         SEARCH_TITLE_ALIASES.put("OEAppearance:md3Styles", "OEAppearanceMaterialDesign3");
@@ -207,7 +208,7 @@ public class SettingsHelper {
     private static final Set<String> EXTERALESS_SCREENS = new HashSet<>(Arrays.asList(
             "settings", "general", "appearance", "chats", "plugins", "pillstack", "other",
             "ayumoments", "navigation", "menus", "media", "hiding", "glasssandbox",
-            "about", "chatlist", "appprivacy", "delivery", "network", "accounts", "privacy", "powersaving"));
+            "about", "chatlist", "appprivacy", "delivery", "network", "accounts", "privacy", "powersaving", "wizard"));
 
     public static boolean isDeepLink(String path) {
         if (path == null) {
@@ -371,6 +372,19 @@ public class SettingsHelper {
                 case "powersaving":
                     fragment = new LiteModeSettingsActivity();
                     break;
+                case "wizard": {
+                    int acc = org.telegram.messenger.UserConfig.selectedAccount;
+                    if (activity instanceof org.telegram.ui.LaunchActivity
+                            && org.telegram.messenger.UserConfig.isValidAccount(acc)
+                            && (org.telegram.messenger.UserConfig.getInstance(acc).isClientActivated()
+                                || app.exteraless.demo.DemoBackend.isTestAccount(acc))) {
+                        org.telegram.ui.LaunchActivity launch = (org.telegram.ui.LaunchActivity) activity;
+                        app.exteraless.wizard.SetupWizardController.showManual(launch, launch.getSetupWizardHost(), acc);
+                    } else {
+                        unknown.run();
+                    }
+                    return;
+                }
                 default:
                     unknown.run();
                     return;

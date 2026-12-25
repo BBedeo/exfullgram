@@ -16605,7 +16605,11 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         final boolean testAccount = app.exteraless.demo.DemoBackend.isTestAccount(currentAccount);
+        final String testWizardId = testAccount ? app.exteraless.settings.AccountSettingsProfiles.idFor(currentAccount) : null;
         app.exteraless.demo.DemoBackend.forgetSlot(currentAccount);
+        if (testWizardId != null) {
+            app.exteraless.wizard.SetupWizardPrefs.forgetAccount(testWizardId);
+        }
 
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
@@ -16655,6 +16659,8 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (LaunchActivity.instance != null) {
                         LaunchActivity.instance.clearFragments();
                     }
+                } else {
+                    app.exteraless.settings.AccountSettingsProfiles.onAllAccountsLoggedOut();
                 }
             }
         }

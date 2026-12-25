@@ -29,6 +29,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.LaunchActivity;
@@ -45,6 +46,7 @@ import app.exteraless.backup.EtgBackupUi;
 import app.exteraless.general.GeneralConfig;
 
 import app.exteraless.general.GeneralHelper;
+import app.exteraless.wizard.SetupWizardController;
 import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
@@ -67,6 +69,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     private int backupSaveApiKeysRow;
     private int backupDividerRow;
 
+    private int setupWizardRow;
     private int accountsRow;
     private int accountsDividerRow;
 
@@ -103,6 +106,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         backupSaveApiKeysRow = addRow("backupSaveApiKeys");
         backupDividerRow = addRow();
 
+        setupWizardRow = addRow("setupWizard");
         accountsRow = addRow("accounts");
         accountsDividerRow = addRow();
 
@@ -148,6 +152,12 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             BackupAgent.requestBackup();
         } else if (position == cloudRow) {
             presentFragment(new OpenExteraCloudActivity());
+        } else if (position == setupWizardRow) {
+            Activity activity = getParentActivity();
+            if (activity instanceof LaunchActivity) {
+                LaunchActivity launch = (LaunchActivity) activity;
+                SetupWizardController.showManual(launch, launch.getSetupWizardHost(), currentAccount);
+            }
         } else if (position == accountsRow) {
             presentFragment(new AccountSettingsActivity());
         } else if (position == exportEtgRow) {
@@ -390,6 +400,15 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                     }
                     break;
                 }
+                case TYPE_DETAIL_SETTINGS: {
+                    TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
+                    if (position == setupWizardRow) {
+                        cell.setTextAndValueAndIcon(getString(R.string.EFGSetupWizardTitle),
+                                getString(R.string.EFGSetupWizardTitleInfo),
+                                R.drawable.msg_customize, true);
+                    }
+                    break;
+                }
                 case TYPE_TEXT: {
                     TextCell cell = (TextCell) holder.itemView;
                     if (position == cloudRow) {
@@ -433,6 +452,8 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                 return TYPE_INFO_PRIVACY;
             } else if (position == backupSaveApiKeysRow) {
                 return TYPE_CHECK;
+            } else if (position == setupWizardRow) {
+                return TYPE_DETAIL_SETTINGS;
             }
             return TYPE_TEXT;
         }

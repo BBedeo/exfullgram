@@ -863,6 +863,7 @@ public final class DemoBackend {
         config.setCurrentUser(self);
         config.loginTime = (int) (System.currentTimeMillis() / 1000L);
         config.saveConfig(true);
+        app.exteraless.wizard.SetupWizardPrefs.markAccountPendingAfterLogin(free);
         ConnectionsManager.getInstance(free).setUserId(self.id);
 
         MessagesController.getInstance(free).cleanup();

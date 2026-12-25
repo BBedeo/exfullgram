@@ -455,6 +455,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         currentAccount = UserConfig.selectedAccount;
         // Restore the selected ExFullGram settings profile before building UI.
         app.exteraless.settings.AccountSettingsProfiles.initialize(currentAccount);
+        app.exteraless.wizard.SetupWizardPrefs.bootstrapExistingAccountsOnUpgrade();
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
             registerDebugThemeReceiver();
         }
@@ -575,6 +576,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (getLastFragment() != null && getLastFragment().getLastStoryViewer() != null) {
                 getLastFragment().getLastStoryViewer().updatePlayingMode();
             }
+            maybeShowSetupWizard();
         });
         actionBarLayout.setDelegate(this);
         Theme.loadWallpaper(true);
@@ -1206,6 +1208,20 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void checkSystemBarColors(boolean useCurrentFragment, boolean checkStatusBar, boolean checkNavigationBar) {
+        if (app.exteraless.wizard.SetupWizardController.isShowing()) {
+            final boolean light = app.exteraless.wizard.SetupWizardController.isSurfaceLight();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && checkStatusBar) {
+                AndroidUtilities.setLightStatusBar(this, light);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && checkNavigationBar) {
+                setNavigationBarColor(0);
+                AndroidUtilities.setLightNavigationBar(this, light);
+            }
+            if (checkStatusBar) {
+                getWindow().setStatusBarColor(0);
+            }
+            return;
+        }
         BaseFragment currentFragment = !mainFragmentsStack.isEmpty() ? mainFragmentsStack.get(mainFragmentsStack.size() - 1) : null;
         if (currentFragment != null && (currentFragment.isRemovingFromStack() || currentFragment.isInPreviewMode())) {
             currentFragment = mainFragmentsStack.size() > 1 ? mainFragmentsStack.get(mainFragmentsStack.size() - 2) : null;
@@ -1288,12 +1304,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (account == UserConfig.selectedAccount || !UserConfig.isValidAccount(account)) {
             return;
         }
+        app.exteraless.wizard.SetupWizardController.dismissImmediate();
         switchingAccount = true;
 
         ConnectionsManager.getInstance(currentAccount).setAppPaused(true, false);
         // Save the old settings and apply the new account's profile BEFORE
         // currentAccount and the Telegram fragment tree are switched.
         app.exteraless.settings.AccountSettingsProfiles.beforeAccountSwitch(currentAccount, account);
+        syncDrawerContainerEnabled();
         UserConfig.selectedAccount = account;
         UserConfig.getInstance(0).saveConfig(false);
 
@@ -1336,6 +1354,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         switchingAccount = false;
+        maybeShowSetupWizard();
     }
 
     /**
@@ -1355,6 +1374,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void switchToAvailableAccountOrLogout() {
+        app.exteraless.wizard.SetupWizardController.dismissImmediate();
         int account = -1;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
@@ -1368,6 +1388,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (account != -1) {
             switchToAccount(account, true);
         } else {
+            app.exteraless.settings.AccountSettingsProfiles.onAllAccountsLoggedOut();
             RestrictedLanguagesSelectActivity.checkRestrictedLanguages(true);
             clearFragments();
             actionBarLayout.rebuildLogout();
@@ -1497,6 +1518,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void showUpdateActivity(int account, TLRPC.TL_help_appUpdate update, boolean check) {
+        app.exteraless.wizard.SetupWizardController.dismissForInterrupt(this);
         if (blockingUpdateView == null) {
             blockingUpdateView = new BlockingUpdateView(LaunchActivity.this);
             drawerLayoutContainer.addView(blockingUpdateView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -1505,6 +1527,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void showTosActivity(int account, TLRPC.TL_help_termsOfService tos) {
+        app.exteraless.wizard.SetupWizardController.dismissForInterrupt(this);
         if (termsOfServiceView == null) {
             termsOfServiceView = new TermsOfServiceView(this);
             termsOfServiceView.setAlpha(0f);
@@ -1521,7 +1544,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             .alpha(0f)
                             .setDuration(150)
                             .setInterpolator(AndroidUtilities.accelerateInterpolator)
-                            .withEndAction(() -> termsOfServiceView.setVisibility(View.GONE))
+                            .withEndAction(() -> {
+                                termsOfServiceView.setVisibility(View.GONE);
+                                maybeShowSetupWizard();
+                            })
                             .start();
                 }
 
@@ -1546,6 +1572,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         if (passcodeDialog == null) {
             passcodeDialog = new PasscodeViewDialog(this);
+            passcodeDialog.setOnDismissListener(d -> maybeShowSetupWizard());
         }
         if (selectAnimatedEmojiDialog != null) {
             selectAnimatedEmojiDialog.dismiss();
@@ -1669,6 +1696,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return true;
         }
         if (intent == null || !Intent.ACTION_MAIN.equals(intent.getAction())) {
+            if (intent != null && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+                app.exteraless.wizard.SetupWizardController.dismissForInterrupt(this);
+            }
             if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
                 PhotoViewer.getInstance().closePhoto(false, true);
             }
@@ -7157,6 +7187,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         // у нас такой ветки нет, а onPause наступает ровно в тот же момент.
         MediaController.getInstance().pauseInBackgroundIfNeeded();
         super.onPause();
+        app.exteraless.wizard.SetupWizardController.onActivityPaused(this);
         isResumed = false;
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_PAUSE);
         WidgetMedia.onAppPaused(true);
@@ -7354,6 +7385,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        app.exteraless.wizard.SetupWizardController.onActivityDestroyed(this);
         app.exteraless.icons.picker.IconPickerController.onDestroy();
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_STOP);
         GramWalletStorageAuth.onActivityDestroyed(this);
@@ -7564,6 +7596,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         checkAppUpdate(false, null);
         app.exteraless.updater.RestoreBackupSheet.maybeOffer(this);
+        app.exteraless.wizard.SetupWizardController.onActivityResumed(this);
+        maybeShowSetupWizard();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             ApplicationLoader.canDrawOverlays = Settings.canDrawOverlays(this);
@@ -8897,6 +8931,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (invoked) finish();
             return false;
         }
+        if (app.exteraless.wizard.SetupWizardController.onBackPressed(invoked)) {
+            return false;
+        }
         if (bottomSheetTabsOverlay != null && bottomSheetTabsOverlay.isOpen) {
             if (invoked) bottomSheetTabsOverlay.onBackPressed();
             return false;
@@ -9008,14 +9045,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int keyCode = event.getKeyCode();
-        if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        final boolean wizardShowing = app.exteraless.wizard.SetupWizardController.isShowing();
+        if (!wizardShowing && (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN)) {
             BaseFragment baseFragment = getLastFragment();
             if (baseFragment != null && baseFragment.getLastStoryViewer() != null) {
                 baseFragment.getLastStoryViewer().dispatchKeyEvent(event);
                 return true;
             }
         }
-        if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        if (!wizardShowing && (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN)) {
             BaseFragment baseFragment = getLastFragment();
             if (baseFragment instanceof ChatActivity) {
                 ChatActivity chatActivity = (ChatActivity) baseFragment;
@@ -9038,7 +9076,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         showVoiceChatTooltip(mute ? UndoView.ACTION_VOIP_SOUND_MUTED : UndoView.ACTION_VOIP_SOUND_UNMUTED);
                     }
                 }
-            } else if (app.exteraless.chats.ChatsConfig.INSTANCE.unmuteWithVolumeButtons()
+            } else if (!wizardShowing && app.exteraless.chats.ChatsConfig.INSTANCE.unmuteWithVolumeButtons()
                     && !mainFragmentsStack.isEmpty() && (!PhotoViewer.hasInstance() || !PhotoViewer.getInstance().isVisible()) && event.getRepeatCount() == 0) {
                 BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
                 if (fragment instanceof ChatActivity && !BaseFragment.hasSheets(fragment)) {
@@ -9066,7 +9104,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_MENU && !SharedConfig.isWaitingForPasscodeEnter) {
+        if (keyCode == KeyEvent.KEYCODE_MENU && !SharedConfig.isWaitingForPasscodeEnter
+                && !app.exteraless.wizard.SetupWizardController.isShowing()) {
             if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
                 return super.onKeyUp(keyCode, event);
             } else if (ArticleViewer.hasInstance() && ArticleViewer.getInstance().isVisible()) {
@@ -9314,6 +9353,91 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } else {
             actionBarLayout.rebuildAllFragmentViews(last, last);
         }
+    }
+
+    private final app.exteraless.wizard.SetupWizardHost setupWizardHost = new app.exteraless.wizard.SetupWizardHost() {
+        @Override
+        public boolean canShowSetupWizard() {
+            if (isFinishing() || isDestroyed()) {
+                return false;
+            }
+            if (SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter) {
+                return false;
+            }
+            if (passcodeDialog != null && (passcodeDialog.isShowing()
+                    || passcodeDialog.passcodeView.getVisibility() == View.VISIBLE)) {
+                return false;
+            }
+            if (passcodeSaveIntent != null) {
+                return false;
+            }
+            if (termsOfServiceView != null && termsOfServiceView.getVisibility() == View.VISIBLE) {
+                return false;
+            }
+            if (blockingUpdateView != null && blockingUpdateView.getVisibility() == View.VISIBLE) {
+                return false;
+            }
+            if (SharedConfig.pendingAppUpdate != null && SharedConfig.pendingAppUpdate.can_not_skip) {
+                return false;
+            }
+            if (photoPathsArray != null || videoPath != null || sendingText != null
+                    || documentsPathsArray != null || documentsUrisArray != null || contactsToSend != null) {
+                return false;
+            }
+            if (actionBarLayout == null || actionBarLayout.checkTransitionAnimation()) {
+                return false;
+            }
+            if (mainFragmentsStack.size() != 1 || !(mainFragmentsStack.get(0) instanceof MainTabsActivity)) {
+                return false;
+            }
+            if (AndroidUtilities.isTablet()) {
+                if (layersActionBarLayout != null && !layersActionBarLayout.getFragmentStack().isEmpty()) {
+                    return false;
+                }
+                if (rightActionBarLayout != null && !rightActionBarLayout.getFragmentStack().isEmpty()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public void rebuildAllLayoutsAfterWizard(boolean fontChanged) {
+            syncDrawerContainerEnabled();
+            rebuildAllFragments(true);
+            checkSystemBarColors(true, true, true);
+            if (fontChanged && frameLayout != null) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && frameLayout != null) {
+                        BulletinFactory.of(frameLayout, null)
+                                .createSimpleBulletin(R.raw.info,
+                                        LocaleController.getString(R.string.OEAppearanceNeedRestart),
+                                        LocaleController.getString(R.string.OEAppearanceRestartNow),
+                                        () -> tw.nekomimi.nekogram.helpers.AppRestartHelper.triggerRebirth(
+                                                LaunchActivity.this, new Intent(LaunchActivity.this, LaunchActivity.class)))
+                                .show();
+                    }
+                }, 280);
+            }
+        }
+
+        @Override
+        public void onWizardVisibilityChanged(boolean showing) {
+            if (drawerLayoutContainer != null) {
+                drawerLayoutContainer.setImportantForAccessibility(showing
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            }
+            checkSystemBarColors(true, true, true);
+        }
+    };
+
+    public app.exteraless.wizard.SetupWizardHost getSetupWizardHost() {
+        return setupWizardHost;
+    }
+
+    public void maybeShowSetupWizard() {
+        app.exteraless.wizard.SetupWizardController.maybeShowPending(this, setupWizardHost, currentAccount);
     }
 
     @Override
