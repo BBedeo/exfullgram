@@ -1367,6 +1367,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (fragment instanceof TabFragmentDelegate) {
             ((TabFragmentDelegate) fragment).onParentBecomeFullyVisible();
         }
+        if (getParentActivity() instanceof LaunchActivity) {
+            ((LaunchActivity) getParentActivity()).maybeShowSetupWizard();
+        }
     }
 
     @Override

@@ -304,6 +304,7 @@ public final class SetupWizardLogic {
 
         int count = 0;
         if (presetChanged) count++;
+        if (draft.universalLiquidGlass != baseline.universalLiquidGlass) count++;
         if (draft.bottomNavMode != baseline.bottomNavMode) count++;
         if (draft.navigationDrawer != baseline.navigationDrawer) count++;
         if (draft.centerTitle != baseline.centerTitle) count++;
@@ -312,6 +313,7 @@ public final class SetupWizardLogic {
         if (draft.squareFab != baseline.squareFab) count++;
         if (draft.liquidGlassMaterial != baseline.liquidGlassMaterial) count++;
         if (draft.elasticDragPills != baseline.elasticDragPills) count++;
+        if (draft.glassMessageMenu != baseline.glassMessageMenu) count++;
         if (fontChanged) count++;
         if (iconChanged) count++;
         if (ghostChanged) count++;

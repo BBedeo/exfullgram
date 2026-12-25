@@ -98,6 +98,7 @@ public final class SetupWizardOverlay extends FrameLayout
     private int insetRight;
     private int insetBottom;
     private boolean twoColumnMode;
+    private boolean previewVisible = true;
 
     // Theme palette
     private int colorBg;
@@ -111,14 +112,13 @@ public final class SetupWizardOverlay extends FrameLayout
     private boolean surfaceLight;
 
     // Persistent views
-    private final FrameLayout contentRoot;
     private final LinearLayout topBar;
     private final TextView backButton;
     private final StepProgressView progressView;
     private final TextView stepCounterText;
     private final TextView skipAllButton;
 
-    private final FrameLayout previewContainer;
+    private final LinearLayout previewContainer;
     private final SetupWizardPreviewView previewView;
     private final TextView previewCaptionView;
 
@@ -157,14 +157,11 @@ public final class SetupWizardOverlay extends FrameLayout
 
         refreshPalette();
 
-        contentRoot = new FrameLayout(activity);
-        addView(contentRoot, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-
         // Top Bar
         topBar = new LinearLayout(activity);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        contentRoot.addView(topBar);
+        addView(topBar);
 
         backButton = makeTopGhostButton(activity);
         backButton.setText(LocaleController.isRTL ? "→" : "←");
@@ -191,20 +188,21 @@ public final class SetupWizardOverlay extends FrameLayout
 
         assembleTopBarChildren();
 
-        // Persistent Preview Panel
-        previewContainer = new FrameLayout(activity);
+        // Persistent Preview Panel (vertical LinearLayout so caption sits cleanly below the mini-phone bezel)
+        previewContainer = new LinearLayout(activity);
+        previewContainer.setOrientation(LinearLayout.VERTICAL);
         previewView = new SetupWizardPreviewView(activity);
-        previewContainer.addView(previewView, LayoutHelper.createFrame(
-                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        previewContainer.addView(previewView, LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, 0, 1f));
 
         previewCaptionView = new TextView(activity);
         previewCaptionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         previewCaptionView.setGravity(Gravity.CENTER);
         previewCaptionView.setSingleLine(true);
         previewCaptionView.setEllipsize(TextUtils.TruncateAt.END);
-        previewContainer.addView(previewCaptionView, LayoutHelper.createFrame(
-                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 0, 12, 2));
-        contentRoot.addView(previewContainer);
+        previewContainer.addView(previewCaptionView, LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 2, 12, 2));
+        addView(previewContainer);
 
         // Scrollable Step Content Host
         stepScrollView = new ScrollView(activity);
@@ -214,13 +212,13 @@ public final class SetupWizardOverlay extends FrameLayout
         stepContentHost = new FrameLayout(activity);
         stepScrollView.addView(stepContentHost, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        contentRoot.addView(stepScrollView);
+        addView(stepScrollView);
 
         // Bottom CTA Bar
         bottomBar = new LinearLayout(activity);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         bottomBar.setGravity(Gravity.CENTER_VERTICAL);
-        contentRoot.addView(bottomBar);
+        addView(bottomBar);
 
         skipStepButton = new TextView(activity);
         skipStepButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -754,7 +752,7 @@ public final class SetupWizardOverlay extends FrameLayout
         }
 
         // Typography selector (preserves imported custom font unless explicitly changed)
-        final boolean hasCustom = !TextUtils.isEmpty(draft.customFontActive);
+        final boolean hasCustom = !TextUtils.isEmpty(baseline.customFontActive);
         final String[] fontLabels = hasCustom
                 ? new String[]{
                         getString(R.string.OEAppearanceCustomFontDefault),
@@ -765,7 +763,8 @@ public final class SetupWizardOverlay extends FrameLayout
                         getString(R.string.OEAppearanceCustomFontDefault),
                         getString(R.string.OEAppearanceCustomFontSystem)
                 };
-        final int fontSelected = hasCustom ? 2 : (draft.useSystemFont ? 1 : 0);
+        final int fontSelected = !TextUtils.isEmpty(draft.customFontActive)
+                ? 2 : (draft.useSystemFont ? 1 : 0);
         addSegmentedGroup(ctx, root,
                 getString(R.string.EFGSetupWizardFontLabel),
                 fontLabels,
@@ -779,6 +778,7 @@ public final class SetupWizardOverlay extends FrameLayout
                         draft.customFontActive = "";
                     } else {
                         draft.customFontActive = baseline.customFontActive;
+                        draft.useSystemFont = baseline.useSystemFont;
                     }
                     notifyDraftChanged();
                 });
@@ -1253,17 +1253,13 @@ public final class SetupWizardOverlay extends FrameLayout
         final int usableH = Math.max(dp(200), h - insetTop - insetBottom);
         twoColumnMode = usableW >= dp(560) && usableW > usableH;
 
-        contentRoot.measure(
-                MeasureSpec.makeMeasureSpec(usableW, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(usableH, MeasureSpec.EXACTLY));
-
         final int topBarH = dp(48);
         final int bottomBarH = dp(64);
 
         if (twoColumnMode) {
             final int leftW = (int) (usableW * 0.44f);
             final int rightW = usableW - leftW;
-            previewContainer.setVisibility(VISIBLE);
+            previewVisible = true;
             previewContainer.measure(
                     MeasureSpec.makeMeasureSpec(leftW - dp(24), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(Math.max(dp(140), usableH - dp(40)), MeasureSpec.EXACTLY));
@@ -1286,16 +1282,13 @@ public final class SetupWizardOverlay extends FrameLayout
                     MeasureSpec.makeMeasureSpec(usableW - dp(40), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(bottomBarH, MeasureSpec.EXACTLY));
 
-            final boolean showPreview = usableH >= dp(360);
-            previewContainer.setVisibility(showPreview ? VISIBLE : GONE);
-            final int previewH = showPreview
-                    ? Math.min(dp(210), Math.max(dp(96), (int) (usableH * 0.30f)))
+            previewVisible = usableH >= dp(360);
+            final int previewH = previewVisible
+                    ? Math.min(dp(224), Math.max(dp(104), (int) (usableH * 0.31f)))
                     : 0;
-            if (showPreview) {
-                previewContainer.measure(
-                        MeasureSpec.makeMeasureSpec(usableW - dp(24), MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(previewH, MeasureSpec.EXACTLY));
-            }
+            previewContainer.measure(
+                    MeasureSpec.makeMeasureSpec(previewVisible ? (usableW - dp(24)) : 0, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(previewH, MeasureSpec.EXACTLY));
             final int scrollH = Math.max(dp(80), usableH - topBarH - previewH - bottomBarH - dp(8));
             stepScrollView.measure(
                     MeasureSpec.makeMeasureSpec(usableW, MeasureSpec.EXACTLY),
@@ -1309,40 +1302,61 @@ public final class SetupWizardOverlay extends FrameLayout
         final int h = bottom - top;
         final int usableW = Math.max(dp(160), w - insetLeft - insetRight);
         final int usableH = Math.max(dp(200), h - insetTop - insetBottom);
-        contentRoot.layout(insetLeft, insetTop, insetLeft + usableW, insetTop + usableH);
+        final int ox = insetLeft;
+        final int oy = insetTop;
 
         final int topBarH = topBar.getMeasuredHeight();
         final int bottomBarH = bottomBar.getMeasuredHeight();
 
+        final int desiredPreviewVis = previewVisible ? VISIBLE : GONE;
+        if (previewContainer.getVisibility() != desiredPreviewVis) {
+            post(() -> {
+                if (released) {
+                    return;
+                }
+                int vis = previewVisible ? VISIBLE : GONE;
+                if (previewContainer.getVisibility() != vis) {
+                    previewContainer.setVisibility(vis);
+                    if (vis == GONE) {
+                        previewView.pauseMotion();
+                    } else {
+                        previewView.resumeMotion();
+                    }
+                }
+            });
+        }
+
         if (twoColumnMode) {
             final int leftW = (int) (usableW * 0.44f);
             final int rightW = usableW - leftW;
-            final int previewX = LocaleController.isRTL ? (rightW + dp(12)) : dp(12);
-            final int panelX = LocaleController.isRTL ? 0 : leftW;
+            final int previewX = ox + (LocaleController.isRTL ? (rightW + dp(12)) : dp(12));
+            final int panelX = ox + (LocaleController.isRTL ? 0 : leftW);
 
             final int pw = previewContainer.getMeasuredWidth();
             final int ph = previewContainer.getMeasuredHeight();
-            final int py = (usableH - ph) / 2;
+            final int py = oy + (usableH - ph) / 2;
             previewContainer.layout(previewX, py, previewX + pw, py + ph);
 
-            topBar.layout(panelX + dp(16), dp(4), panelX + dp(16) + topBar.getMeasuredWidth(), dp(4) + topBarH);
-            final int scrollTop = dp(4) + topBarH;
+            topBar.layout(panelX + dp(16), oy + dp(4), panelX + dp(16) + topBar.getMeasuredWidth(), oy + dp(4) + topBarH);
+            final int scrollTop = oy + dp(4) + topBarH;
             stepScrollView.layout(panelX, scrollTop, panelX + stepScrollView.getMeasuredWidth(),
                     scrollTop + stepScrollView.getMeasuredHeight());
-            final int botTop = usableH - bottomBarH;
-            bottomBar.layout(panelX + dp(20), botTop, panelX + dp(20) + bottomBar.getMeasuredWidth(), usableH);
+            final int botTop = oy + usableH - bottomBarH;
+            bottomBar.layout(panelX + dp(20), botTop, panelX + dp(20) + bottomBar.getMeasuredWidth(), oy + usableH);
         } else {
-            topBar.layout(dp(16), dp(4), dp(16) + topBar.getMeasuredWidth(), dp(4) + topBarH);
-            int curY = dp(4) + topBarH;
-            if (previewContainer.getVisibility() == VISIBLE) {
-                previewContainer.layout(dp(12), curY, dp(12) + previewContainer.getMeasuredWidth(),
+            topBar.layout(ox + dp(16), oy + dp(4), ox + dp(16) + topBar.getMeasuredWidth(), oy + dp(4) + topBarH);
+            int curY = oy + dp(4) + topBarH;
+            if (previewVisible) {
+                previewContainer.layout(ox + dp(12), curY, ox + dp(12) + previewContainer.getMeasuredWidth(),
                         curY + previewContainer.getMeasuredHeight());
                 curY += previewContainer.getMeasuredHeight();
+            } else {
+                previewContainer.layout(0, 0, 0, 0);
             }
-            stepScrollView.layout(0, curY, stepScrollView.getMeasuredWidth(),
+            stepScrollView.layout(ox, curY, ox + stepScrollView.getMeasuredWidth(),
                     curY + stepScrollView.getMeasuredHeight());
-            final int botTop = usableH - bottomBarH;
-            bottomBar.layout(dp(20), botTop, dp(20) + bottomBar.getMeasuredWidth(), usableH);
+            final int botTop = oy + usableH - bottomBarH;
+            bottomBar.layout(ox + dp(20), botTop, ox + dp(20) + bottomBar.getMeasuredWidth(), oy + usableH);
         }
     }
 

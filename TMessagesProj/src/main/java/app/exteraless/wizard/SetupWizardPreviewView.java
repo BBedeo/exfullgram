@@ -90,7 +90,7 @@ public final class SetupWizardPreviewView extends View implements Choreographer.
 
     public void updateThemeColors() {
         int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        isDarkTheme = ColorUtils.calculateLuminance(bg) < 0.35;
+        isDarkTheme = ColorUtils.calculateLuminance(bg) <= 0.5;
         colorAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
         if (colorAccent == 0) {
             colorAccent = 0xFF3390EC;

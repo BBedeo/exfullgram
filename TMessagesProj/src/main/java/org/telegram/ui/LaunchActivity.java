@@ -9402,6 +9402,22 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         @Override
+        public boolean isLayoutTransitionInProgress() {
+            if (actionBarLayout != null && actionBarLayout.checkTransitionAnimation()) {
+                return true;
+            }
+            if (AndroidUtilities.isTablet()) {
+                if (layersActionBarLayout != null && layersActionBarLayout.checkTransitionAnimation()) {
+                    return true;
+                }
+                if (rightActionBarLayout != null && rightActionBarLayout.checkTransitionAnimation()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
         public void rebuildAllLayoutsAfterWizard(boolean fontChanged) {
             syncDrawerContainerEnabled();
             rebuildAllFragments(true);

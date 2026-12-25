@@ -1699,6 +1699,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         clearCurrentState();
         if (!newAccount) {
             app.exteraless.settings.AccountSettingsProfiles.onAccountLoggedIn(currentAccount);
+            if (getParentActivity() instanceof LaunchActivity) {
+                ((LaunchActivity) getParentActivity()).syncDrawerContainerEnabled();
+            }
         }
         if (getParentActivity() instanceof LaunchActivity) {
             if (newAccount) {

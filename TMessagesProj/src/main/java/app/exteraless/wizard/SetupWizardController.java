@@ -24,6 +24,9 @@ import app.exteraless.settings.AccountSettingsProfiles;
  */
 public final class SetupWizardController {
 
+    private static final int MAX_TRANSITION_RETRIES = 10;
+    private static final long TRANSITION_RETRY_DELAY_MS = 60L;
+
     private static LaunchActivity activeActivity;
     private static SetupWizardHost activeHost;
     private static SetupWizardOverlay activeOverlay;
@@ -31,6 +34,9 @@ public final class SetupWizardController {
     private static boolean activeManual;
     private static boolean dismissing;
     private static boolean pendingPosted;
+    private static int pendingRetryCount;
+    private static int pendingGeneration;
+    private static LaunchActivity pendingActivity;
 
     private SetupWizardController() {
     }
@@ -43,21 +49,68 @@ public final class SetupWizardController {
         return activeOverlay != null && activeOverlay.isSurfaceLight();
     }
 
+    private static void dismissIfStaleActivity(LaunchActivity current) {
+        if (activeOverlay != null && activeActivity != null
+                && (activeActivity != current || activeActivity.isFinishing() || activeActivity.isDestroyed())) {
+            dismissImmediate();
+        }
+        if (pendingPosted && pendingActivity != null
+                && (pendingActivity != current || pendingActivity.isFinishing() || pendingActivity.isDestroyed())) {
+            pendingGeneration++;
+            pendingPosted = false;
+            pendingRetryCount = 0;
+            pendingActivity = null;
+        }
+    }
+
     public static void maybeShowPending(
             @Nullable LaunchActivity activity,
             @Nullable SetupWizardHost host,
             int account) {
-        if (activity == null || host == null || activeOverlay != null || pendingPosted) {
+        if (activity == null || host == null || activity.isFinishing() || activity.isDestroyed()) {
             return;
+        }
+        dismissIfStaleActivity(activity);
+        if (activeOverlay != null) {
+            return;
+        }
+        if (pendingPosted) {
+            if (pendingRetryCount > 0 && !host.isLayoutTransitionInProgress()) {
+                pendingGeneration++;
+                pendingPosted = false;
+                pendingActivity = null;
+            } else {
+                return;
+            }
         }
         if (!SetupWizardPrefs.isPending(account)) {
             return;
         }
+        pendingRetryCount = 0;
+        schedulePendingCheck(activity, host, account, 0L);
+    }
+
+    private static void schedulePendingCheck(
+            LaunchActivity activity,
+            SetupWizardHost host,
+            int account,
+            long delayMs) {
+        final int gen = ++pendingGeneration;
         pendingPosted = true;
-        AndroidUtilities.runOnUIThread(() -> {
+        pendingActivity = activity;
+        Runnable check = () -> {
+            if (gen != pendingGeneration) {
+                return;
+            }
             pendingPosted = false;
+            pendingActivity = null;
             tryShowPendingNow(activity, host, account);
-        });
+        };
+        if (delayMs > 0L) {
+            AndroidUtilities.runOnUIThread(check, delayMs);
+        } else {
+            AndroidUtilities.runOnUIThread(check);
+        }
     }
 
     private static void tryShowPendingNow(LaunchActivity activity, SetupWizardHost host, int account) {
@@ -89,8 +142,16 @@ public final class SetupWizardController {
                 activeOverlay != null
         );
         if (!allow) {
+            if (host.isLayoutTransitionInProgress()
+                    && pendingRetryCount < MAX_TRANSITION_RETRIES
+                    && activeOverlay == null
+                    && SetupWizardPrefs.isPending(account)) {
+                pendingRetryCount++;
+                schedulePendingCheck(activity, host, account, TRANSITION_RETRY_DELAY_MS);
+            }
             return;
         }
+        pendingRetryCount = 0;
         attachOverlay(activity, host, account, false);
     }
 
@@ -101,6 +162,7 @@ public final class SetupWizardController {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return false;
         }
+        dismissIfStaleActivity(activity);
         if (!UserConfig.isValidAccount(account)) {
             return false;
         }
@@ -258,13 +320,26 @@ public final class SetupWizardController {
     }
 
     public static void onActivityDestroyed(@Nullable LaunchActivity activity) {
-        if (activity == null || activeActivity != activity) {
+        if (activity == null) {
+            return;
+        }
+        if (pendingActivity == activity) {
+            pendingGeneration++;
+            pendingPosted = false;
+            pendingRetryCount = 0;
+            pendingActivity = null;
+        }
+        if (activeActivity != activity) {
             return;
         }
         dismissImmediate();
     }
 
     public static void dismissImmediate() {
+        pendingGeneration++;
+        pendingPosted = false;
+        pendingRetryCount = 0;
+        pendingActivity = null;
         SetupWizardOverlay overlay = activeOverlay;
         if (overlay == null) {
             return;

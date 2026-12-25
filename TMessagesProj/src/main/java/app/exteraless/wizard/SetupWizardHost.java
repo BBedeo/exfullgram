@@ -10,6 +10,11 @@ public interface SetupWizardHost {
     /** Returns true when no security, legal, blocking-update, intent, or fragment transition blocks display. */
     boolean canShowSetupWizard();
 
+    /** Returns true while an ActionBarLayout transition animation is momentarily blocking auto-display. */
+    default boolean isLayoutTransitionInProgress() {
+        return false;
+    }
+
     /** Rebuilds underlying layouts once while the wizard overlay still covers the screen. */
     void rebuildAllLayoutsAfterWizard(boolean fontChanged);
 

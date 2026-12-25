@@ -126,7 +126,7 @@ public final class SetupWizardApplier {
         GeneralConfig.init();
 
         final SetupWizardLogic.Diff diff = SetupWizardLogic.computeDiff(baseline, draft);
-        if (diff.totalChangedCount == 0 && !draft.isolateAccountProfile) {
+        if (!diff.anyNekoConfigChanged && !diff.anyAppWideChanged && !draft.isolateAccountProfile) {
             return diff;
         }
 
@@ -154,7 +154,12 @@ public final class SetupWizardApplier {
 
                 if (diff.fontChanged) {
                     NekoConfig.typeface.setConfigBool(draft.useSystemFont);
-                    CustomFonts.select("");
+                    String targetCustom = SetupWizardState.nonNull(draft.customFontActive);
+                    if (!targetCustom.equals(SetupWizardState.nonNull(baseline.customFontActive))) {
+                        CustomFonts.select(targetCustom);
+                    } else {
+                        AndroidUtilities.clearTypefaceCache();
+                    }
                 }
 
                 if (diff.ghostChanged) {
@@ -241,15 +246,17 @@ public final class SetupWizardApplier {
             }
         }
 
-        // 4. Single-pass UI rebuild while overlay still covers the screen.
-        try {
-            if (host != null) {
-                host.rebuildAllLayoutsAfterWizard(diff.fontChanged);
-            } else if (activity != null) {
-                activity.syncDrawerContainerEnabled();
+        // 4. Single-pass UI rebuild while overlay still covers the screen (only when visible UI/config changed).
+        if (diff.anyNekoConfigChanged || diff.aiSummaryChanged) {
+            try {
+                if (host != null) {
+                    host.rebuildAllLayoutsAfterWizard(diff.fontChanged);
+                } else if (activity != null) {
+                    activity.syncDrawerContainerEnabled();
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
             }
-        } catch (Throwable e) {
-            FileLog.e(e);
         }
 
         return diff;

@@ -215,4 +215,37 @@ public class SetupWizardLogicTest {
         assertEquals(0f, targets[SetupWizardLogic.SP_SCENE_CHAT_ROOM], 0.0001f);
         assertEquals(1f, targets[SetupWizardLogic.SP_SUMMARY_LIFT], 0.0001f);
     }
+
+    @Test
+    public void computeDiffCountsGlassOnlyAndPreservesCustomFontRevertSymmetry() {
+        SetupWizardState base = defaultBaseline();
+        base.customFontActive = "MyFont.ttf";
+        base.useSystemFont = true;
+
+        SetupWizardState onlyGlass = base.copy();
+        onlyGlass.universalLiquidGlass = !base.universalLiquidGlass;
+        SetupWizardLogic.Diff glassDiff = SetupWizardLogic.computeDiff(base, onlyGlass);
+        assertTrue(glassDiff.visualChanged);
+        assertTrue(glassDiff.anyNekoConfigChanged);
+        assertEquals(1, glassDiff.totalChangedCount);
+
+        SetupWizardState onlyGlassMenu = base.copy();
+        onlyGlassMenu.glassMessageMenu = !base.glassMessageMenu;
+        SetupWizardLogic.Diff menuDiff = SetupWizardLogic.computeDiff(base, onlyGlassMenu);
+        assertTrue(menuDiff.visualChanged);
+        assertTrue(menuDiff.anyNekoConfigChanged);
+        assertEquals(1, menuDiff.totalChangedCount);
+
+        // Simulate tapping Default -> then Keep Custom (restoring both customFontActive & useSystemFont)
+        SetupWizardState fontDraft = base.copy();
+        fontDraft.useSystemFont = false;
+        fontDraft.customFontActive = "";
+        assertTrue(SetupWizardLogic.computeDiff(base, fontDraft).fontChanged);
+
+        fontDraft.customFontActive = base.customFontActive;
+        fontDraft.useSystemFont = base.useSystemFont;
+        SetupWizardLogic.Diff reverted = SetupWizardLogic.computeDiff(base, fontDraft);
+        assertFalse(reverted.fontChanged);
+        assertEquals(0, reverted.totalChangedCount);
+    }
 }
