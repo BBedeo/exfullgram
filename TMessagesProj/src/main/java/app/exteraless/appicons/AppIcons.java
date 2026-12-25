@@ -152,9 +152,14 @@ public final class AppIcons {
     public static void apply(LauncherIcon icon) {
         pending = icon;
         Utilities.globalQueue.postRunnable(() -> {
-            LauncherIconController.setIcon(icon);
-            if (pending == icon) {
-                pending = null;
+            try {
+                LauncherIconController.setIcon(icon);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                if (pending == icon) {
+                    pending = null;
+                }
             }
         });
     }

@@ -86,12 +86,17 @@ public final class CustomFonts {
 
     public static void select(String name) {
         AppearanceConfig.customFont.setConfigString(name);
+        invalidateCache();
+        AndroidUtilities.clearTypefaceCache();
+    }
+
+    /** Clears cached imported typeface state without mutating {@link AppearanceConfig#customFont}. */
+    public static void invalidateCache() {
         cachedName = null;
         cachedBase = null;
-        if ((name == null || name.isEmpty()) && originalDefault != null) {
+        if (active().isEmpty() && originalDefault != null) {
             applyAsDefault(originalDefault);
         }
-        AndroidUtilities.clearTypefaceCache();
     }
 
     private static Typeface base() {

@@ -45,6 +45,8 @@ public final class AccountSettingsProfiles {
     private static final String ENABLED = "enabled";
     private static final String ACTIVE_ID = "active_id";
     private static final String INITIALIZED_PREFIX = "initialized_";
+    private static final String KEY_LITE_CHAT_BLUR = "__efg_lite_chat_blur";
+    private static final String KEY_LITE_LIQUID_GLASS = "__efg_lite_liquid_glass";
     private static final Object LOCK = new Object();
 
     private static boolean initialized;
@@ -138,10 +140,47 @@ public final class AccountSettingsProfiles {
         }
     }
 
+    private static boolean isInternalProfileKey(String key) {
+        return KEY_LITE_CHAT_BLUR.equals(key) || KEY_LITE_LIQUID_GLASS.equals(key);
+    }
+
+    private static boolean isSlotActivated(int slot) {
+        return UserConfig.isValidAccount(slot)
+                && (UserConfig.getInstance(slot).isClientActivated() || DemoBackend.isTestAccount(slot));
+    }
+
+    private static boolean isNonSlotId(String id) {
+        return id != null && !id.isEmpty() && !id.contains("_slot_");
+    }
+
+    private static Map<String, Object> captureProfileSnapshot() {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        for (Map.Entry<String, ?> e : live().getAll().entrySet()) {
+            if (e.getKey() != null && !isInternalProfileKey(e.getKey())) {
+                snapshot.put(e.getKey(), e.getValue());
+            }
+        }
+        snapshot.put(KEY_LITE_CHAT_BLUR,
+                org.telegram.messenger.LiteMode.isEnabledSetting(org.telegram.messenger.LiteMode.FLAG_CHAT_BLUR));
+        snapshot.put(KEY_LITE_LIQUID_GLASS,
+                org.telegram.messenger.LiteMode.isEnabledSetting(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
+        return snapshot;
+    }
+
     private static boolean replaceAll(SharedPreferences target, Map<String, ?> values) {
         SharedPreferences.Editor editor = target.edit().clear();
         for (Map.Entry<String, ?> e : values.entrySet()) {
             put(editor, e.getKey(), e.getValue());
+        }
+        return editor.commit();
+    }
+
+    private static boolean replaceLiveStripped(Map<String, ?> values) {
+        SharedPreferences.Editor editor = live().edit().clear();
+        for (Map.Entry<String, ?> e : values.entrySet()) {
+            if (e.getKey() != null && !isInternalProfileKey(e.getKey())) {
+                put(editor, e.getKey(), e.getValue());
+            }
         }
         return editor.commit();
     }
@@ -159,8 +198,15 @@ public final class AccountSettingsProfiles {
     }
 
     private static void saveCurrent(String id) {
-        if (id != null && !replaceAll(profile(id), live().getAll())) {
+        if (id != null && !replaceAll(profile(id), captureProfileSnapshot())) {
             FileLog.e("ExFullGram: failed to save settings profile " + id);
+        }
+    }
+
+    private static void ensureListenerRegistered() {
+        if (!initialized && context() != null) {
+            live().registerOnSharedPreferenceChangeListener(ON_CHANGE);
+            initialized = true;
         }
     }
 
@@ -172,11 +218,9 @@ public final class AccountSettingsProfiles {
     public static void initialize(int selectedSlot) {
         synchronized (LOCK) {
             if (context() == null) return;
-            if (!initialized) {
-                live().registerOnSharedPreferenceChangeListener(ON_CHANGE);
-                initialized = true;
-            }
+            ensureListenerRegistered();
             if (!isEnabled()) return;
+            if (!isSlotActivated(selectedSlot)) return;
             String target = idFor(selectedSlot);
             String last = meta().getString(ACTIVE_ID, null);
             if (last == null) {
@@ -201,7 +245,7 @@ public final class AccountSettingsProfiles {
             if (enabled) {
                 String id = idFor(selectedSlot);
                 if (!meta().contains("template_initialized")) {
-                    replaceAll(template(), live().getAll());
+                    replaceAll(template(), captureProfileSnapshot());
                     meta().edit().putBoolean("template_initialized", true).commit();
                 }
                 saveCurrent(id);
@@ -212,6 +256,103 @@ public final class AccountSettingsProfiles {
             } else {
                 if (activeId != null) saveCurrent(activeId);
                 meta().edit().putBoolean(ENABLED, false).commit();
+            }
+        }
+    }
+
+    /**
+     * Opts into per-account profiles while preserving the untouched {@code live()} settings
+     * into {@code template()} and into every currently activated account's profile (including
+     * {@code activeSlot}) before the Setup Wizard writes new-account customizations.
+     */
+    public static void enableForNewAccount(int activeSlot) {
+        synchronized (LOCK) {
+            if (context() == null) return;
+            initialize(activeSlot);
+            if (isEnabled()) return;
+            String target = idFor(activeSlot);
+            Map<String, Object> snap = captureProfileSnapshot();
+            replaceAll(template(), snap);
+            SharedPreferences.Editor metaEdit = meta().edit()
+                    .putBoolean("template_initialized", true)
+                    .putBoolean(ENABLED, true)
+                    .putString(ACTIVE_ID, target);
+            HashSet<String> ids = new HashSet<>();
+            for (int slot = 0; slot < UserConfig.MAX_ACCOUNT_COUNT; slot++) {
+                if (isSlotActivated(slot)) {
+                    ids.add(idFor(slot));
+                }
+            }
+            ids.add(target);
+            for (String id : ids) {
+                if (replaceAll(profile(id), snap)) {
+                    metaEdit.putBoolean(INITIALIZED_PREFIX + id, true);
+                } else {
+                    FileLog.e("ExFullGram: failed to snapshot account profile " + id);
+                }
+            }
+            metaEdit.commit();
+            activeId = target;
+        }
+    }
+
+    /**
+     * Synchronizes {@code activeId} when a user signs into slot 0 ({@code newAccount == false})
+     * without going through {@link #beforeAccountSwitch(int, int)}.
+     */
+    public static void onAccountLoggedIn(int slot) {
+        synchronized (LOCK) {
+            if (context() == null || !isSlotActivated(slot)) return;
+            ensureListenerRegistered();
+            if (!isEnabled()) return;
+            String target = idFor(slot);
+            if (isNonSlotId(activeId) && !activeId.equals(target)) {
+                saveCurrent(activeId);
+            }
+            applying = true;
+            try {
+                ensureProfile(target);
+                if (!replaceLiveStripped(profile(target).getAll())) {
+                    FileLog.e("ExFullGram: could not apply logged-in account profile " + target);
+                    return;
+                }
+                activeId = target;
+                meta().edit().putString(ACTIVE_ID, target).commit();
+                reloadConfigCaches(target);
+            } finally {
+                applying = false;
+            }
+        }
+    }
+
+    /** Saves the last active profile and clears {@code activeId} when all accounts log out. */
+    public static void onAllAccountsLoggedOut() {
+        synchronized (LOCK) {
+            if (context() == null) return;
+            if (isEnabled() && isNonSlotId(activeId)) {
+                saveCurrent(activeId);
+            }
+            activeId = null;
+            meta().edit().remove(ACTIVE_ID).commit();
+        }
+    }
+
+    /**
+     * Runs a batch of {@code nkmrcfg} mutations while pausing per-key {@code ON_CHANGE} mirroring
+     * and {@link tw.nekomimi.nekogram.helpers.CloudSettingsHelper} auto-sync, then snapshots once.
+     */
+    public static void runBatched(Runnable action) {
+        if (action == null) return;
+        boolean prevApplying = applying;
+        applying = true;
+        try {
+            action.run();
+        } finally {
+            applying = prevApplying;
+        }
+        synchronized (LOCK) {
+            if (context() != null && isEnabled() && isNonSlotId(activeId)) {
+                saveCurrent(activeId);
             }
         }
     }
@@ -232,31 +373,67 @@ public final class AccountSettingsProfiles {
         if (!isEnabled()) return;
         applying = true;
         try {
-            saveCurrent(oldId);
+            if (isNonSlotId(oldId)) {
+                saveCurrent(oldId);
+            }
             ensureProfile(targetId);
-            if (!replaceAll(live(), profile(targetId).getAll())) {
+            if (!replaceLiveStripped(profile(targetId).getAll())) {
                 FileLog.e("ExFullGram: could not apply account settings " + targetId);
                 // Keep the old active ID; retry can occur on next initialization.
                 return;
             }
             activeId = targetId;
             meta().edit().putString(ACTIVE_ID, targetId).commit();
-            reloadConfigCaches();
+            reloadConfigCaches(targetId);
         } finally {
             applying = false;
         }
     }
 
     private static void reloadConfigCaches() {
+        reloadConfigCaches(activeId);
+    }
+
+    private static void reloadConfigCaches(String profileId) {
+        boolean prevSystemFont = NekoConfig.typeface.Bool();
+        String prevCustomFont = AppearanceConfig.customFont.String();
+
         NekoConfig.loadConfig(true);
         NaConfig.INSTANCE.loadConfig(true);
         OpenExteraConfig.INSTANCE.loadConfig(true);
         AppearanceConfig.INSTANCE.loadConfig(true);
         org.telegram.ui.MainTabsLayout.reloadBottomNavigationMode();
+
+        if (profileId != null && context() != null) {
+            SharedPreferences p = profile(profileId);
+            if (p.contains(KEY_LITE_CHAT_BLUR)) {
+                org.telegram.messenger.LiteMode.toggleFlag(
+                        org.telegram.messenger.LiteMode.FLAG_CHAT_BLUR,
+                        p.getBoolean(KEY_LITE_CHAT_BLUR, true));
+            }
+            if (p.contains(KEY_LITE_LIQUID_GLASS)) {
+                org.telegram.messenger.LiteMode.toggleFlag(
+                        org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS,
+                        p.getBoolean(KEY_LITE_LIQUID_GLASS, false));
+            }
+        }
+
         // The newly active Test/live identity may use a different glass style.
         org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
         ChatsConfig.INSTANCE.loadConfig(true);
         GeneralConfig.INSTANCE.loadConfig(true);
+
+        AppearanceConfig.invalidateDividerStyle();
+        try {
+            org.telegram.ui.ActionBar.Theme.applyCommonTheme();
+            org.telegram.ui.Components.blur3.GlassOutlineStyle.dispatchChange();
+        } catch (Throwable ignore) {
+        }
+        if (prevSystemFont != NekoConfig.typeface.Bool()
+                || !Objects.equals(prevCustomFont, AppearanceConfig.customFont.String())) {
+            app.exteraless.appearance.CustomFonts.invalidateCache();
+            org.telegram.messenger.AndroidUtilities.clearTypefaceCache();
+        }
     }
 
     public static void refreshCurrent() {
@@ -326,6 +503,7 @@ public final class AccountSettingsProfiles {
         Collections.sort(ordered, String.CASE_INSENSITIVE_ORDER);
         ArrayList<Difference> differences = new ArrayList<>();
         for (String key : ordered) {
+            if (isInternalProfileKey(key)) continue;
             if (!Objects.equals(left.get(key), right.get(key))) {
                 differences.add(new Difference(key, left.get(key), right.get(key)));
             }
@@ -376,10 +554,11 @@ public final class AccountSettingsProfiles {
     private static void applyActiveAfterEdit(int slotA, int slotB) {
         int selected = UserConfig.selectedAccount;
         if (selected != slotA && selected != slotB) return;
+        String id = idFor(selected);
         applying = true;
         try {
-            if (replaceAll(live(), profile(idFor(selected)).getAll())) {
-                reloadConfigCaches();
+            if (replaceLiveStripped(profile(id).getAll())) {
+                reloadConfigCaches(id);
             }
         } finally {
             applying = false;

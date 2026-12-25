@@ -294,7 +294,7 @@ public class CloudSettingsHelper {
     }
 
     public void doAutoSync() {
-        if (!autoSync) {
+        if (!autoSync || app.exteraless.demo.DemoBackend.isTestAccount(UserConfig.selectedAccount)) {
             return;
         }
         handler.removeCallbacks(cloudSyncRunnable);

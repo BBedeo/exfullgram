@@ -1048,6 +1048,7 @@ object AppearanceConfig {
             configLoaded = true
         }
         migrateLegacyKeys()
+        invalidateDividerStyle()
     }
 
     private fun migrateLegacyKeys() {
