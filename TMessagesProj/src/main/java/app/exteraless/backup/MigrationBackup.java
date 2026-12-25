@@ -60,6 +60,7 @@ public final class MigrationBackup {
     // the plugin files, Test Mode data and the migration marker itself.
     private static final Set<String> MOD_PREFS_DENY = new HashSet<>(java.util.Arrays.asList(
             "nekopasscode", "nekoremoteconfig", "nekocloud", "exfullgram_migration", "exfullgram_demo",
+            "exfullgram_setup_wizard",
             "exteraless_updater", "exteraless_plugins", "exteraless_plugin_grants",
             "exteraless_plugin_foreign_settings"));
     private static final String PREFS = "exfullgram_migration";
@@ -269,6 +270,7 @@ public final class MigrationBackup {
         if (profiles != null && profiles.isJsonObject()) {
             restoreProfiles(profiles.getAsJsonObject());
         }
+        app.exteraless.wizard.SetupWizardPrefs.markMigrationRestored();
     }
 
     /** Offer the restore only once, and only on a fresh install that has no account yet. */
