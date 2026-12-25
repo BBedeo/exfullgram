@@ -100,7 +100,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     // Appearance
     private int appearanceHeaderRow;
     private int fabShapeRow;
-    private int useSystemFontsRow;
     private int customFontRow;
     private int gooeyAvatarRow;
     private int elasticDragPillsRow;
@@ -282,8 +281,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
         appearanceHeaderRow = addRow("appearanceHeader");
         fabShapeRow = addRow("fabShape");
-        useSystemFontsRow = addRow("useSystemFonts");
-        customFontRow = addRow("customFont");
+        customFontRow = addRow("customFont", "useSystemFonts");
         // Material Design 3 — сворачиваемая группа, как у exteraGram
         // (AppearancePreferencesActivity: asExteraExpandableSwitch + пять asRoundCheckbox).
         // Прежние отдельные селекторы «стиль переключателей» и «стиль слайдеров»
@@ -772,6 +770,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         java.util.List<String> fonts = CustomFonts.list();
         java.util.List<CharSequence> items = new java.util.ArrayList<>();
         items.add(getString(R.string.OEAppearanceCustomFontDefault));
+        items.add(getString(R.string.OEAppearanceCustomFontSystem));
         items.addAll(fonts);
         items.add(getString(R.string.OEAppearanceCustomFontImport));
         String active = CustomFonts.active();
@@ -781,9 +780,15 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     if (which == items.size() - 1) {
                         pickFontFile();
                     } else {
-                        CustomFonts.select(which == 0 ? "" : fonts.get(which - 1));
-                        notifyRow(customFontRow);
-                        showRestartHint();
+                        final boolean wasSystem = NekoConfig.typeface.Bool();
+                        final boolean newSystem = which == 1;
+                        final String newCustom = which >= 2 ? fonts.get(which - 2) : "";
+                        if (wasSystem != newSystem || !newCustom.equals(active)) {
+                            NekoConfig.typeface.setConfigBool(newSystem);
+                            CustomFonts.select(newCustom);
+                            notifyRow(customFontRow);
+                            showRestartHint();
+                        }
                     }
                 })
                 .setNegativeButton(getString(R.string.Cancel), null);
@@ -843,6 +848,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             BulletinFactory.of(this).createErrorBulletin(getString(R.string.OEAppearanceCustomFontInvalid)).show();
             return;
         }
+        NekoConfig.typeface.setConfigBool(false);
         CustomFonts.select(stored);
         notifyRow(customFontRow);
         showRestartHint();
@@ -1542,11 +1548,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         boolean restart = false;
         boolean clearTypefaces = false;
 
-        if (position == useSystemFontsRow) {
-            item = NekoConfig.typeface;
-            restart = true;
-            clearTypefaces = true;
-        } else if (position == gooeyAvatarRow) {
+        if (position == gooeyAvatarRow) {
             item = AppearanceConfig.gooeyAvatarAnimation;
         } else if (position == elasticDragPillsRow) {
             item = AppearanceConfig.elasticDragPills;
@@ -1767,8 +1769,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     if (position == centerTitleRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceCenterTitle),
                                 AppearanceConfig.INSTANCE.centerTitle(), true);
-                    } else if (position == useSystemFontsRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceUseSystemFonts), NekoConfig.typeface.Bool(), true);
                     } else if (position == gooeyAvatarRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceGooeyAvatar), AppearanceConfig.gooeyAvatarAnimation.Bool(), true);
                     } else if (position == elasticDragPillsRow) {
@@ -1973,8 +1973,11 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndValue(getString(R.string.OEAppearanceGlassOutline), v[clamp(AppearanceConfig.glassOutlineStyle.Int(), v.length)], true);
                     } else if (position == customFontRow) {
                         String font = CustomFonts.active();
-                        cell.setTextAndValue(getString(R.string.OEAppearanceCustomFont),
-                                font.isEmpty() ? getString(R.string.OEAppearanceCustomFontDefault) : font, true);
+                        String label = !font.isEmpty() ? font
+                                : (NekoConfig.typeface.Bool()
+                                        ? getString(R.string.OEAppearanceCustomFontSystem)
+                                        : getString(R.string.OEAppearanceCustomFontDefault));
+                        cell.setTextAndValue(getString(R.string.OEAppearanceCustomFont), label, true);
                     } else if (position == iosMessageMenuOpenRow) {
                         CharSequence[] v = iosMessageMenuOpenOptions();
                         cell.setTextAndValue(getString(R.string.OEAppearanceIosMessageMenuOpen),

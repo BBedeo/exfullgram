@@ -133,4 +133,10 @@
     <string name="OEStartupFolderDontOpen">Nie otwieraj przy starcie</string>
     <string name="OEStartupFolderSet">**%1$s** będzie otwierany przy starcie</string>
     <string name="OEStartupFolderReset">Przy starcie otworzy się pierwszy folder</string>
+    <string name="OEAppearanceCustomFont">Czcionka</string>
+    <string name="OEAppearanceCustomFontDefault">Domyślna</string>
+    <string name="OEAppearanceCustomFontSystem">Systemowa</string>
+    <string name="OEAppearanceCustomFontImport">Dodaj własną czcionkę…</string>
+    <string name="OEAppearanceCustomFontDelete">Usuń</string>
+    <string name="OEAppearanceCustomFontInvalid">Ten plik nie jest poprawną czcionką (wymagany TTF, OTF lub TTC)</string>
 </resources>

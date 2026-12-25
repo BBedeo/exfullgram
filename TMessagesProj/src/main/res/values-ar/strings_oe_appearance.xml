@@ -132,4 +132,10 @@
     <string name="OEStartupFolderDontOpen">عدم الفتح عند البدء</string>
     <string name="OEStartupFolderSet">سيتم فتح **%1$s** عند البدء</string>
     <string name="OEStartupFolderReset">سيتم فتح المجلد الأول عند البدء</string>
+    <string name="OEAppearanceCustomFont">الخط</string>
+    <string name="OEAppearanceCustomFontDefault">افتراضي</string>
+    <string name="OEAppearanceCustomFontSystem">النظام</string>
+    <string name="OEAppearanceCustomFontImport">إضافة خط خاص بك…</string>
+    <string name="OEAppearanceCustomFontDelete">حذف</string>
+    <string name="OEAppearanceCustomFontInvalid">هذا الملف غير صالح كخط (يلزم TTF أو OTF أو TTC)</string>
 </resources>

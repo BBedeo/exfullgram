@@ -133,4 +133,10 @@
     <string name="OEStartupFolderDontOpen">No abrir al iniciar</string>
     <string name="OEStartupFolderSet">**%1$s** se abrirá al iniciar</string>
     <string name="OEStartupFolderReset">Al iniciar se abrirá la primera carpeta</string>
+    <string name="OEAppearanceCustomFont">Fuente</string>
+    <string name="OEAppearanceCustomFontDefault">Predeterminada</string>
+    <string name="OEAppearanceCustomFontSystem">Sistema</string>
+    <string name="OEAppearanceCustomFontImport">Añadir fuente propia…</string>
+    <string name="OEAppearanceCustomFontDelete">Eliminar</string>
+    <string name="OEAppearanceCustomFontInvalid">Este archivo no es una fuente válida (se requiere TTF, OTF o TTC)</string>
 </resources>

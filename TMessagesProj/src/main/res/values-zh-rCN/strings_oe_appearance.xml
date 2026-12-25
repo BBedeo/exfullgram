@@ -133,4 +133,10 @@
     <string name="OEStartupFolderDontOpen">启动时不打开</string>
     <string name="OEStartupFolderSet">启动时将打开 **%1$s**</string>
     <string name="OEStartupFolderReset">启动时将打开第一个文件夹</string>
+    <string name="OEAppearanceCustomFont">字体</string>
+    <string name="OEAppearanceCustomFontDefault">默认</string>
+    <string name="OEAppearanceCustomFontSystem">系统</string>
+    <string name="OEAppearanceCustomFontImport">添加自定义字体…</string>
+    <string name="OEAppearanceCustomFontDelete">删除</string>
+    <string name="OEAppearanceCustomFontInvalid">此文件不是有效的字体文件（需要 TTF、OTF 或 TTC）</string>
 </resources>
