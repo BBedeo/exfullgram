@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EFGSetupWizardTitle">معالج الإعداد</string>
+    <string name="EFGSetupWizardTitleInfo">إعادة إعداد المظهر والميزات لهذا الحساب</string>
+
+    <string name="EFGSetupWizardStart">بدء الإعداد</string>
+    <string name="EFGSetupWizardNext">التالي</string>
+    <string name="EFGSetupWizardApply">تطبيق وفتح</string>
+    <string name="EFGSetupWizardSkipAll">تخطي الكل</string>
+    <string name="EFGSetupWizardSkipStep">تخطي الخطوة</string>
+
+    <string name="EFGSetupWizardPreviewHero">معاينة مباشرة تتحدث مع اختيارك</string>
+    <string name="EFGSetupWizardPreviewList">معاينة قائمة المحادثات</string>
+    <string name="EFGSetupWizardPreviewChat">معاينة المحادثة</string>
+    <string name="EFGSetupWizardPreviewSummary">جاهز للتطبيق</string>
+
+    <string name="EFGSetupWizardWelcomeTitle">مرحباً بك في ExFullGram</string>
+    <string name="EFGSetupWizardWelcomeDesc">اضبط المظهر وLiquid Glass وخصوصية AyuGram والذكاء المحلي والإضافات في خمس خطوات سريعة — أو تخطَّ ذلك وعدّله لاحقاً في الإعدادات.</string>
+    <string name="EFGSetupWizardPillarVisualTitle">المظهر وLiquid Glass</string>
+    <string name="EFGSetupWizardPillarVisualDesc">تصميم iOS 26 Liquid Glass وMaterial Design 3 والشريط العائم والبطاقات والخطوط والأيقونات.</string>
+    <string name="EFGSetupWizardPillarPrivacyTitle">خصوصية وسجل AyuGram</string>
+    <string name="EFGSetupWizardPillarPrivacyDesc">وضع الشبح وحفظ الرسائل المحذوفة وسجل التعديلات والمزايا المحلية.</string>
+    <string name="EFGSetupWizardPillarExtrasTitle">المحادثات والذكاء المحلي والإضافات</string>
+    <string name="EFGSetupWizardPillarExtrasDesc">قائمة رسائل iOS والملخصات المحلية المجانية والإبقاء بالخلفية وإضافات Python.</string>
+
+    <string name="EFGSetupWizardStep1Title">اختر النمط</string>
+    <string name="EFGSetupWizardStep1Desc">اختر النمط الأساسي وسيتكيف باقي الإعداد معه بسلاسة.</string>
+
+    <string name="EFGSetupWizardStep2Title">التنقل وقائمة المحادثات</string>
+    <string name="EFGSetupWizardStep2Desc">خصص شريط التنقل وبطاقات المحادثات وشكل الصور والعنوان.</string>
+    <string name="EFGSetupWizardDockLabel">الشريط السفلي</string>
+    <string name="EFGSetupWizardDockFloating">عائم</string>
+    <string name="EFGSetupWizardDockStandard">قياسي</string>
+    <string name="EFGSetupWizardDockHidden">مخفي</string>
+    <string name="EFGSetupWizardAvatarLabel">شكل الصور</string>
+    <string name="EFGSetupWizardAvatarRound">دائري</string>
+    <string name="EFGSetupWizardAvatarRounded">مستدير</string>
+    <string name="EFGSetupWizardAvatarSquare">مربع</string>
+    <string name="EFGSetupWizardDividerLabel">فواصل المحادثات</string>
+    <string name="EFGSetupWizardDividerCards">بطاقات</string>
+    <string name="EFGSetupWizardDividerLine">خطوط</string>
+    <string name="EFGSetupWizardDividerNone">بلا خطوط</string>
+    <string name="EFGSetupWizardDrawerTitle">القائمة الجانبية</string>
+    <string name="EFGSetupWizardDrawerDesc">إظهار القائمة الجانبية الكلاسيكية بدلاً من زر القائمة العلوي.</string>
+    <string name="EFGSetupWizardCenterTitle">توسيط العنوان</string>
+    <string name="EFGSetupWizardCenterTitleDesc">وضع عنوان الشريط العلوي في المنتصف.</string>
+    <string name="EFGSetupWizardSquareFabTitle">زر عائم مربع الحواف</string>
+    <string name="EFGSetupWizardSquareFabDesc">استخدام زر exteraGram المربع بدلاً من الدائري.</string>
+
+    <string name="EFGSetupWizardStep3Title">الزجاج والخط والأيقونة</string>
+    <string name="EFGSetupWizardStep3Desc">اضبط كثافة الزجاج والخط وأيقونة التطبيق.</string>
+    <string name="EFGSetupWizardGlassMaterialLabel">مادة Liquid Glass</string>
+    <string name="EFGSetupWizardGlassClear">شفاف</string>
+    <string name="EFGSetupWizardGlassBalanced">متوازن</string>
+    <string name="EFGSetupWizardGlassExpressive">بارز</string>
+    <string name="EFGSetupWizardGlassApiNote">يعمل ضباب Liquid Glass الأصلي على Android 12 والأحدث مع بقاء التخطيط جاهزاً.</string>
+    <string name="EFGSetupWizardElasticTitle">إيماءات مرنة للأزرار</string>
+    <string name="EFGSetupWizardElasticDesc">حركة نابضية ناعمة لشريط التبويبات والمنزلقات.</string>
+    <string name="EFGSetupWizardFontLabel">خط التطبيق</string>
+    <string name="EFGSetupWizardCustomFontKeep">إبقاء المخصص</string>
+    <string name="EFGSetupWizardIconLabel">أيقونة التطبيق</string>
+
+    <string name="EFGSetupWizardStep4Title">الخصوصية وAyuGram</string>
+    <string name="EFGSetupWizardStep4Desc">تحكم بالظهور وحفظ الرسائل محلياً.</string>
+    <string name="EFGSetupWizardGhostTitle">وضع الشبح</string>
+    <string name="EFGSetupWizardGhostDesc">إخفاء حالة الاتصال وإشعارات القراءة والكتابة.</string>
+    <string name="EFGSetupWizardDeletedTitle">حفظ الرسائل المحذوفة</string>
+    <string name="EFGSetupWizardDeletedDesc">إبقاء الرسائل المحذوفة ظاهرة محلياً مع علامة واضحة.</string>
+    <string name="EFGSetupWizardEditsTitle">سجل التعديلات</string>
+    <string name="EFGSetupWizardEditsDesc">حفظ النسخ السابقة من الرسائل المعدلة على الجهاز.</string>
+    <string name="EFGSetupWizardLocalPremiumTitle">Premium محلي</string>
+    <string name="EFGSetupWizardLocalPremiumDesc">تفعيل خيارات المظهر المحلية الإضافية للواجهة.</string>
+
+    <string name="EFGSetupWizardStep5Title">المحادثات والذكاء والإضافات</string>
+    <string name="EFGSetupWizardStep5Desc">فعّل أبرز أدوات ExFullGram للمحادثات والذكاء والإضافات.</string>
+    <string name="EFGSetupWizardIosMenuTitle">قائمة رسائل iOS</string>
+    <string name="EFGSetupWizardIosMenuDesc">تمويه المحادثة وإبراز الرسالة المختارة مع قائمة عائمة.</string>
+    <string name="EFGSetupWizardKeepAttachTitle">إبقاء زر الإرفاق أثناء الكتابة</string>
+    <string name="EFGSetupWizardKeepAttachDesc">إبقاء المشبك ظاهراً بجانب زر الإرسال أثناء الكتابة.</string>
+    <string name="EFGSetupWizardAiSummaryTitle">ملخصات ذكاء محلية مجانية</string>
+    <string name="EFGSetupWizardAiSummaryDesc">تلخيص الرسائل الطويلة محلياً دون مفاتيح API أو حدود.</string>
+    <string name="EFGSetupWizardKeepAliveTitle">إبقاء الاتصال بالخلفية</string>
+    <string name="EFGSetupWizardKeepAliveDesc">الحفاظ على الإشعارات مع أنظمة توفير الطاقة الصارمة.</string>
+    <string name="EFGSetupWizardKeepAliveOemDesc">موصى به لأجهزة MIUI / HyperOS / ColorOS / Funtouch لتفادي تأخر الإشعارات.</string>
+    <string name="EFGSetupWizardPluginsTitle">محرك إضافات Python</string>
+    <string name="EFGSetupWizardPluginsDesc">تفعيل بيئة إضافات ExFullGram المدمجة.</string>
+
+    <string name="EFGSetupWizardSummaryTitle">كل شيء جاهز</string>
+    <string name="EFGSetupWizardSummaryDesc">راجع اختياراتك أدناه. لم يتم تعديل شيء بعد حتى تضغط تطبيق.</string>
+    <string name="EFGSetupWizardSummaryStyle">نمط المظهر</string>
+    <string name="EFGSetupWizardSummaryNav">الشريط السفلي</string>
+    <string name="EFGSetupWizardSummaryFeatures">الميزات المفعلة</string>
+    <string name="EFGSetupWizardSummaryDefault">الإعدادات القياسية</string>
+    <string name="EFGSetupWizardIsolateTitle">إعدادات مستقلة لهذا الحساب</string>
+    <string name="EFGSetupWizardIsolateDesc">يحافظ على سمات وإعدادات حساباتك الأخرى دون تغيير.</string>
+    <string name="EFGSetupWizardAppWideNote">أيقونة التطبيق وملخصات الذكاء ومحرك الإضافات تنطبق على التطبيق بالكامل.</string>
+</resources>

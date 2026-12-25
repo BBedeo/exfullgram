@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EFGSetupWizardTitle">Мастер настройки</string>
+    <string name="EFGSetupWizardTitleInfo">Повторить настройку вида и функций для этого аккаунта</string>
+
+    <string name="EFGSetupWizardStart">Настроить</string>
+    <string name="EFGSetupWizardNext">Далее</string>
+    <string name="EFGSetupWizardApply">Применить и открыть</string>
+    <string name="EFGSetupWizardSkipAll">Пропустить всё</string>
+    <string name="EFGSetupWizardSkipStep">Пропустить шаг</string>
+
+    <string name="EFGSetupWizardPreviewHero">Живое превью · меняется сразу при выборе</string>
+    <string name="EFGSetupWizardPreviewList">Превью списка чатов</string>
+    <string name="EFGSetupWizardPreviewChat">Превью экрана чата</string>
+    <string name="EFGSetupWizardPreviewSummary">Готово к применению</string>
+
+    <string name="EFGSetupWizardWelcomeTitle">Добро пожаловать в ExFullGram</string>
+    <string name="EFGSetupWizardWelcomeDesc">Настройте стиль, Liquid Glass, приватность AyuGram, локальный ИИ и плагины за пять шагов — или пропустите и вернитесь позже в Настройках.</string>
+    <string name="EFGSetupWizardPillarVisualTitle">Оформление и Liquid Glass</string>
+    <string name="EFGSetupWizardPillarVisualDesc">iOS 26 Liquid Glass, Material Design 3, плавающая панель, карточки, аватарки, шрифты и иконки.</string>
+    <string name="EFGSetupWizardPillarPrivacyTitle">Приватность и история AyuGram</string>
+    <string name="EFGSetupWizardPillarPrivacyDesc">Режим призрака, сохранение удалённых сообщений, история правок и локальные функции.</string>
+    <string name="EFGSetupWizardPillarExtrasTitle">Чаты, локальный ИИ и плагины</string>
+    <string name="EFGSetupWizardPillarExtrasDesc">iOS-меню сообщений, бесплатные сводки на устройстве, фоновый Keep-Alive и плагины Python.</string>
+
+    <string name="EFGSetupWizardStep1Title">Выберите стиль</string>
+    <string name="EFGSetupWizardStep1Desc">Базовый визуальный пресет. Следующие шаги плавно подстроятся под ваш выбор.</string>
+
+    <string name="EFGSetupWizardStep2Title">Навигация и список чатов</string>
+    <string name="EFGSetupWizardStep2Desc">Настройте нижнюю панель, карточки чатов, форму аватарок и шапку.</string>
+    <string name="EFGSetupWizardDockLabel">Нижняя панель</string>
+    <string name="EFGSetupWizardDockFloating">Плавающая</string>
+    <string name="EFGSetupWizardDockStandard">Обычная</string>
+    <string name="EFGSetupWizardDockHidden">Скрыть</string>
+    <string name="EFGSetupWizardAvatarLabel">Форма аватарок</string>
+    <string name="EFGSetupWizardAvatarRound">Круг</string>
+    <string name="EFGSetupWizardAvatarRounded">Скруглённые</string>
+    <string name="EFGSetupWizardAvatarSquare">Квадрат</string>
+    <string name="EFGSetupWizardDividerLabel">Разделители чатов</string>
+    <string name="EFGSetupWizardDividerCards">Карточки</string>
+    <string name="EFGSetupWizardDividerLine">Линии</string>
+    <string name="EFGSetupWizardDividerNone">Без линий</string>
+    <string name="EFGSetupWizardDrawerTitle">Боковая шторка</string>
+    <string name="EFGSetupWizardDrawerDesc">Классическое боковое меню вместо кнопки меню в правом верхнем углу.</string>
+    <string name="EFGSetupWizardCenterTitle">Заголовок по центру</string>
+    <string name="EFGSetupWizardCenterTitleDesc">Центрировать пилюлю заголовка в шапке экрана.</string>
+    <string name="EFGSetupWizardSquareFabTitle">Скруглённый квадратный FAB</string>
+    <string name="EFGSetupWizardSquareFabDesc">Фирменная кнопка exteraGram вместо круглого кружка.</string>
+
+    <string name="EFGSetupWizardStep3Title">Стекло, шрифт и иконка</string>
+    <string name="EFGSetupWizardStep3Desc">Тонкая настройка материала стекла, шрифта и иконки на рабочем столе.</string>
+    <string name="EFGSetupWizardGlassMaterialLabel">Материал Liquid Glass</string>
+    <string name="EFGSetupWizardGlassClear">Прозрачный</string>
+    <string name="EFGSetupWizardGlassBalanced">Баланс</string>
+    <string name="EFGSetupWizardGlassExpressive">Выразительный</string>
+    <string name="EFGSetupWizardGlassApiNote">Нативное размытие Liquid Glass работает на Android 12 и выше; стиль и анимации сохранятся.</string>
+    <string name="EFGSetupWizardElasticTitle">Упругие пилюли</string>
+    <string name="EFGSetupWizardElasticDesc">Пружинное перетаскивание вкладок и ползунков с тактильным откликом.</string>
+    <string name="EFGSetupWizardFontLabel">Шрифт приложения</string>
+    <string name="EFGSetupWizardCustomFontKeep">Оставить свой</string>
+    <string name="EFGSetupWizardIconLabel">Иконка приложения</string>
+
+    <string name="EFGSetupWizardStep4Title">Приватность и AyuGram</string>
+    <string name="EFGSetupWizardStep4Desc">Управление невидимостью и локальным сохранением сообщений.</string>
+    <string name="EFGSetupWizardGhostTitle">Режим призрака</string>
+    <string name="EFGSetupWizardGhostDesc">Скрывает статус «в сети», чтение сообщений и индикатор набора.</string>
+    <string name="EFGSetupWizardDeletedTitle">Сохранять удалённые</string>
+    <string name="EFGSetupWizardDeletedDesc">Оставляет удалённые собеседником сообщения с пометкой на устройстве.</string>
+    <string name="EFGSetupWizardEditsTitle">История правок</string>
+    <string name="EFGSetupWizardEditsDesc">Сохраняет прошлые версии отредактированных сообщений локально.</string>
+    <string name="EFGSetupWizardLocalPremiumTitle">Локальный Premium</string>
+    <string name="EFGSetupWizardLocalPremiumDesc">Открывает клиентские визуальные возможности и настройки интерфейса.</string>
+
+    <string name="EFGSetupWizardStep5Title">Чаты, ИИ и возможности</string>
+    <string name="EFGSetupWizardStep5Desc">Включите ключевые функции ExFullGram для чатов, ИИ и расширений.</string>
+    <string name="EFGSetupWizardIosMenuTitle">iOS-меню сообщений</string>
+    <string name="EFGSetupWizardIosMenuDesc">Размытие чата и приподнятое сообщение с контекстным меню.</string>
+    <string name="EFGSetupWizardKeepAttachTitle">Не прятать скрепку при наборе</string>
+    <string name="EFGSetupWizardKeepAttachDesc">Оставляет кнопку вложений рядом с отправкой, пока вы пишете текст.</string>
+    <string name="EFGSetupWizardAiSummaryTitle">Локальные ИИ-сводки</string>
+    <string name="EFGSetupWizardAiSummaryDesc">Бесплатный пересказ длинных сообщений прямо на устройстве без ключей API.</string>
+    <string name="EFGSetupWizardKeepAliveTitle">Фоновый Keep-Alive</string>
+    <string name="EFGSetupWizardKeepAliveDesc">Удерживает соединение уведомлений при жёстком энергосбережении.</string>
+    <string name="EFGSetupWizardKeepAliveOemDesc">Рекомендуется на MIUI / HyperOS / ColorOS / Funtouch, чтобы уведомления не запаздывали.</string>
+    <string name="EFGSetupWizardPluginsTitle">Движок плагинов Python</string>
+    <string name="EFGSetupWizardPluginsDesc">Включает встроенную среду плагинов ExFullGram.</string>
+
+    <string name="EFGSetupWizardSummaryTitle">Всё готово</string>
+    <string name="EFGSetupWizardSummaryDesc">Проверьте выбранные параметры. До нажатия кнопки ничего не изменено — всё применится разом и без мигания.</string>
+    <string name="EFGSetupWizardSummaryStyle">Стиль оформления</string>
+    <string name="EFGSetupWizardSummaryNav">Нижняя панель</string>
+    <string name="EFGSetupWizardSummaryFeatures">Активные функции</string>
+    <string name="EFGSetupWizardSummaryDefault">Базовые настройки</string>
+    <string name="EFGSetupWizardIsolateTitle">Отдельные настройки для этого аккаунта</string>
+    <string name="EFGSetupWizardIsolateDesc">Сохранит темы и настройки остальных ваших аккаунтов без изменений.</string>
+    <string name="EFGSetupWizardAppWideNote">Иконка приложения, ИИ-сводки и движок плагинов действуют для всего приложения.</string>
+</resources>

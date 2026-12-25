@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EFGSetupWizardTitle">Asistente de configuración</string>
+    <string name="EFGSetupWizardTitleInfo">Volver a configurar apariencia y funciones para esta cuenta</string>
+
+    <string name="EFGSetupWizardStart">Configurar</string>
+    <string name="EFGSetupWizardNext">Siguiente</string>
+    <string name="EFGSetupWizardApply">Aplicar y abrir</string>
+    <string name="EFGSetupWizardSkipAll">Omitir todo</string>
+    <string name="EFGSetupWizardSkipStep">Omitir paso</string>
+
+    <string name="EFGSetupWizardPreviewHero">Vista previa viva · cambia al instante</string>
+    <string name="EFGSetupWizardPreviewList">Vista previa de chats</string>
+    <string name="EFGSetupWizardPreviewChat">Vista previa del chat</string>
+    <string name="EFGSetupWizardPreviewSummary">Listo para aplicar</string>
+
+    <string name="EFGSetupWizardWelcomeTitle">Bienvenido a ExFullGram</string>
+    <string name="EFGSetupWizardWelcomeDesc">Ajusta estilo visual, Liquid Glass, privacidad AyuGram, IA local y plugins en cinco pasos — o omítelo y configúralo luego en Ajustes.</string>
+    <string name="EFGSetupWizardPillarVisualTitle">Estilo y Liquid Glass</string>
+    <string name="EFGSetupWizardPillarVisualDesc">iOS 26 Liquid Glass, Material Design 3, barra flotante, tarjetas, avatares, fuentes e iconos.</string>
+    <string name="EFGSetupWizardPillarPrivacyTitle">Privacidad e historial AyuGram</string>
+    <string name="EFGSetupWizardPillarPrivacyDesc">Modo fantasma, mensajes eliminados, historial de ediciones y mejoras locales.</string>
+    <string name="EFGSetupWizardPillarExtrasTitle">Chats, IA local y plugins</string>
+    <string name="EFGSetupWizardPillarExtrasDesc">Menú de mensajes iOS, resúmenes locales gratis, Keep-Alive y plugins Python.</string>
+
+    <string name="EFGSetupWizardStep1Title">Elige tu estilo</string>
+    <string name="EFGSetupWizardStep1Desc">Elige un preajuste base. Los pasos siguientes se adaptarán automáticamente.</string>
+
+    <string name="EFGSetupWizardStep2Title">Navegación y lista de chats</string>
+    <string name="EFGSetupWizardStep2Desc">Ajusta la barra inferior, tarjetas, forma de avatares y cabecera.</string>
+    <string name="EFGSetupWizardDockLabel">Barra inferior</string>
+    <string name="EFGSetupWizardDockFloating">Flotante</string>
+    <string name="EFGSetupWizardDockStandard">Estándar</string>
+    <string name="EFGSetupWizardDockHidden">Oculta</string>
+    <string name="EFGSetupWizardAvatarLabel">Forma de avatares</string>
+    <string name="EFGSetupWizardAvatarRound">Círculo</string>
+    <string name="EFGSetupWizardAvatarRounded">Redondeado</string>
+    <string name="EFGSetupWizardAvatarSquare">Cuadrado</string>
+    <string name="EFGSetupWizardDividerLabel">Separadores de chats</string>
+    <string name="EFGSetupWizardDividerCards">Tarjetas</string>
+    <string name="EFGSetupWizardDividerLine">Líneas</string>
+    <string name="EFGSetupWizardDividerNone">Limpio</string>
+    <string name="EFGSetupWizardDrawerTitle">Menú lateral</string>
+    <string name="EFGSetupWizardDrawerDesc">Mostrar el cajón lateral clásico en lugar del menú superior derecho.</string>
+    <string name="EFGSetupWizardCenterTitle">Título centrado</string>
+    <string name="EFGSetupWizardCenterTitleDesc">Centrar la píldora de título en la barra superior.</string>
+    <string name="EFGSetupWizardSquareFabTitle">Botón flotante cuadrado</string>
+    <string name="EFGSetupWizardSquareFabDesc">Usar el botón redondeado de exteraGram en vez de un círculo.</string>
+
+    <string name="EFGSetupWizardStep3Title">Cristal, fuente e icono</string>
+    <string name="EFGSetupWizardStep3Desc">Ajusta el material de cristal, la tipografía y el icono.</string>
+    <string name="EFGSetupWizardGlassMaterialLabel">Material Liquid Glass</string>
+    <string name="EFGSetupWizardGlassClear">Claro</string>
+    <string name="EFGSetupWizardGlassBalanced">Equilibrado</string>
+    <string name="EFGSetupWizardGlassExpressive">Expresivo</string>
+    <string name="EFGSetupWizardGlassApiNote">El desenfoque nativo Liquid Glass funciona en Android 12 o superior.</string>
+    <string name="EFGSetupWizardElasticTitle">Gestos elásticos</string>
+    <string name="EFGSetupWizardElasticDesc">Física de resorte en pestañas flotantes y controles deslizantes.</string>
+    <string name="EFGSetupWizardFontLabel">Fuente de la app</string>
+    <string name="EFGSetupWizardCustomFontKeep">Mantener propia</string>
+    <string name="EFGSetupWizardIconLabel">Icono de la app</string>
+
+    <string name="EFGSetupWizardStep4Title">Privacidad y AyuGram</string>
+    <string name="EFGSetupWizardStep4Desc">Controla tu presencia y el guardado local de mensajes.</string>
+    <string name="EFGSetupWizardGhostTitle">Modo fantasma</string>
+    <string name="EFGSetupWizardGhostDesc">Oculta estado en línea, confirmaciones de lectura y escritura.</string>
+    <string name="EFGSetupWizardDeletedTitle">Guardar eliminados</string>
+    <string name="EFGSetupWizardDeletedDesc">Conserva mensajes borrados localmente con una marca clara.</string>
+    <string name="EFGSetupWizardEditsTitle">Historial de ediciones</string>
+    <string name="EFGSetupWizardEditsDesc">Guarda versiones anteriores de mensajes editados en este dispositivo.</string>
+    <string name="EFGSetupWizardLocalPremiumTitle">Premium local</string>
+    <string name="EFGSetupWizardLocalPremiumDesc">Desbloquea opciones locales de interfaz y personalización.</string>
+
+    <string name="EFGSetupWizardStep5Title">Chats, IA y extras</string>
+    <string name="EFGSetupWizardStep5Desc">Activa las herramientas destacadas de ExFullGram, IA local y plugins.</string>
+    <string name="EFGSetupWizardIosMenuTitle">Menú de mensajes iOS</string>
+    <string name="EFGSetupWizardIosMenuDesc">Desenfoca el chat y eleva el mensaje seleccionado con menú flotante.</string>
+    <string name="EFGSetupWizardKeepAttachTitle">Mantener adjuntar al escribir</string>
+    <string name="EFGSetupWizardKeepAttachDesc">Mantiene el clip accesible junto al botón de envío al escribir.</string>
+    <string name="EFGSetupWizardAiSummaryTitle">Resúmenes IA locales gratis</string>
+    <string name="EFGSetupWizardAiSummaryDesc">Resume mensajes largos en el dispositivo sin claves API ni límites.</string>
+    <string name="EFGSetupWizardKeepAliveTitle">Keep-Alive en segundo plano</string>
+    <string name="EFGSetupWizardKeepAliveDesc">Mantiene activas las notificaciones bajo ahorro de batería agresivo.</string>
+    <string name="EFGSetupWizardKeepAliveOemDesc">Recomendado en MIUI / HyperOS / ColorOS / Funtouch para evitar retrasos.</string>
+    <string name="EFGSetupWizardPluginsTitle">Motor de plugins Python</string>
+    <string name="EFGSetupWizardPluginsDesc">Activa el entorno integrado de plugins de ExFullGram.</string>
+
+    <string name="EFGSetupWizardSummaryTitle">Todo listo</string>
+    <string name="EFGSetupWizardSummaryDesc">Revisa tu configuración. Nada se ha modificado aún hasta pulsar Aplicar.</string>
+    <string name="EFGSetupWizardSummaryStyle">Estilo visual</string>
+    <string name="EFGSetupWizardSummaryNav">Barra inferior</string>
+    <string name="EFGSetupWizardSummaryFeatures">Funciones activas</string>
+    <string name="EFGSetupWizardSummaryDefault">Valores estándar</string>
+    <string name="EFGSetupWizardIsolateTitle">Ajustes separados para esta cuenta</string>
+    <string name="EFGSetupWizardIsolateDesc">Mantiene intactos los temas y ajustes de tus otras cuentas.</string>
+    <string name="EFGSetupWizardAppWideNote">El icono, los resúmenes IA y el motor de plugins se aplican a toda la app.</string>
+</resources>

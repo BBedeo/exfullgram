@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EFGSetupWizardTitle">设置向导</string>
+    <string name="EFGSetupWizardTitleInfo">为此账号重新配置外观与核心功能</string>
+
+    <string name="EFGSetupWizardStart">开始配置</string>
+    <string name="EFGSetupWizardNext">下一步</string>
+    <string name="EFGSetupWizardApply">应用并进入</string>
+    <string name="EFGSetupWizardSkipAll">全部跳过</string>
+    <string name="EFGSetupWizardSkipStep">跳过此步</string>
+
+    <string name="EFGSetupWizardPreviewHero">实时预览 · 随选择即时过渡</string>
+    <string name="EFGSetupWizardPreviewList">聊天列表预览</string>
+    <string name="EFGSetupWizardPreviewChat">聊天界面预览</string>
+    <string name="EFGSetupWizardPreviewSummary">准备应用</string>
+
+    <string name="EFGSetupWizardWelcomeTitle">欢迎使用 ExFullGram</string>
+    <string name="EFGSetupWizardWelcomeDesc">只需五步即可配置外观风格、Liquid Glass、AyuGram 隐私、本地 AI 与插件——也可直接跳过，随时在设置中调整。</string>
+    <string name="EFGSetupWizardPillarVisualTitle">视觉风格与 Liquid Glass</string>
+    <string name="EFGSetupWizardPillarVisualDesc">iOS 26 液态玻璃、Material Design 3、悬浮导航栏、卡片、头像、字体与图标。</string>
+    <string name="EFGSetupWizardPillarPrivacyTitle">AyuGram 隐私与历史</string>
+    <string name="EFGSetupWizardPillarPrivacyDesc">幽灵模式、保留已删除消息、编辑历史记录与本地增强。</string>
+    <string name="EFGSetupWizardPillarExtrasTitle">聊天工具、本地 AI 与插件</string>
+    <string name="EFGSetupWizardPillarExtrasDesc">iOS 悬浮消息菜单、免费离线 AI 摘要、后台保活与 Python 插件引擎。</string>
+
+    <string name="EFGSetupWizardStep1Title">选择界面风格</string>
+    <string name="EFGSetupWizardStep1Desc">选择基础预设，后续步骤会自动衔接并允许精细调整。</string>
+
+    <string name="EFGSetupWizardStep2Title">导航与聊天列表</string>
+    <string name="EFGSetupWizardStep2Desc">调整底部栏、列表卡片、头像圆角与顶栏布局。</string>
+    <string name="EFGSetupWizardDockLabel">底部导航栏</string>
+    <string name="EFGSetupWizardDockFloating">悬浮</string>
+    <string name="EFGSetupWizardDockStandard">标准</string>
+    <string name="EFGSetupWizardDockHidden">隐藏</string>
+    <string name="EFGSetupWizardAvatarLabel">头像形状</string>
+    <string name="EFGSetupWizardAvatarRound">圆形</string>
+    <string name="EFGSetupWizardAvatarRounded">圆角</string>
+    <string name="EFGSetupWizardAvatarSquare">方形</string>
+    <string name="EFGSetupWizardDividerLabel">聊天分隔样式</string>
+    <string name="EFGSetupWizardDividerCards">卡片</string>
+    <string name="EFGSetupWizardDividerLine">细线</string>
+    <string name="EFGSetupWizardDividerNone">无分隔</string>
+    <string name="EFGSetupWizardDrawerTitle">侧边抽屉菜单</string>
+    <string name="EFGSetupWizardDrawerDesc">使用经典侧边抽屉替代右上角菜单按钮。</string>
+    <string name="EFGSetupWizardCenterTitle">标题居中</string>
+    <string name="EFGSetupWizardCenterTitleDesc">将顶栏标题胶囊居中显示。</string>
+    <string name="EFGSetupWizardSquareFabTitle">圆角方形悬浮按钮</string>
+    <string name="EFGSetupWizardSquareFabDesc">使用 exteraGram 风格圆角方形 FAB 替代圆形。</string>
+
+    <string name="EFGSetupWizardStep3Title">玻璃材质、字体与图标</string>
+    <string name="EFGSetupWizardStep3Desc">精调玻璃层次、界面字体与桌面应用图标。</string>
+    <string name="EFGSetupWizardGlassMaterialLabel">Liquid Glass 材质</string>
+    <string name="EFGSetupWizardGlassClear">清透</string>
+    <string name="EFGSetupWizardGlassBalanced">均衡</string>
+    <string name="EFGSetupWizardGlassExpressive">浓郁</string>
+    <string name="EFGSetupWizardGlassApiNote">原生 Liquid Glass 模糊需要 Android 12 及以上系统，布局与动画将保持启用。</string>
+    <string name="EFGSetupWizardElasticTitle">弹性胶囊手势</string>
+    <string name="EFGSetupWizardElasticDesc">为悬浮标签栏与滑块提供弹簧阻尼交互。</string>
+    <string name="EFGSetupWizardFontLabel">应用字体</string>
+    <string name="EFGSetupWizardCustomFontKeep">保留自定义</string>
+    <string name="EFGSetupWizardIconLabel">应用图标</string>
+
+    <string name="EFGSetupWizardStep4Title">隐私与 AyuGram</string>
+    <string name="EFGSetupWizardStep4Desc">控制在线状态可见性与本地消息留存。</string>
+    <string name="EFGSetupWizardGhostTitle">幽灵模式</string>
+    <string name="EFGSetupWizardGhostDesc">隐藏在线状态、已读回执与正在输入提示。</string>
+    <string name="EFGSetupWizardDeletedTitle">保留已删除消息</string>
+    <string name="EFGSetupWizardDeletedDesc">在本地保留对方删除的消息并附加明显标记。</string>
+    <string name="EFGSetupWizardEditsTitle">保存编辑历史</string>
+    <string name="EFGSetupWizardEditsDesc">在本地记录消息修改前的历史版本。</string>
+    <string name="EFGSetupWizardLocalPremiumTitle">本地 Premium 外观</string>
+    <string name="EFGSetupWizardLocalPremiumDesc">解锁客户端本地界面与外观增强选项。</string>
+
+    <string name="EFGSetupWizardStep5Title">聊天、AI 与扩展功能</string>
+    <string name="EFGSetupWizardStep5Desc">开启 ExFullGram 特色聊天工具、离线 AI 与插件。</string>
+    <string name="EFGSetupWizardIosMenuTitle">iOS 悬浮消息菜单</string>
+    <string name="EFGSetupWizardIosMenuDesc">长按消息时模糊聊天背景并弹出精致悬浮菜单。</string>
+    <string name="EFGSetupWizardKeepAttachTitle">输入时保留附件按钮</string>
+    <string name="EFGSetupWizardKeepAttachDesc">打字时在发送按钮旁保留回形针图标，不自动隐藏。</string>
+    <string name="EFGSetupWizardAiSummaryTitle">免费本地 AI 摘要</string>
+    <string name="EFGSetupWizardAiSummaryDesc">直接在设备端总结长消息，无需 API 密钥或云端额度。</string>
+    <string name="EFGSetupWizardKeepAliveTitle">后台保活服务</string>
+    <string name="EFGSetupWizardKeepAliveDesc">在严格省电策略下保持推送连接稳定。</string>
+    <string name="EFGSetupWizardKeepAliveOemDesc">推荐在 MIUI / HyperOS / ColorOS / Funtouch 上开启以防通知延迟。</string>
+    <string name="EFGSetupWizardPluginsTitle">Python 插件引擎</string>
+    <string name="EFGSetupWizardPluginsDesc">启用内置的 ExFullGram 插件运行环境。</string>
+
+    <string name="EFGSetupWizardSummaryTitle">配置完成</string>
+    <string name="EFGSetupWizardSummaryDesc">确认以下选项。点击应用前不会修改任何现有设置。</string>
+    <string name="EFGSetupWizardSummaryStyle">视觉风格</string>
+    <string name="EFGSetupWizardSummaryNav">底部导航</string>
+    <string name="EFGSetupWizardSummaryFeatures">已启用功能</string>
+    <string name="EFGSetupWizardSummaryDefault">默认配置</string>
+    <string name="EFGSetupWizardIsolateTitle">为此账号使用独立设置</string>
+    <string name="EFGSetupWizardIsolateDesc">保持其他账号的主题与预设不受本次更改影响。</string>
+    <string name="EFGSetupWizardAppWideNote">应用图标、AI 摘要与插件引擎为全局生效项。</string>
+</resources>

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="EFGSetupWizardTitle">Setup Wizard</string>
+    <string name="EFGSetupWizardTitleInfo">Re-run appearance and feature setup for this account</string>
+
+    <string name="EFGSetupWizardStart">Configure</string>
+    <string name="EFGSetupWizardNext">Next</string>
+    <string name="EFGSetupWizardApply">Apply &amp; Open</string>
+    <string name="EFGSetupWizardSkipAll">Skip all</string>
+    <string name="EFGSetupWizardSkipStep">Skip step</string>
+
+    <string name="EFGSetupWizardPreviewHero">Live preview · updates as you choose</string>
+    <string name="EFGSetupWizardPreviewList">Chat list preview</string>
+    <string name="EFGSetupWizardPreviewChat">Chat room preview</string>
+    <string name="EFGSetupWizardPreviewSummary">Ready to apply</string>
+
+    <string name="EFGSetupWizardWelcomeTitle">Welcome to ExFullGram</string>
+    <string name="EFGSetupWizardWelcomeDesc">Set up your visual style, Liquid Glass, privacy tools, local AI, and extras in five quick steps — or skip and tune anytime in Settings.</string>
+    <string name="EFGSetupWizardPillarVisualTitle">Visuals &amp; Liquid Glass</string>
+    <string name="EFGSetupWizardPillarVisualDesc">iOS 26 Liquid Glass, Material Design 3, floating dock, cards, avatars, fonts, and app icons.</string>
+    <string name="EFGSetupWizardPillarPrivacyTitle">AyuGram Privacy &amp; History</string>
+    <string name="EFGSetupWizardPillarPrivacyDesc">Ghost Mode, saved deleted messages, edit history, and local enhancements.</string>
+    <string name="EFGSetupWizardPillarExtrasTitle">Chats, Local AI &amp; Plugins</string>
+    <string name="EFGSetupWizardPillarExtrasDesc">iOS message menus, on-device free summaries, OEM keep-alive, and Python plugins.</string>
+
+    <string name="EFGSetupWizardStep1Title">Choose your style</string>
+    <string name="EFGSetupWizardStep1Desc">Pick a base visual preset. Later steps smoothly inherit and refine your choice.</string>
+
+    <string name="EFGSetupWizardStep2Title">Navigation &amp; chat list</string>
+    <string name="EFGSetupWizardStep2Desc">Fine-tune navigation bar, chat cards, avatars, and header layout.</string>
+    <string name="EFGSetupWizardDockLabel">Bottom navigation</string>
+    <string name="EFGSetupWizardDockFloating">Floating</string>
+    <string name="EFGSetupWizardDockStandard">Standard</string>
+    <string name="EFGSetupWizardDockHidden">Hidden</string>
+    <string name="EFGSetupWizardAvatarLabel">Avatar shape</string>
+    <string name="EFGSetupWizardAvatarRound">Circle</string>
+    <string name="EFGSetupWizardAvatarRounded">Rounded</string>
+    <string name="EFGSetupWizardAvatarSquare">Square</string>
+    <string name="EFGSetupWizardDividerLabel">Chat list dividers</string>
+    <string name="EFGSetupWizardDividerCards">Cards</string>
+    <string name="EFGSetupWizardDividerLine">Lines</string>
+    <string name="EFGSetupWizardDividerNone">Clean</string>
+    <string name="EFGSetupWizardDrawerTitle">Side navigation drawer</string>
+    <string name="EFGSetupWizardDrawerDesc">Show classic side menu instead of top-right menu button.</string>
+    <string name="EFGSetupWizardCenterTitle">Centered header title</string>
+    <string name="EFGSetupWizardCenterTitleDesc">Center the title pill in the top bar.</string>
+    <string name="EFGSetupWizardSquareFabTitle">Squircle floating button</string>
+    <string name="EFGSetupWizardSquareFabDesc">Use rounded-square exteraGram FAB instead of a circle.</string>
+
+    <string name="EFGSetupWizardStep3Title">Material, font &amp; icon</string>
+    <string name="EFGSetupWizardStep3Desc">Polish glass depth, typography, and launcher icon.</string>
+    <string name="EFGSetupWizardGlassMaterialLabel">Liquid Glass material</string>
+    <string name="EFGSetupWizardGlassClear">Clear</string>
+    <string name="EFGSetupWizardGlassBalanced">Balanced</string>
+    <string name="EFGSetupWizardGlassExpressive">Expressive</string>
+    <string name="EFGSetupWizardGlassApiNote">Native Liquid Glass blur activates on Android 12 and newer; layout and controls stay ready.</string>
+    <string name="EFGSetupWizardElasticTitle">Elastic pill gestures</string>
+    <string name="EFGSetupWizardElasticDesc">Stretch and slide floating tabs and sliders with tactile spring physics.</string>
+    <string name="EFGSetupWizardFontLabel">App font</string>
+    <string name="EFGSetupWizardCustomFontKeep">Keep custom</string>
+    <string name="EFGSetupWizardIconLabel">App icon</string>
+
+    <string name="EFGSetupWizardStep4Title">Privacy &amp; AyuGram</string>
+    <string name="EFGSetupWizardStep4Desc">Control presence visibility and local message preservation.</string>
+    <string name="EFGSetupWizardGhostTitle">Ghost Mode</string>
+    <string name="EFGSetupWizardGhostDesc">Hide online status, read receipts, and typing indicators.</string>
+    <string name="EFGSetupWizardDeletedTitle">Save deleted messages</string>
+    <string name="EFGSetupWizardDeletedDesc">Keep deleted messages visible locally with a clear marker.</string>
+    <string name="EFGSetupWizardEditsTitle">Save edit history</string>
+    <string name="EFGSetupWizardEditsDesc">Store previous versions of edited messages on this device.</string>
+    <string name="EFGSetupWizardLocalPremiumTitle">Local Premium UI</string>
+    <string name="EFGSetupWizardLocalPremiumDesc">Unlock local interface perks and client-side appearance options.</string>
+
+    <string name="EFGSetupWizardStep5Title">Chats, AI &amp; extras</string>
+    <string name="EFGSetupWizardStep5Desc">Enable standout ExFullGram chat tools, free local AI, and plugins.</string>
+    <string name="EFGSetupWizardIosMenuTitle">iOS lifted message menu</string>
+    <string name="EFGSetupWizardIosMenuDesc">Blur the chat and lift the selected message with a floating menu.</string>
+    <string name="EFGSetupWizardKeepAttachTitle">Keep attach button while typing</string>
+    <string name="EFGSetupWizardKeepAttachDesc">Keep the paperclip accessible next to send instead of hiding it.</string>
+    <string name="EFGSetupWizardAiSummaryTitle">Free on-device AI summaries</string>
+    <string name="EFGSetupWizardAiSummaryDesc">Summarize long messages locally without API keys or cloud limits.</string>
+    <string name="EFGSetupWizardKeepAliveTitle">Background Keep-Alive</string>
+    <string name="EFGSetupWizardKeepAliveDesc">Keep push connection alive on aggressive battery savers.</string>
+    <string name="EFGSetupWizardKeepAliveOemDesc">Recommended on MIUI / HyperOS / ColorOS / Funtouch to prevent delayed notifications.</string>
+    <string name="EFGSetupWizardPluginsTitle">Python Plugins engine</string>
+    <string name="EFGSetupWizardPluginsDesc">Enable the built-in ExFullGram plugin runtime.</string>
+
+    <string name="EFGSetupWizardSummaryTitle">All set</string>
+    <string name="EFGSetupWizardSummaryDesc">Review your setup below. Nothing has been changed yet — tap Apply to activate everything smoothly.</string>
+    <string name="EFGSetupWizardSummaryStyle">Visual style</string>
+    <string name="EFGSetupWizardSummaryNav">Bottom navigation</string>
+    <string name="EFGSetupWizardSummaryFeatures">Enabled features</string>
+    <string name="EFGSetupWizardSummaryDefault">Standard defaults</string>
+    <string name="EFGSetupWizardIsolateTitle">Separate settings for this account</string>
+    <string name="EFGSetupWizardIsolateDesc">Keep your other accounts untouched with their own themes and presets.</string>
+    <string name="EFGSetupWizardAppWideNote">App icon, AI summaries, and Plugins engine apply across the whole app.</string>
+</resources>
