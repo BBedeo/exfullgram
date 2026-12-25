@@ -16,6 +16,8 @@
     <string name="QrLoginHint">هذا الرمز يسجّل الدخول إلى حساب. استخدم الإعدادات ← الأجهزة ← ربط جهاز سطح المكتب، فهذه الشاشة تتحقق من الرمز وتحمي حسابك.</string>
     <string name="QrLoginConfirm">هذا الرمز يسجّل دخول جهاز جديد إلى حسابك. اسمح بذلك فقط إذا كنت تسجّل الدخول بنفسك على جهازك.</string>
     <string name="OpenExteraDesignSection">التصميم</string>
+    <string name="OpenExteraExFullDesign">تصميم ExFullGram</string>
+    <string name="OpenExteraFloppiIcons">الأيقونات (floppi)</string>
     <string name="OpenExteraDesigner">الأيقونات والتصميم</string>
     <string name="OpenExteraDesignStudio">استوديو التصميم</string>
     <string name="OEDownloadEmojiPacks">تنزيل حزم الإيموجي</string>

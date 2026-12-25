@@ -16,6 +16,8 @@
     <string name="QrLoginHint">Ten kod loguje do konta. Skorzystaj z Ustawienia → Urządzenia → Podłącz komputer — tamten ekran weryfikuje kod i chroni Twoje konto.</string>
     <string name="QrLoginConfirm">Ten kod loguje nowe urządzenie do Twojego konta. Zezwól tylko wtedy, gdy sam logujesz się na własnym urządzeniu.</string>
     <string name="OpenExteraDesignSection">Projekt graficzny</string>
+    <string name="OpenExteraExFullDesign">Projekt ExFullGram</string>
+    <string name="OpenExteraFloppiIcons">Ikony (floppi)</string>
     <string name="OpenExteraDesigner">Ikony i projekt graficzny</string>
     <string name="OpenExteraDesignStudio">Studio projektowe</string>
     <string name="OEDownloadEmojiPacks">Pobierz paczki emoji</string>

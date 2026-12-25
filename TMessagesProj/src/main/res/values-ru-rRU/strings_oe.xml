@@ -29,6 +29,8 @@
     <string name="AppIconAyu" translatable="false">Ayu</string>
     <string name="AppIconQuack" translatable="false">Quack</string>
     <string name="OpenExteraDesignSection">Дизайн</string>
+    <string name="OpenExteraExFullDesign">Дизайн ExFullGram</string>
+    <string name="OpenExteraFloppiIcons">Иконки (floppi)</string>
     <string name="OpenExteraDesigner">Иконки и дизайн</string>
     <string name="OpenExteraDesignStudio">Студия дизайна</string>
     <string name="OEDownloadEmojiPacks">Загружать наборы эмодзи</string>
