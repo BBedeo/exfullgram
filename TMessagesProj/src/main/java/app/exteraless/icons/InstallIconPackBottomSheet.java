@@ -53,6 +53,7 @@ public class InstallIconPackBottomSheet extends BottomSheet {
     private final File archive;
     private final IconPack pack;
     private final LinearLayout previewsContainer;
+    private boolean dismissed;
 
     public InstallIconPackBottomSheet(BaseFragment fragment, File archive, IconPack pack) {
         super(fragment.getParentActivity(), false);
@@ -63,6 +64,7 @@ public class InstallIconPackBottomSheet extends BottomSheet {
         final Context context = fragment.getParentActivity();
         setApplyTopPadding(false);
         setApplyBottomPadding(false);
+        fixNavigationBarKey(Theme.key_dialogBackground);
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -189,8 +191,21 @@ public class InstallIconPackBottomSheet extends BottomSheet {
         return null;
     }
 
+    @Override
+    public void dismiss() {
+        dismissed = true;
+        super.dismiss();
+    }
+
     private void showPreviews(List<Bitmap> previews) {
-        if (previewsContainer == null || previews.isEmpty()) {
+        if (dismissed || previewsContainer == null || previews.isEmpty()) {
+            if (dismissed) {
+                for (Bitmap bitmap : previews) {
+                    if (bitmap != null && !bitmap.isRecycled()) {
+                        bitmap.recycle();
+                    }
+                }
+            }
             return;
         }
         final Context context = previewsContainer.getContext();

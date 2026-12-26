@@ -58,6 +58,7 @@ public class ReplaceIconBottomSheet extends BottomSheet {
     private final Runnable onChanged;
 
     private final ImageView currentPreview;
+    private final TextCell fromClipboardCell;
     private final TextCell resetCell;
 
     public ReplaceIconBottomSheet(Context context, String packId, int resId, Runnable onChanged) {
@@ -69,6 +70,7 @@ public class ReplaceIconBottomSheet extends BottomSheet {
 
         setApplyTopPadding(false);
         setApplyBottomPadding(false);
+        fixNavigationBarKey(Theme.key_dialogBackground);
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -106,8 +108,9 @@ public class ReplaceIconBottomSheet extends BottomSheet {
         fromFilesCell.setOnClickListener(v -> selectFromFiles());
         root.addView(fromFilesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
-        TextCell fromClipboardCell = new TextCell(context);
-        fromClipboardCell.setTextAndIcon(getString(R.string.PasteFromClipboard), R.drawable.msg_copy, true);
+        final boolean replaced = hasReplacement();
+        fromClipboardCell = new TextCell(context);
+        fromClipboardCell.setTextAndIcon(getString(R.string.PasteFromClipboard), R.drawable.msg_copy, replaced);
         fromClipboardCell.setOnClickListener(v -> pasteFromClipboard());
         root.addView(fromClipboardCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
@@ -115,7 +118,7 @@ public class ReplaceIconBottomSheet extends BottomSheet {
         resetCell.setTextAndIcon(getString(R.string.Reset), R.drawable.msg_reset, false);
         resetCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
         resetCell.setOnClickListener(v -> resetIcon());
-        resetCell.setVisibility(hasReplacement() ? android.view.View.VISIBLE : android.view.View.GONE);
+        resetCell.setVisibility(replaced ? android.view.View.VISIBLE : android.view.View.GONE);
         root.addView(resetCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
         setCustomView(root);
@@ -260,8 +263,10 @@ public class ReplaceIconBottomSheet extends BottomSheet {
 
     private void finish(boolean changed) {
         if (changed) {
+            boolean replaced = hasReplacement();
             applyDrawable(currentPreview, currentDrawable());
-            resetCell.setVisibility(hasReplacement() ? android.view.View.VISIBLE : android.view.View.GONE);
+            fromClipboardCell.setNeedDivider(replaced);
+            resetCell.setVisibility(replaced ? android.view.View.VISIBLE : android.view.View.GONE);
             if (onChanged != null) {
                 onChanged.run();
             }

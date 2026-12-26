@@ -135,6 +135,7 @@ public class AiResponseSheet extends BottomSheet {
                             String cachedAnswer, Utilities.Callback<String> onComplete,
                             Client clientOverride) {
         super(context, false, resourcesProvider);
+        fixNavigationBarKey(Theme.key_dialogBackground);
         this.prompt = prompt;
         this.allowInsert = allowInsert;
         this.onInsert = onInsert;

@@ -66,6 +66,7 @@ public class AiModelPicker extends BottomSheet {
     private AiModelPicker(Context context, Theme.ResourcesProvider resourcesProvider,
                           String currentModel, Utilities.Callback<String> onPick) {
         super(context, true, resourcesProvider);
+        fixNavigationBarKey(Theme.key_dialogBackground);
         setCanDismissWithSwipe(false);
         this.onPick = onPick;
         this.currentModel = currentModel;

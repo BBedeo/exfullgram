@@ -85,6 +85,7 @@ public class QRCodeSheet extends BottomSheet {
         final Context context = fragment.getParentActivity();
         setApplyTopPadding(false);
         setApplyBottomPadding(false);
+        fixNavigationBarKey(Theme.key_dialogBackground);
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
