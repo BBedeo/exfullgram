@@ -129,6 +129,9 @@ public class ChatActivityEnterViewStaticIconView extends FrameLayout {
     }
 
     public void setState(State state, boolean animate) {
+        if (state == null) {
+            return;
+        }
         if (animate && state == currentState) {
             return;
         }
@@ -193,6 +196,15 @@ public class ChatActivityEnterViewStaticIconView extends FrameLayout {
             case VIDEO:
                 setContentDescription(LocaleController.getString(R.string.AccDescrVideoMessage));
                 break;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (buttonsAnimation != null) {
+            buttonsAnimation.cancel();
+            buttonsAnimation = null;
         }
     }
 }

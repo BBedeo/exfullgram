@@ -87,6 +87,17 @@ public class IconPreviewView extends View {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (animator != null) {
+            animator.cancel();
+            animator = null;
+        }
+        progress = 1f;
+        oldBackground = oldForeground = null;
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
         int size = Math.min(getWidth(), getHeight()) - inset * 2;
         if (size <= 0 || background == null && foreground == null) {

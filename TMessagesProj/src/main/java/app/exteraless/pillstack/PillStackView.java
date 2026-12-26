@@ -41,7 +41,7 @@ public class PillStackView extends FrameLayout {
     private boolean stackOnScreen = true;
 
     private final Runnable longPressRunnable = () -> {
-        if (!maybeClick || isSwiping || pills.isEmpty()) {
+        if (!maybeClick || isSwiping || pills.isEmpty() || currentIndex < 0 || currentIndex >= pills.size()) {
             return;
         }
         longClickPerformed = pills.get(currentIndex).onPillLongClicked();
@@ -76,12 +76,32 @@ public class PillStackView extends FrameLayout {
     }
 
     public void clearPills() {
-        if (!pills.isEmpty() && currentIndex < pills.size()) {
+        removeCallbacks(longPressRunnable);
+        if (currentAnimator != null) {
+            currentAnimator.cancel();
+            currentAnimator = null;
+        }
+        isSwiping = false;
+        maybeClick = false;
+        currentSwipeProgress = 0f;
+        if (!pills.isEmpty() && currentIndex >= 0 && currentIndex < pills.size()) {
             pills.get(currentIndex).onPillUnselected();
         }
         pills.clear();
         removeAllViews();
         currentIndex = 0;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(longPressRunnable);
+        if (currentAnimator != null) {
+            currentAnimator.cancel();
+            currentAnimator = null;
+        }
+        isSwiping = false;
+        maybeClick = false;
     }
 
     public void setCurrentIndex(int index) {
@@ -292,6 +312,9 @@ public class PillStackView extends FrameLayout {
     }
 
     private void applyProgress(float progress, boolean up) {
+        if (pills.isEmpty() || currentIndex < 0 || currentIndex >= pills.size()) {
+            return;
+        }
         BasePill current = pills.get(currentIndex);
         int next = up ? currentIndex + 1 : currentIndex - 1;
         if (PillStackConfig.infiniteScrolling()) {
@@ -346,7 +369,7 @@ public class PillStackView extends FrameLayout {
 
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (cancelled) {
+                if (cancelled || pills.isEmpty() || currentIndex < 0 || currentIndex >= pills.size()) {
                     return;
                 }
                 BasePill previous = pills.get(currentIndex);
@@ -399,7 +422,7 @@ public class PillStackView extends FrameLayout {
 
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (cancelled) {
+                if (cancelled || pills.isEmpty() || currentIndex < 0 || currentIndex >= pills.size()) {
                     return;
                 }
                 for (int i = 0; i < pills.size(); i++) {

@@ -30,7 +30,7 @@ public final class PluginLog {
 
     private static final DispatchQueue queue = new DispatchQueue("pluginLogQueue");
     private static final SimpleDateFormat lineTime = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
-    private static final SimpleDateFormat fileTime = new SimpleDateFormat("yyyy_MM_dd-HH_mm_ss", Locale.US);
+    private static final String FILE_TIME_PATTERN = "yyyy_MM_dd-HH_mm_ss";
 
     private PluginLog() {
     }
@@ -103,7 +103,8 @@ public final class PluginLog {
         if (target == null) {
             return null;
         }
-        File out = new File(target, "plugins-" + fileTime.format(new Date()) + ".log");
+        String stamp = new SimpleDateFormat(FILE_TIME_PATTERN, Locale.US).format(new Date());
+        File out = new File(target, "plugins-" + stamp + ".log");
         try (OutputStream stream = new FileOutputStream(out)) {
             String header = "ExFullGram " + BuildConfig.BUILD_VERSION_STRING
                     + (BuildConfig.BUILD_COMMIT_ID.isEmpty() ? "" : " (" + BuildConfig.BUILD_COMMIT_ID + ")")
@@ -140,6 +141,7 @@ public final class PluginLog {
         try {
             latch.await(3, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
         }
     }
 }

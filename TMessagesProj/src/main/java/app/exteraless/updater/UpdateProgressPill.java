@@ -62,6 +62,9 @@ final class UpdateProgressPill extends FrameLayout {
     private final Runnable relocateRunnable = new Runnable() {
         @Override
         public void run() {
+            if (removed || !isAttachedToWindow()) {
+                return;
+            }
             relocate(true);
             postDelayed(this, RELOCATE_INTERVAL_MS);
         }
@@ -204,6 +207,13 @@ final class UpdateProgressPill extends FrameLayout {
                 ((ViewGroup) self.getParent()).removeView(self);
             }
         }).start();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(collapseRunnable);
+        removeCallbacks(relocateRunnable);
     }
 
     // ---- staying below status bar, off tappable views, and draggable ----------------------------

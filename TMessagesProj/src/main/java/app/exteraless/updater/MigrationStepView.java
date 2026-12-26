@@ -40,6 +40,7 @@ final class MigrationStepView extends LinearLayout {
     private final LineProgressView progress;
     private final float buttonRadius;
     private boolean done;
+    private ValueAnimator fadeAnimator;
 
     MigrationStepView(Context context, Theme.ResourcesProvider resourcesProvider, CharSequence number,
                       CharSequence title, CharSequence description, CharSequence buttonText) {
@@ -163,11 +164,28 @@ final class MigrationStepView extends LinearLayout {
     /** Back to an actionable state, e.g. after a failure. */
     void reset(CharSequence text) {
         done = false;
+        cancelAnimations();
         button.setText(text);
         button.setEnabled(true);
         button.setAlpha(1f);
         styleButton(true);
         progress.setVisibility(GONE);
+    }
+
+    private void cancelAnimations() {
+        if (fadeAnimator != null) {
+            fadeAnimator.cancel();
+            fadeAnimator = null;
+        }
+        badge.animate().cancel();
+        button.animate().cancel();
+        progress.animate().cancel();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelAnimations();
     }
 
     boolean isDone() {
@@ -177,9 +195,13 @@ final class MigrationStepView extends LinearLayout {
     /** Marks the step finished: the badge pops into a check mark, the button turns into a quiet status. */
     void setDone(CharSequence statusText) {
         done = true;
+        cancelAnimations();
         progress.setVisibility(GONE);
         badge.setVisibility(VISIBLE);
         badge.animate().scaleX(0.4f).scaleY(0.4f).setDuration(110).withEndAction(() -> {
+            if (!done || !isAttachedToWindow()) {
+                return;
+            }
             badge.setText("✓");
             setBadgeStyle(true);
             badge.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new OvershootInterpolator(2.2f)).start();
@@ -188,6 +210,9 @@ final class MigrationStepView extends LinearLayout {
         fade.setDuration(280);
         boolean[] swapped = {false};
         fade.addUpdateListener(a -> {
+            if (!done) {
+                return;
+            }
             float value = (float) a.getAnimatedValue();
             if (!swapped[0] && a.getAnimatedFraction() >= 0.5f) {
                 swapped[0] = true;
@@ -198,6 +223,7 @@ final class MigrationStepView extends LinearLayout {
             button.setAlpha(value);
         });
         fade.setInterpolator(CubicBezierInterpolator.DEFAULT);
+        fadeAnimator = fade;
         fade.start();
     }
 

@@ -101,6 +101,15 @@ public class AppIconCell extends LinearLayout {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (selectionAnimator != null) {
+            selectionAnimator.cancel();
+            selectionAnimator = null;
+        }
+    }
+
+    @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int size = Math.max(AndroidUtilities.dp(40), Math.min(AndroidUtilities.dp(68),
                 MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight()));

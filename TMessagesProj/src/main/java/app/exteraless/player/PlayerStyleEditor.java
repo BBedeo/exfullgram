@@ -195,6 +195,8 @@ public class PlayerStyleEditor extends LinearLayout {
         setColors(colors);
     }
 
+    private Runnable pendingFocusScroll;
+
     public void focus(int target) {
         if (target == TARGET_COVER) {
             selectSection(0);
@@ -210,7 +212,25 @@ public class PlayerStyleEditor extends LinearLayout {
             selectSection(1);
         }
         expand(card, true);
-        postDelayed(() -> scrollToCard(card), 260);
+        if (pendingFocusScroll != null) {
+            removeCallbacks(pendingFocusScroll);
+        }
+        pendingFocusScroll = () -> {
+            pendingFocusScroll = null;
+            if (isAttachedToWindow()) {
+                scrollToCard(card);
+            }
+        };
+        postDelayed(pendingFocusScroll, 260);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (pendingFocusScroll != null) {
+            removeCallbacks(pendingFocusScroll);
+            pendingFocusScroll = null;
+        }
     }
 
     private void scrollToCard(View card) {
