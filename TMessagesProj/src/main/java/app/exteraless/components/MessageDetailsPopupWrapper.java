@@ -143,7 +143,8 @@ public abstract class MessageDetailsPopupWrapper {
                     return;
                 }
                 if (topShadowDrawable == null) {
-                    topShadowDrawable = ContextCompat.getDrawable(getContext(), R.drawable.header_shadow);
+                    Drawable loaded = ContextCompat.getDrawable(getContext(), R.drawable.header_shadow);
+                    topShadowDrawable = loaded != null ? loaded.mutate() : null;
                 }
                 if (topShadowDrawable != null) {
                     topShadowDrawable.setBounds(0, getScrollY(), getWidth(), getScrollY() + topShadowDrawable.getIntrinsicHeight());
@@ -494,11 +495,12 @@ public abstract class MessageDetailsPopupWrapper {
             }
         } catch (Exception e) {
             FileLog.e(e);
-        }
-        try {
-            retriever.release();
-        } catch (Throwable t) {
-            FileLog.e(t);
+        } finally {
+            try {
+                retriever.release();
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
         }
         return bitrate;
     }
@@ -541,11 +543,12 @@ public abstract class MessageDetailsPopupWrapper {
             }
         } catch (Exception e) {
             FileLog.e(e);
-        }
-        try {
-            retriever.release();
-        } catch (Throwable t) {
-            FileLog.e(t);
+        } finally {
+            try {
+                retriever.release();
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
         }
         return width > 0 && height > 0 ? new Size(width, height) : null;
     }

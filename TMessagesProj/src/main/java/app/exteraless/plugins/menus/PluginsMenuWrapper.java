@@ -189,7 +189,8 @@ public class PluginsMenuWrapper {
                     return;
                 }
                 if (topShadow == null) {
-                    topShadow = ContextCompat.getDrawable(context, R.drawable.header_shadow);
+                    Drawable loaded = ContextCompat.getDrawable(context, R.drawable.header_shadow);
+                    topShadow = loaded != null ? loaded.mutate() : null;
                 }
                 if (topShadow != null) {
                     topShadow.setBounds(0, getScrollY(), getWidth(),

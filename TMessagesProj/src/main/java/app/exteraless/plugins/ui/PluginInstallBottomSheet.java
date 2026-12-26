@@ -485,6 +485,8 @@ public class PluginInstallBottomSheet extends com.exteragram.messenger.plugins.u
     private android.view.View createEnableAfterInstall(Context context) {
         LinearLayout row = createCard(context);
         row.setClipToOutline(false);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(20), dp(14), 0, dp(14));

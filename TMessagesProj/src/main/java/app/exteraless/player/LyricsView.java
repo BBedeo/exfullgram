@@ -178,6 +178,12 @@ public class LyricsView extends FrameLayout {
         this.delegate = delegate;
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(resumeFollow);
+    }
+
     public void setColors(PlayerColors c) {
         colorActive = c.onSurface;
         tileBg.setColor(c.secondaryContainer);
@@ -459,6 +465,10 @@ public class LyricsView extends FrameLayout {
         private int role = ROLE_FUTURE;
         private long lastFrame;
         private float blur = -1f;
+        private LinearGradient cachedFillGradient;
+        private int cachedFillColor;
+        private int cachedUnfilledColor;
+        private boolean cachedFillHorizontal;
 
         LineView(Context context) {
             super(context);
@@ -575,10 +585,18 @@ public class LyricsView extends FrameLayout {
                 int unfilled = ColorUtils.setAlphaComponent(colorActive, (int) (alpha * baseAlpha * UNFILLED_ALPHA));
                 ArrayList<Lyrics.Word> words = index >= 0 && lyrics != null && index < lyrics.lines.size() ? lyrics.lines.get(index).words : null;
                 float height = layout.getHeight();
-                LinearGradient fill = words != null
-                        ? new LinearGradient(0, 0, 1, 0, filled, unfilled, Shader.TileMode.CLAMP)
-                        : new LinearGradient(0, 0, 0, 1, filled, unfilled, Shader.TileMode.CLAMP);
-                if (words == null) {
+                boolean horizontal = words != null;
+                if (cachedFillGradient == null || cachedFillColor != filled
+                        || cachedUnfilledColor != unfilled || cachedFillHorizontal != horizontal) {
+                    cachedFillColor = filled;
+                    cachedUnfilledColor = unfilled;
+                    cachedFillHorizontal = horizontal;
+                    cachedFillGradient = horizontal
+                            ? new LinearGradient(0, 0, 1, 0, filled, unfilled, Shader.TileMode.CLAMP)
+                            : new LinearGradient(0, 0, 0, 1, filled, unfilled, Shader.TileMode.CLAMP);
+                }
+                LinearGradient fill = cachedFillGradient;
+                if (!horizontal) {
                     fillMatrix.setScale(1f, Math.max(1f, height * 0.2f));
                     fillMatrix.postTranslate(0, (progress * 1.2f - 0.2f) * height);
                     fill.setLocalMatrix(fillMatrix);

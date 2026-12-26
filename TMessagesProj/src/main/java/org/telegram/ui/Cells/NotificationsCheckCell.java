@@ -66,6 +66,8 @@ public class NotificationsCheckCell extends FrameLayout {
         this.resourcesProvider = resourcesProvider;
 
         setWillNotDraw(false);
+        setClipChildren(false);
+        setClipToPadding(false);
         currentHeight = height;
 
         if (withImage) {

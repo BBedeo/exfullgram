@@ -112,6 +112,8 @@ public class TextDetailSettingsCell extends FrameLayout {
             valueTextView.setVisibility(VISIBLE);
         }
         valueTextView.setText(value);
+        textView.setPadding(0, 0, 0, 0);
+        valueTextView.setPadding(0, 0, 0, multiline ? AndroidUtilities.dp(12) : 0);
         needDivider = divider;
         imageView.setVisibility(GONE);
         setWillNotDraw(!divider);

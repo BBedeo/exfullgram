@@ -1,15 +1,12 @@
 package app.exteraless.chats;
 
 import android.animation.ValueAnimator;
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Rect;
+import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.drawable.ShapeDrawable;
-import android.graphics.drawable.shapes.RoundRectShape;
 import android.text.TextPaint;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -37,8 +34,11 @@ public class StickerShapeCell extends LinearLayout {
         private final boolean isRoundedAsMsg;
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final Path messagePath = new Path();
+        private final float[] messageRadii = new float[8];
         private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float progress;
+        private ValueAnimator animator;
 
         public StickerShape(Context context, boolean rounded, boolean roundedAsMsg) {
             super(context);
@@ -94,14 +94,14 @@ public class StickerShapeCell extends LinearLayout {
             } else if (isRounded) {
                 canvas.drawRoundRect(rect, AndroidUtilities.dp(6), AndroidUtilities.dp(6), Theme.dialogs_onlineCirclePaint);
             } else {
-                @SuppressLint("DrawAllocation") Rect bounds = new Rect();
-                rect.round(bounds);
-                int rad = AndroidUtilities.dp(SharedConfig.bubbleRadius);
-                @SuppressLint("DrawAllocation") ShapeDrawable drawable = new ShapeDrawable(new RoundRectShape(
-                        new float[]{rad, rad, rad, rad, rad, rad, rad / 3f, rad / 3f}, null, null));
-                drawable.getPaint().setColor(Theme.dialogs_onlineCirclePaint.getColor());
-                drawable.setBounds(bounds);
-                drawable.draw(canvas);
+                float rad = AndroidUtilities.dp(SharedConfig.bubbleRadius);
+                float tailRad = rad / 3f;
+                messageRadii[0] = messageRadii[1] = messageRadii[2] = messageRadii[3] = rad;
+                messageRadii[4] = messageRadii[5] = rad;
+                messageRadii[6] = messageRadii[7] = tailRad;
+                messagePath.rewind();
+                messagePath.addRoundRect(rect, messageRadii, Path.Direction.CW);
+                canvas.drawPath(messagePath, Theme.dialogs_onlineCirclePaint);
             }
         }
 
@@ -118,16 +118,29 @@ public class StickerShapeCell extends LinearLayout {
 
         private void setSelected(boolean selected, boolean animate) {
             float to = selected ? 1 : 0;
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
+            }
             if (to == progress && animate) {
                 return;
             }
             if (animate) {
-                ValueAnimator animator = ValueAnimator.ofFloat(progress, to).setDuration(250);
+                animator = ValueAnimator.ofFloat(progress, to).setDuration(250);
                 animator.setInterpolator(Easings.easeInOutQuad);
                 animator.addUpdateListener(animation -> setProgress((Float) animation.getAnimatedValue()));
                 animator.start();
             } else {
                 setProgress(to);
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
             }
         }
     }

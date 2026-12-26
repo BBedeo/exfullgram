@@ -39,6 +39,8 @@ public class CheckBoxUserCell extends FrameLayout {
 
     public CheckBoxUserCell(Context context, boolean alert) {
         super(context);
+        setClipChildren(false);
+        setClipToPadding(false);
 
         textView = new SimpleTextView(context);
         ThemeBind.textColor(textView, alert ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText);

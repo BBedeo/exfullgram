@@ -37,6 +37,9 @@ public class FabShapeCell extends LinearLayout {
         private final PreviewBackgroundDrawable backgroundDrawable = new PreviewBackgroundDrawable(12f);
         private final RectF rect = new RectF();
         private final boolean squareFab;
+        private Drawable fabIcon;
+        private int fabIconColor;
+        private boolean fabIconColorSet;
 
         private float progress;
         private ValueAnimator animator;
@@ -74,7 +77,15 @@ public class FabShapeCell extends LinearLayout {
         }
 
         @Override
-        @SuppressLint("DrawAllocation")
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
+            }
+        }
+
+        @Override
         protected void onDraw(Canvas canvas) {
             final int centerX = AndroidUtilities.dp(22);
             final int half = centerX / 2;
@@ -105,13 +116,20 @@ public class FabShapeCell extends LinearLayout {
             float fabCorners = AndroidUtilities.dp(squareFab ? 9 : 100);
             canvas.drawRoundRect(rect, fabCorners, fabCorners, Theme.dialogs_onlineCirclePaint);
 
-            Drawable icon = ContextCompat.getDrawable(getContext(), R.drawable.filled_fab_compose_32);
-            if (icon != null) {
-                icon.setColorFilter(new PorterDuffColorFilter(
-                        Theme.getColor(Theme.key_chats_actionIcon), PorterDuff.Mode.SRC_IN));
-                icon.setBounds(getMeasuredWidth() - AndroidUtilities.dp(37), getMeasuredHeight() - AndroidUtilities.dp(37),
+            if (fabIcon == null) {
+                Drawable loaded = ContextCompat.getDrawable(getContext(), R.drawable.filled_fab_compose_32);
+                fabIcon = loaded != null ? loaded.mutate() : null;
+            }
+            if (fabIcon != null) {
+                int iconColor = Theme.getColor(Theme.key_chats_actionIcon);
+                if (!fabIconColorSet || fabIconColor != iconColor) {
+                    fabIconColor = iconColor;
+                    fabIconColorSet = true;
+                    fabIcon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+                }
+                fabIcon.setBounds(getMeasuredWidth() - AndroidUtilities.dp(37), getMeasuredHeight() - AndroidUtilities.dp(37),
                         getMeasuredWidth() - AndroidUtilities.dp(17), getMeasuredHeight() - AndroidUtilities.dp(17));
-                icon.draw(canvas);
+                fabIcon.draw(canvas);
             }
         }
     }
