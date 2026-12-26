@@ -4,6 +4,10 @@
 
 # ExFullGram
 
+> **Unofficial fork of exteraless. Not affiliated with the original exteraless developers.**
+>
+> For bug reports, feature requests, and support, please use [GitHub Issues](https://github.com/BBedeo/exfullgram/issues) — do not contact upstream developers.
+
 Open-source Android Telegram client with a permission-gated plugin runtime and a unified Liquid Glass UI engine.
 
 [![Latest Release](https://img.shields.io/github/v/release/BBedeo/exfullgram?style=flat-square)](https://github.com/BBedeo/exfullgram/releases/latest)
@@ -142,7 +146,7 @@ Pre-fork upstream git history is squashed at the fork point, while full attribut
   - [NagramX](https://github.com/risin42/NagramX) (`risin42`, `luvletter2333`, and contributors)
   - [Nagram](https://github.com/NextAlone/Nagram) (`NextAlone` and contributors)
   - [Nekogram](https://github.com/Nekogram/Nekogram) / NekoX (`nekohasekai`, `omg-xtao` / `xtaodada`, `NekoInverter`, `satouriko`, `tehcneko`, and contributors)
-- **Design credits**: icons and visual assets inherited from exteraGram were created by [@the8055u](https://t.me/the8055u) and [@BlueprintDsgn](https://t.me/BlueprintDsgn) (rights remain with their respective authors)
+- **Design credits**: icons and visual assets inherited from exteraGram belong to their respective original authors.
 - **Ecosystem inspiration & components**:
   - [exteraGram](https://github.com/exteraSquad/exteraGram)
   - [AyuGram](https://github.com/AyuGram/AyuGram4A)

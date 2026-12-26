@@ -178,7 +178,7 @@
     <string name="OpenExteraAboutApp">Об ExFullGram</string>
     <string name="OEAboutTitle">Об ExFullGram</string>
     <string name="OEAboutIdea">Задумка</string>
-    <string name="OEAboutIdeaText">ExFullGram — Telegram для Android, который собирает лучшее из модифицированных клиентов в одном месте: настройки и дизайн exteraGram, твики NagramX и функции, которые делают повседневное общение удобнее. Это по-прежнему нативный Telegram: те же чаты, те же анимации и темы, только с гораздо большим контролем.</string>
+    <string name="OEAboutIdeaText">ExFullGram — неофициальный форк exteraless, не связанный с оригинальными разработчиками exteraless. Это Telegram для Android, который собирает лучшее из модифицированных клиентов в одном месте: настройки и дизайн exteraGram, твики NagramX и функции, которые делают повседневное общение удобнее. Это по-прежнему нативный Telegram: те же чаты, те же анимации и темы, только с гораздо большим контролем.</string>
     <string name="OEAboutPlugins">Плагины и безопасность</string>
     <string name="OEAboutPluginsText">Плагины exteraGram здесь работают, но каждый плагин запрашивает разрешения (сеть, файлы, сообщения и так далее) и получает только то, что вы разрешили. У каждого плагина есть журнал действий, а тот, который раз за разом роняет приложение, отключается автоматически.</string>
     <string name="OEAboutClient">Что внутри</string>

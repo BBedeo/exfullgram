@@ -5,6 +5,7 @@
     <string name="OpenExteraAppearance">Wygląd</string>
     <string name="OpenExteraLinks">Linki</string>
     <string name="OpenExteraSource">Kod źródłowy</string>
+    <string name="OpenExteraIssues">Zgłoś problem</string>
     <string name="QrTitleLink">Link</string>
     <string name="QrTitleWifi">Sieć Wi-Fi</string>
     <string name="QrTitleLogin">Kod logowania Telegrama</string>
@@ -18,8 +19,6 @@
     <string name="OpenExteraDesignSection">Projekt graficzny</string>
     <string name="OpenExteraExFullDesign">Projekt ExFullGram</string>
     <string name="OpenExteraFloppiIcons">Ikony (floppi)</string>
-    <string name="OpenExteraDesigner">Ikony i projekt graficzny</string>
-    <string name="OpenExteraDesignStudio">Studio projektowe</string>
     <string name="OEDownloadEmojiPacks">Pobierz paczki emoji</string>
     <string name="OESubtitles">Napisy</string>
     <string name="OEChooseSubtitles">Wybierz napisy</string>

@@ -5,6 +5,7 @@
     <string name="OpenExteraAppearance">外观</string>
     <string name="OpenExteraLinks">链接</string>
     <string name="OpenExteraSource">源代码</string>
+    <string name="OpenExteraIssues">报告问题</string>
     <string name="QrTitleLink">链接</string>
     <string name="QrTitleWifi">Wi-Fi 网络</string>
     <string name="QrTitleLogin">Telegram 登录码</string>
@@ -18,8 +19,6 @@
     <string name="OpenExteraDesignSection">设计</string>
     <string name="OpenExteraExFullDesign">ExFullGram 设计</string>
     <string name="OpenExteraFloppiIcons">图标 (floppi)</string>
-    <string name="OpenExteraDesigner">图标与设计</string>
-    <string name="OpenExteraDesignStudio">设计工作室</string>
     <string name="OEDownloadEmojiPacks">下载表情包</string>
     <string name="OESubtitles">字幕</string>
     <string name="OEChooseSubtitles">选择字幕</string>

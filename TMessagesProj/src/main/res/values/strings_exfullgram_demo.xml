@@ -3,7 +3,7 @@
     <string name="ExFullGramDemoAccount">Test account</string>
     <string name="ExFullGramDemoResetTitle">ExFullGram Test</string>
     <string name="ExFullGramDemoResetDone">Test data has been reset.</string>
-    <string name="ExFullGramUpstream">Upstream</string>
+    <string name="ExFullGramUpstream">Based on exteraless</string>
 
     <string name="ExFullGramDemoAliceFirstName">Alice</string>
     <string name="ExFullGramDemoAliceLastName">Test</string>

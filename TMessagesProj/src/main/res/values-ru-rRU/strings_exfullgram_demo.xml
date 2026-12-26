@@ -3,7 +3,7 @@
     <string name="ExFullGramDemoAccount">Тестовый аккаунт</string>
     <string name="ExFullGramDemoResetTitle">Тестовый режим ExFullGram</string>
     <string name="ExFullGramDemoResetDone">Тестовые данные сброшены.</string>
-    <string name="ExFullGramUpstream">Оригинальный проект</string>
+    <string name="ExFullGramUpstream">На основе exteraless</string>
 
     <string name="ExFullGramDemoAliceFirstName">Алиса</string>
     <string name="ExFullGramDemoAliceLastName">Тест</string>
