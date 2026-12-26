@@ -28,6 +28,7 @@ import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 public class AccountSettingsActivity extends BaseNekoSettingsActivity {
     private int currentHeader;
     private int currentRow;
+    private int currentDividerRow;
     private int profilesHeader;
     private int separateRow;
     private int compareRow;
@@ -39,6 +40,7 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
         super.updateRows();
         currentHeader = addRow("current");
         currentRow = addRow("activeProfile");
+        currentDividerRow = addRow();
         profilesHeader = addRow("profiles");
         separateRow = addRow("separateSettings");
         compareRow = addRow("compare");
@@ -85,6 +87,7 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
             if (listAdapter != null) listAdapter.notifyDataSetChanged();
         } else if (position == compareRow) {
             if (!AccountSettingsProfiles.isEnabled()) {
+                if (getParentActivity() == null) return;
                 showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                         .setTitle(getString(R.string.EFGAccountsTitle))
                         .setMessage(getString(R.string.EFGAccountsEnableFirst))
@@ -94,6 +97,7 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new AccountSettingsCompareActivity());
         } else if (position == resetRow) {
             if (!AccountSettingsProfiles.isEnabled()) {
+                if (getParentActivity() == null) return;
                 showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                         .setTitle(getString(R.string.EFGAccountsTitle))
                         .setMessage(getString(R.string.EFGAccountsEnableFirst))
@@ -105,6 +109,7 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private void chooseResetAccount() {
+        if (getParentActivity() == null) return;
         int[] slots = AccountSettingsProfiles.availableAccounts();
         CharSequence[] names = new CharSequence[slots.length];
         for (int i = 0; i < slots.length; i++) names[i] = AccountSettingsProfiles.labelFor(slots[i]);
@@ -116,6 +121,7 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private void confirmReset(int slot) {
+        if (getParentActivity() == null) return;
         String message = String.format(Locale.getDefault(), getString(R.string.EFGAccountsResetConfirm),
                 AccountSettingsProfiles.labelFor(slot));
         showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
@@ -179,6 +185,8 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     cell.setText(getString(R.string.EFGAccountsScope) + "\n\n" +
                             getString(R.string.EFGAccountsRestartHint));
+                    cell.setBackground(Theme.getThemedDrawable(mContext,
+                            R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                     break;
                 }
             }
@@ -193,6 +201,7 @@ public class AccountSettingsActivity extends BaseNekoSettingsActivity {
         @Override
         public int getItemViewType(int position) {
             if (position == currentHeader || position == profilesHeader) return TYPE_HEADER;
+            if (position == currentDividerRow) return TYPE_SHADOW;
             if (position == currentRow) return TYPE_SETTINGS;
             if (position == separateRow) return TYPE_CHECK;
             if (position == scopeInfoRow) return TYPE_INFO_PRIVACY;

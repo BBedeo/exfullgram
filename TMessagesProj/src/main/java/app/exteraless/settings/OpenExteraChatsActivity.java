@@ -194,7 +194,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int searchHashtagChannelRow = -1;
     private int addCommaRow = -1;
     private int inlineMathRow = -1;
-    private int inlineMathSettingsRow = -1;
     private int hideSendAsPeerRow = -1;
     private int tapToSwitchRecordRow = -1;
     private int keepAttachButtonRow = -1;
@@ -504,8 +503,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
 
         inputHeaderRow = addRow("inputHeader");
         addCommaRow = addRow("addCommaAfterMention");
-        inlineMathRow = addRow("inlineMathResult");
-        inlineMathSettingsRow = addRow("inlineMathSettings");
+        inlineMathRow = addRow("inlineMathResult", "inlineMathSettings");
         tapToSwitchRecordRow = addRow("tapToSwitchRecord", "UseChatAttachEnterMenu");
         keepAttachButtonRow = addRow("keepAttachButton");
         liveTypingPreviewRow = addRow("liveTypingPreview");
@@ -1901,8 +1899,18 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         } else if (position == adminShortcutsRow) {
             toggleQuickAdminShortcuts(view);
             return;
-        } else if (position == inlineMathSettingsRow) {
-            presentFragment(new InlineResultsActivity());
+        } else if (position == inlineMathRow) {
+            boolean onSwitch = LocaleController.isRTL
+                    ? x <= AndroidUtilities.dp(76)
+                    : x >= view.getMeasuredWidth() - AndroidUtilities.dp(76);
+            if (onSwitch) {
+                boolean enabled = ChatsConfig.inlineMathResult.toggleConfigBool();
+                if (view instanceof org.telegram.ui.Cells.NotificationsCheckCell) {
+                    ((org.telegram.ui.Cells.NotificationsCheckCell) view).setChecked(enabled);
+                }
+            } else {
+                presentFragment(new InlineResultsActivity());
+            }
             return;
         } else if (position == menusRow) {
             presentFragment(new OpenExteraChatsActivity(SCREEN_MENUS));
@@ -1990,9 +1998,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         } else if (position == showResultsBeforeVotingRow) {
             rebuildChats();
         } else if (position == selectionZoomRow) {
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setDivider(value);
-            }
             updateRows();
             if (listAdapter != null) {
                 if (value) {
@@ -2173,7 +2178,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == liveTypingPreviewRow) return ChatsConfig.liveTypingPreview;
         if (position == disableGlobalSearchRow) return NaConfig.INSTANCE.getDisableGlobalSearch();
         if (position == addCommaRow) return OpenExteraConfig.addCommaAfterMention;
-        if (position == inlineMathRow) return ChatsConfig.inlineMathResult;
         if (position == hideSendAsPeerRow) return NekoConfig.hideSendAsChannel;
         if (position == keepAttachButtonRow) return ChatsConfig.keepAttachButton;
         if (position == removeMessageTailRow) return ChatsConfig.removeMessageTail;
@@ -2530,6 +2534,17 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 case TYPE_CHECK:
                     bindCheck((TextCheckCell) holder.itemView, position);
                     break;
+                case TYPE_NOTIFICATION_CHECK: {
+                    org.telegram.ui.Cells.NotificationsCheckCell cell =
+                            (org.telegram.ui.Cells.NotificationsCheckCell) holder.itemView;
+                    if (position == inlineMathRow) {
+                        cell.setTextAndValueAndCheck(
+                                getString(R.string.OEChatsInlineMath),
+                                getString(R.string.OEChatsInlineMathInfo),
+                                ChatsConfig.inlineMathResult.Bool(), 0, true, true);
+                    }
+                    break;
+                }
                 case TYPE_EXPANDABLE_SWITCH:
                     bindGroupHeader((TextCheckCell2) holder.itemView, position);
                     break;
@@ -2865,11 +2880,11 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             } else if (position == repeatConfirmRow) {
                 cell.setText(getString(R.string.OEChatsAskWhenRepeating), "", NekoConfig.repeatConfirm.Bool(), true, true);
             } else if (position == disableClickCommandToSendRow) {
-                cell.setText(getString(R.string.OEChatsAskWhenBotCommands), "", NaConfig.INSTANCE.getDisableClickCommandToSend().Bool(), false, true);
+                cell.setText(getString(R.string.OEChatsAskWhenBotCommands), "", NaConfig.INSTANCE.getDisableClickCommandToSend().Bool(), true, true);
             } else if (position == stripTrackingOpenRow) {
                 cell.setText(getString(R.string.OEChatsStripTrackingOnOpen), "", ChatsConfig.stripTrackingOnOpen.Bool(), true, true);
             } else if (position == stripTrackingPasteRow) {
-                cell.setText(getString(R.string.OEChatsStripTrackingOnPaste), "", ChatsConfig.stripTrackingOnPaste.Bool(), false, true);
+                cell.setText(getString(R.string.OEChatsStripTrackingOnPaste), "", ChatsConfig.stripTrackingOnPaste.Bool(), true, true);
             } else if (position == hideAiEditorRow) {
                 cell.setText(getString(R.string.OEAppearanceHideAiEditor), "", AppearanceConfig.hideAiEditor.Bool(), true, true);
             } else if (position == hideAiSummaryRow) {
@@ -2918,16 +2933,12 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setTextAndCheck(getString(R.string.OEChatsDisableGlobalSearch), NaConfig.INSTANCE.getDisableGlobalSearch().Bool(), true);
             } else if (position == addCommaRow) {
                 cell.setTextAndCheck(getString(R.string.AddCommaAfterMention), OpenExteraConfig.addCommaAfterMention.Bool(), true);
-            } else if (position == inlineMathRow) {
-                cell.setTextAndValueAndCheck(getString(R.string.OEChatsInlineMath),
-                        getString(R.string.OEChatsInlineMathInfo),
-                        ChatsConfig.inlineMathResult.Bool(), true, true);
             } else if (position == hideSendAsPeerRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsHideSendAsPeer), NekoConfig.hideSendAsChannel.Bool(), true);
             } else if (position == tapToSwitchRecordRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsTapToSwitchRecord), !NekoConfig.useChatAttachMediaMenu.Bool(), true);
             } else if (position == keepAttachButtonRow) {
-                cell.setTextAndCheck(getString(R.string.OEChatsKeepAttachButton), ChatsConfig.keepAttachButton.Bool(), false);
+                cell.setTextAndCheck(getString(R.string.OEChatsKeepAttachButton), ChatsConfig.keepAttachButton.Bool(), true);
             } else if (position == removeMessageTailRow) {
                 cell.setTextAndCheck(getString(R.string.OEChatsRemoveMessageTail), ChatsConfig.removeMessageTail.Bool(), true);
             } else if (position == unreadCapsuleRow) {
@@ -3049,10 +3060,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         }
 
         private void bindText(TextCell cell, int position) {
-            if (position == inlineMathSettingsRow) {
-                cell.setTextAndIcon(getString(R.string.OEInlineTitle), R.drawable.msg_settings, true);
-                cell.setSubtitle(getString(R.string.OEInlineTitleInfo));
-            } else if (position == menusRow) {
+            if (position == menusRow) {
                 cell.setTextAndIcon(getString(R.string.OEChatsMenus), R.drawable.msg_list, true);
                 cell.setSubtitle(getString(R.string.OEChatsMenusInfo));
             } else if (position == mediaRow) {
@@ -3180,7 +3188,8 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             if (position == doubleTapReactionRow) return TYPE_SET_REACTION;
             if (isHeader(position)) return TYPE_HEADER;
             if (isDivider(position)) return TYPE_INFO_PRIVACY;
-            if (position == inlineMathSettingsRow || position == aiChatRow || position == chatSettingsRow || position == menusRow || position == mediaRow) {
+            if (position == inlineMathRow) return TYPE_NOTIFICATION_CHECK;
+            if (position == aiChatRow || position == chatSettingsRow || position == menusRow || position == mediaRow) {
                 return TYPE_TEXT;
             }
             if (isGroupHeader(position)) return TYPE_EXPANDABLE_SWITCH;

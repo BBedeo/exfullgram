@@ -164,7 +164,7 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
                                 GlyphConfig.onRecording(), true);
                     } else if (position == glyphScreenOffRow) {
                         cell.setTextAndCheck(getString(R.string.OEGlyphScreenOff),
-                                GlyphConfig.screenOffOnly(), false);
+                                GlyphConfig.screenOffOnly(), true);
                     }
                     break;
                 }
