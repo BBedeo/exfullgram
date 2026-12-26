@@ -85,7 +85,6 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:transcribeProvider", "PremiumPreviewVoiceToText");
         SEARCH_TITLE_ALIASES.put("OEGeneral:glyph", "OEGlyphTitle");
         SEARCH_TITLE_ALIASES.put("OpenExtera:upstream", "ExFullGramUpstream");
-        SEARCH_TITLE_ALIASES.put("OpenExtera:channel", "ProfileChannel");
         SEARCH_TITLE_ALIASES.put("OpenExtera:localPremium", "localPremium");
         SEARCH_TITLE_ALIASES.put("OpenExtera:glassSandbox", "OEGeneralGlassSandbox");
         SEARCH_TITLE_ALIASES.put("OEGeneral:cloud", "OECloudTitle");

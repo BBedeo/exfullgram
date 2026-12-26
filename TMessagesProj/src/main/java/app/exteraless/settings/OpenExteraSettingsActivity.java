@@ -37,7 +37,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
 
     private static final int TYPE_ABOUT = 100;
     private static final int TYPE_UPSTREAM_TOGGLE = 101;
-    private static final int UPSTREAM_SUBROW_COUNT = 3;
+    private static final int UPSTREAM_SUBROW_COUNT = 2;
 
     private int aboutRow;
 
@@ -49,7 +49,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     private int sourceRow;
     private int upstreamRow;
     private boolean upstreamExpanded;
-    private int channelRow = -1;
     private int designerRow = -1;
     private int designStudioRow = -1;
     private int linksDividerRow;
@@ -74,7 +73,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
-        channelRow = -1;
         designerRow = -1;
         designStudioRow = -1;
 
@@ -88,7 +86,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         sourceRow = addRow("source");
         upstreamRow = addRow("upstream");
         if (upstreamExpanded) {
-            channelRow = addRow("channel");
             designerRow = addRow("designer");
             designStudioRow = addRow("designStudio");
         }
@@ -209,8 +206,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
             if (listView != null) {
                 listView.invalidateItemDecorations();
             }
-        } else if (position == channelRow) {
-            getMessagesController().openByUserName("exteraless", this, 1);
         } else if (position == designerRow) {
             getMessagesController().openByUserName("the8055u", this, 1);
         } else if (position == designStudioRow) {
@@ -365,10 +360,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == sourceRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraSource),
                                 "GitHub", R.drawable.msg_language, true);
-                    } else if (position == channelRow) {
-                        upstreamSubRow = true;
-                        cell.setTextAndValueAndIcon(getString(R.string.ProfileChannel),
-                                "@exteraless", R.drawable.msg_channel, true);
                     } else if (position == designerRow) {
                         upstreamSubRow = true;
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraDesigner),

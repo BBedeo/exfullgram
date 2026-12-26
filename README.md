@@ -138,7 +138,7 @@ Pre-fork upstream git history is squashed at the fork point, while full attribut
 
 - **Base clients & upstream contributors**:
   - [Telegram for Android](https://github.com/DrKLO/Telegram) (`DrKLO` / Nikolai Kudashov, `xaxtix`, `dkaraush`, `thermatk`, `arm64v8a`, and contributors)
-  - **exteraless** (`w2ppx`, `Huecoder`, `PoZorKino`, `avjx2d6`, `0CYBER`, and contributors)
+  - **exteraless** (`Huecoder`, `PoZorKino`, `avjx2d6`, `0CYBER`, and contributors)
   - [NagramX](https://github.com/risin42/NagramX) (`risin42`, `luvletter2333`, and contributors)
   - [Nagram](https://github.com/NextAlone/Nagram) (`NextAlone` and contributors)
   - [Nekogram](https://github.com/Nekogram/Nekogram) / NekoX (`nekohasekai`, `omg-xtao` / `xtaodada`, `NekoInverter`, `satouriko`, `tehcneko`, and contributors)
