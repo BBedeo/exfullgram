@@ -37,7 +37,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     private int linksHeaderRow;
     private int sourceRow;
     private int issuesRow;
-    private int upstreamRow;
     private int linksDividerRow;
 
     private int designHeaderRow;
@@ -63,7 +62,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         linksHeaderRow = addRow("linksHeader");
         sourceRow = addRow("source");
         issuesRow = addRow("issues");
-        upstreamRow = addRow("upstream");
         linksDividerRow = addRow();
 
         designHeaderRow = addRow("designHeader");
@@ -166,8 +164,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         } else if (position == issuesRow) {
             org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
                     "https://github.com/BBedeo/exfullgram/issues");
-        } else if (position == upstreamRow) {
-            presentFragment(new OpenExteraAboutActivity());
         } else if (position == exFullDesignRow) {
             getMessagesController().openByUserName("BBedeo", this, 1);
         } else if (position == floppiIconsRow) {
@@ -219,9 +215,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                                 "GitHub", R.drawable.msg_language, true);
                     } else if (position == issuesRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraIssues),
-                                "GitHub Issues", R.drawable.msg_report, true);
-                    } else if (position == upstreamRow) {
-                        cell.setTextAndIcon(getString(R.string.ExFullGramUpstream), R.drawable.msg_link2, false);
+                                "Issues", R.drawable.msg_report, false);
                     } else if (position == exFullDesignRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OpenExteraExFullDesign),
                                 "@BBedeo", R.drawable.msg_theme, true);
